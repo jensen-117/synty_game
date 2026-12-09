@@ -117,7 +117,7 @@ namespace SyntyGame.World
                 doorsStartOpen = false;
             }
             // v3: L shapes and porches. Assets saved before these fields existed load them as 0.
-            if (lShapeChance == 0f && frontWingShare == 0f && porchChance == 0f) { lShapeChance = 0.5f; frontWingShare = 0.6f; porchChance = 0.5f; }
+            if (settingsVersion < 3 && lShapeChance == 0f && frontWingShare == 0f && porchChance == 0f) { lShapeChance = 0.5f; frontWingShare = 0.6f; porchChance = 0.5f; }
             // v4: two-storey houses.
             if (settingsVersion < 4 && twoStoreyChance == 0f) twoStoreyChance = 0.4f;
             if (storeyHeight == 0f) storeyHeight = 3f;
