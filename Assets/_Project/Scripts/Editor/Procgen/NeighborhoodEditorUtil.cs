@@ -108,8 +108,10 @@ namespace SyntyGame.Editor.Procgen
             found += Assign(ref set.frontStepsPrefab, "SM_Bld_House_Concrete_Steps_01");
             found += Assign(ref set.pathBlockPrefab, "SM_Env_PathBlock_01");
             found += Assign(ref set.streetLampPrefab, "SM_Prop_Streetlamp_01");
-            // Measured in Unity 6000.6 on Town v1.9.3: these two come out facing away from the road without it.
-            set.sidewalkYawOffset = 180f;
+            // Checked in Unity 6000.6 on Town v1.9.3: the lamp's highest point is the pole cap, so its
+            // detected "high side" is opposite the arm. The sidewalk tile's kerb lip is detected correctly.
+            set.sidewalkYawOffset = 0f;
+            set.sidewalkRoadOverlap = 0.6f;
             set.streetLampYawOffset = 180f;
             set.frontStepsYawOffset = 0f;
 
@@ -134,14 +136,14 @@ namespace SyntyGame.Editor.Procgen
             };
 
         // Front door position across each preset's front wall (0 = left, 1 = right, seen from the street),
-        // estimated from the preset captures. Steps and front walks are placed here.
+        // estimated from the preset captures, then corrected from per-lot street shots. Steps and front walks are placed here.
         static readonly System.Collections.Generic.Dictionary<string, float> TownHouseDoor =
             new System.Collections.Generic.Dictionary<string, float>
             {
-                { "SM_Bld_House_Preset_01", 0.50f }, { "SM_Bld_House_Preset_02", 0.72f }, { "SM_Bld_House_Preset_03", 0.37f },
-                { "SM_Bld_House_Preset_04", 0.28f }, { "SM_Bld_House_Preset_05", 0.31f }, { "SM_Bld_House_Preset_06", 0.65f },
-                { "SM_Bld_House_Preset_07", 0.68f }, { "SM_Bld_House_Preset_08", 0.22f }, { "SM_Bld_House_Preset_09", 0.40f },
-                { "SM_Bld_House_Preset_10", 0.29f }, { "SM_Bld_House_Preset_11", 0.50f },
+                { "SM_Bld_House_Preset_01", 0.50f }, { "SM_Bld_House_Preset_02", 0.72f }, { "SM_Bld_House_Preset_03", 0.33f },
+                { "SM_Bld_House_Preset_04", 0.36f }, { "SM_Bld_House_Preset_05", 0.33f }, { "SM_Bld_House_Preset_06", 0.67f },
+                { "SM_Bld_House_Preset_07", 0.68f }, { "SM_Bld_House_Preset_08", 0.24f }, { "SM_Bld_House_Preset_09", 0.40f },
+                { "SM_Bld_House_Preset_10", 0.33f }, { "SM_Bld_House_Preset_11", 0.50f },
             };
 
         static int Assign(ref GameObject field, string name)

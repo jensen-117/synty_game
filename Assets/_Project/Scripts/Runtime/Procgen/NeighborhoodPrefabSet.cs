@@ -43,6 +43,8 @@ namespace SyntyGame.World
         public GameObject sidewalkPrefab;
         [Tooltip("Extra Y rotation for sidewalk tiles after automatic orientation (Town: 180).")]
         public float sidewalkYawOffset = 0f;
+        [Tooltip("Slide sidewalk tiles this far onto the road so the tile's gutter strip sits under the road surface and the kerb lip meets the asphalt (Town: 0.6).")]
+        public float sidewalkRoadOverlap = 0f;
         [Tooltip("Verge tile where a driveway crosses, e.g. SM_Env_Sidewalk_Driveway_01. Empty = use the plain tile.")]
         public GameObject sidewalkDrivewayPrefab;
         [Tooltip("5 m driveway tile, e.g. SM_Env_Driveway_01. Empty = flat generated driveway.")]
@@ -52,7 +54,7 @@ namespace SyntyGame.World
         [Tooltip("Paver laid from the steps to the sidewalk, e.g. SM_Env_PathBlock_01.")]
         public GameObject pathBlockPrefab;
         [Tooltip("How far the top of each paver sits above the ground.")]
-        public float pathBlockTopHeight = 0.06f;
+        public float pathBlockTopHeight = 0.08f;
         [Tooltip("Extra Y rotation for front steps after automatic orientation.")]
         public float frontStepsYawOffset = 0f;
         [Tooltip("Street lamp, e.g. SM_Prop_Streetlamp_01. The arm is turned to face the road.")]

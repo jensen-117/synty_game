@@ -68,7 +68,7 @@ namespace SyntyGame.World
                     var dir = FacingVector(tile.roadSide);
                     var go = instantiate(prefab, group);
                     go.transform.localRotation = YawTo(info.featureDir, dir) * Quaternion.Euler(0, set.sidewalkYawOffset, 0);
-                    CentreXZ(go, new Vector3(tile.center.x, 0, tile.center.z));
+                    CentreXZ(go, new Vector3(tile.center.x, 0, tile.center.z) + dir * set.sidewalkRoadOverlap);
                     report.sidewalkTiles++;
                 }
             }
