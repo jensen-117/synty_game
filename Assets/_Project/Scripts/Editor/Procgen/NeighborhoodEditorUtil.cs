@@ -42,6 +42,12 @@ namespace SyntyGame.Editor.Procgen
             Generate(asset, set, false);
 
             if (set != null && set.modularKit == null) EnsureModularKit(set);
+            else if (set != null && set.modularKit.MissingNewerPieces) FillNewerModularPieces(set.modularKit);
+            if (set != null && set.UpgradeModularSettings())
+            {
+                EditorUtility.SetDirty(set);
+                AssetDatabase.SaveAssetIfDirty(set);
+            }
             if (set != null && set.modularKit != null && set.modularKit.UpgradeSettings())
             {
                 EditorUtility.SetDirty(set.modularKit);
@@ -194,6 +200,14 @@ namespace SyntyGame.Editor.Procgen
             kit.roofHipCorner = FindPrefab("SM_Bld_House_Roof_End_03");
             kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
             kit.roofRidgeMiddle = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_01");
+            kit.roofValley = FindPrefab("SM_Bld_House_Roof_Angled_Corner_01");
+            kit.deck = FindPrefab("SM_Bld_House_Deck_01");
+            kit.deckEnd = FindPrefab("SM_Bld_House_Deck_End_01");
+            kit.deckPost = FindPrefab("SM_Bld_House_Deck_Post_01");
+            kit.deckRail = FindPrefab("SM_Bld_House_Deck_Rail_01");
+            kit.deckRailEnd = FindPrefab("SM_Bld_House_Deck_Rail_End_01");
+            kit.deckRoof = FindPrefab("SM_Bld_House_Deck_Roof_01");
+            kit.deckRoofEnd = FindPrefab("SM_Bld_House_Deck_Roof_End_01");
             kit.UpgradeSettings();
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
@@ -207,6 +221,35 @@ namespace SyntyGame.Editor.Procgen
             }
             if (!kit.IsUsable) Debug.LogWarning("[Neighborhood] Modular house kit is missing pieces; modular houses are skipped.", kit);
             return kit.IsUsable;
+        }
+
+        /// <summary>
+        /// Fills only the kit fields added after the kit was first made (L-shape valley, porch pieces), leaving every
+        /// other assignment as it is. Empty fields whose Town piece isn't imported stay empty.
+        /// </summary>
+        static void FillNewerModularPieces(ModularHouseKit kit)
+        {
+            bool changed = false;
+            void Fill(ref GameObject field, string name)
+            {
+                if (field != null) return;
+                var p = FindPrefab(name);
+                if (p == null) return;
+                if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                field = p;
+                changed = true;
+            }
+            Fill(ref kit.roofValley, "SM_Bld_House_Roof_Angled_Corner_01");
+            Fill(ref kit.deck, "SM_Bld_House_Deck_01");
+            Fill(ref kit.deckEnd, "SM_Bld_House_Deck_End_01");
+            Fill(ref kit.deckPost, "SM_Bld_House_Deck_Post_01");
+            Fill(ref kit.deckRail, "SM_Bld_House_Deck_Rail_01");
+            Fill(ref kit.deckRailEnd, "SM_Bld_House_Deck_Rail_End_01");
+            Fill(ref kit.deckRoof, "SM_Bld_House_Deck_Roof_01");
+            Fill(ref kit.deckRoofEnd, "SM_Bld_House_Deck_Roof_End_01");
+            if (!changed) return;
+            EditorUtility.SetDirty(kit);
+            AssetDatabase.SaveAssetIfDirty(kit);
         }
 
         static GameObject[] Prefabs(params string[] names) =>

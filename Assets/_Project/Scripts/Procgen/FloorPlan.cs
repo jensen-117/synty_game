@@ -5,10 +5,14 @@ using System.Collections.Generic;
 //
 // Grid convention: cell (x, z), x = 0..width-1 left to right, z = 0..depth-1 back to front.
 // The FRONT of the house is the +Z side (z = depth-1 row, North edge). The builder turns
-// the house so +Z faces the street.
+// the house so +Z faces the street. A plan's footprint can be an L: a main body 3 cells deep
+// plus a 2 x 2 wing at one end, sticking out to the front or the back.
 namespace SyntyGame.Procgen
 {
     public enum RoomType { Living, Kitchen, Bedroom, Bathroom, Hall }
+
+    /// <summary>Footprint of a single-storey house. The L shapes add a 2 x 2 wing at the left or right end.</summary>
+    public enum HouseShape { Rectangle, LFrontLeft, LFrontRight, LBackLeft, LBackRight }
 
     /// <summary>Side of a cell. North = +Z (front of the house), East = +X.</summary>
     public enum Side { North = 0, East = 1, South = 2, West = 3 }
@@ -66,6 +70,14 @@ namespace SyntyGame.Procgen
     {
         public int width, depth;
         public int seed;
+        public HouseShape shape;
+        /// <summary>Which cells are inside the house, index x * depth + z. Empty = the whole rectangle.</summary>
+        public bool[] cells = new bool[0];
+        /// <summary>First row of the main body (3 rows deep, full width): the hip roof's ridge runs along it.</summary>
+        public int mainZ0;
+        public int mainDepth;
+        /// <summary>Front (North) outside walls with a covered porch in front of them, left to right.</summary>
+        public List<CellEdge> porch = new List<CellEdge>();
         public List<Room> rooms = new List<Room>();
         /// <summary>Doors between rooms (each stored once, on either cell).</summary>
         public List<CellEdge> interiorDoors = new List<CellEdge>();
@@ -85,19 +97,25 @@ namespace SyntyGame.Procgen
 
         public bool InBounds(int x, int z) => x >= 0 && x < width && z >= 0 && z < depth;
 
+        /// <summary>True if the cell is part of the house.</summary>
+        public bool Has(int x, int z) => InBounds(x, z) && (cells == null || cells.Length != width * depth || cells[x * depth + z]);
+
         public static bool IsExterior(FloorPlan p, CellEdge e)
         {
             var n = e.Flipped;
-            return p.InBounds(e.x, e.z) && !p.InBounds(n.x, n.z);
+            return p.Has(e.x, e.z) && !p.Has(n.x, n.z);
         }
 
-        /// <summary>Every outside wall segment, walking each side of the rectangle.</summary>
+        /// <summary>Every outside wall segment: North sides, then East, South and West.</summary>
         public IEnumerable<CellEdge> ExteriorEdges()
         {
-            for (int x = 0; x < width; x++) yield return new CellEdge(x, depth - 1, Side.North);
-            for (int z = 0; z < depth; z++) yield return new CellEdge(width - 1, z, Side.East);
-            for (int x = 0; x < width; x++) yield return new CellEdge(x, 0, Side.South);
-            for (int z = 0; z < depth; z++) yield return new CellEdge(0, z, Side.West);
+            foreach (Side s in new[] { Side.North, Side.East, Side.South, Side.West })
+                for (int x = 0; x < width; x++)
+                    for (int z = 0; z < depth; z++)
+                    {
+                        var e = new CellEdge(x, z, s);
+                        if (IsExterior(this, e)) yield return e;
+                    }
         }
 
         /// <summary>Every wall segment between two different rooms (each once, North or East side of its cell).</summary>
@@ -106,9 +124,23 @@ namespace SyntyGame.Procgen
             for (int x = 0; x < width; x++)
                 for (int z = 0; z < depth; z++)
                 {
-                    if (x + 1 < width && RoomAt(x, z) != RoomAt(x + 1, z)) yield return new CellEdge(x, z, Side.East);
-                    if (z + 1 < depth && RoomAt(x, z) != RoomAt(x, z + 1)) yield return new CellEdge(x, z, Side.North);
+                    if (!Has(x, z)) continue;
+                    if (Has(x + 1, z) && RoomAt(x, z) != RoomAt(x + 1, z)) yield return new CellEdge(x, z, Side.East);
+                    if (Has(x, z + 1) && RoomAt(x, z) != RoomAt(x, z + 1)) yield return new CellEdge(x, z, Side.North);
                 }
+        }
+
+        /// <summary>A room's outside walls on one side.</summary>
+        public List<CellEdge> OutsideWalls(Room r, Side side)
+        {
+            var list = new List<CellEdge>();
+            for (int x = r.x0; x < r.x1; x++)
+                for (int z = r.z0; z < r.z1; z++)
+                {
+                    var e = new CellEdge(x, z, side);
+                    if (IsExterior(this, e)) list.Add(e);
+                }
+            return list;
         }
 
         /// <summary>True if every room can be reached from the front door through interior doors.</summary>
@@ -141,7 +173,7 @@ namespace SyntyGame.Procgen
                 for (int x = 0; x < width; x++)
                 {
                     var r = Get(RoomAt(x, z));
-                    sb.Append(r == null ? '?' : r.type == RoomType.Bathroom ? 'W' : r.type.ToString()[0]);
+                    sb.Append(!Has(x, z) ? '.' : r == null ? '?' : r.type == RoomType.Bathroom ? 'W' : r.type.ToString()[0]);
                 }
                 sb.Append('\n');
             }
@@ -155,15 +187,33 @@ namespace SyntyGame.Procgen
     /// </summary>
     public static class FloorPlanGenerator
     {
-        public static FloorPlan Generate(int width, int depth, int seed, int minRooms = 4, int maxRooms = 6)
+        /// <param name="depth">Depth of the main body. L shapes add a 2 x 2 wing, so their plan is 2 cells deeper.</param>
+        /// <param name="porch">Covered porch along the living room's front wall (not with a front wing).</param>
+        public static FloorPlan Generate(int width, int depth, int seed, int minRooms = 4, int maxRooms = 6,
+                                         HouseShape shape = HouseShape.Rectangle, bool porch = false)
         {
             if (width < 2 || depth < 1) throw new ArgumentException("House must be at least 2 x 1 cells.");
+            bool wing = shape != HouseShape.Rectangle;
+            if (wing && width < 4) throw new ArgumentException("An L-shaped house needs a main body at least 4 cells wide.");
+            bool wingFront = shape == HouseShape.LFrontLeft || shape == HouseShape.LFrontRight;
+            bool wingLeft = shape == HouseShape.LFrontLeft || shape == HouseShape.LBackLeft;
+            const int WingSize = 2;
             var rng = new Random(seed);
-            var plan = new FloorPlan { width = width, depth = depth, seed = seed };
+            int mainDepth = depth;
+            int mainZ0 = wing && !wingFront ? WingSize : 0;
+            if (wing) depth += WingSize;
+            var plan = new FloorPlan { width = width, depth = depth, seed = seed, shape = shape, mainZ0 = mainZ0, mainDepth = mainDepth };
+            int wx0 = wingLeft ? 0 : width - WingSize, wz0 = wingFront ? mainDepth : 0;
+            plan.cells = new bool[width * depth];
+            for (int x = 0; x < width; x++)
+                for (int z = 0; z < depth; z++)
+                    plan.cells[x * depth + z] = (z >= mainZ0 && z < mainZ0 + mainDepth) ||
+                                                (wing && x >= wx0 && x < wx0 + WingSize && z >= wz0 && z < wz0 + WingSize);
 
             // --- Rooms: cut the house into columns 2 or 3 cells wide (5 or 7.5 m), then cut some columns
             // front-to-back into a bigger room and a 1-cell strip (bathroom or hall) until we reach the room count.
             int target = Math.Max(1, minRooms + rng.Next(Math.Max(1, maxRooms - minRooms + 1)));
+            if (wing) target = Math.Max(1, target - 1); // the wing is a room of its own
             // Each column gives at most two rooms, so re-pick (favouring 2-wide columns) until the target fits.
             var widths = PickColumns(width, rng);
             for (int tries = 0; tries < 20 && widths.Count * 2 < target; tries++) widths = PickColumns(width, rng);
@@ -171,7 +221,7 @@ namespace SyntyGame.Procgen
             int cx = 0;
             foreach (int w in widths)
             {
-                rects.Add(new Room { x0 = cx, z0 = 0, x1 = cx + w, z1 = depth });
+                rects.Add(new Room { x0 = cx, z0 = mainZ0, x1 = cx + w, z1 = mainZ0 + mainDepth });
                 cx += w;
             }
             var order = new List<Room>(rects);
@@ -191,7 +241,7 @@ namespace SyntyGame.Procgen
                 rects.Add(rb);
             }
             // Still short (narrow house): split the widest remaining room across.
-            while (rects.Count < minRooms)
+            while (rects.Count < minRooms - (wing ? 1 : 0))
             {
                 Room best = null;
                 foreach (var r in rects) if (r.Width >= 2 && (best == null || r.Area > best.Area)) best = r;
@@ -201,14 +251,16 @@ namespace SyntyGame.Procgen
                 rects.Add(ra);
                 rects.Add(rb);
             }
+            if (wing) rects.Add(new Room { x0 = wx0, z0 = wz0, x1 = wx0 + WingSize, z1 = wz0 + WingSize });
             // Stable ids, left to right then back to front.
             rects.Sort((p, q) => p.x0 != q.x0 ? p.x0.CompareTo(q.x0) : p.z0.CompareTo(q.z0));
             for (int i = 0; i < rects.Count; i++) { rects[i].id = i; rects[i].type = RoomType.Bedroom; }
             plan.rooms = rects;
 
             // --- Room types.
-            var front = rects.FindAll(r => r.z1 == depth && Math.Min(r.Width, r.Depth) >= 2);
-            if (front.Count == 0) front = rects.FindAll(r => r.z1 == depth);
+            // The living room has a front wall to put the front door in.
+            var front = rects.FindAll(r => plan.OutsideWalls(r, Side.North).Count > 0 && Math.Min(r.Width, r.Depth) >= 2);
+            if (front.Count == 0) front = rects.FindAll(r => plan.OutsideWalls(r, Side.North).Count > 0);
             var living = Biggest(front, rng);
             living.type = RoomType.Living;
             var others = rects.FindAll(r => r != living);
@@ -254,17 +306,24 @@ namespace SyntyGame.Procgen
 
             // --- Front door: on the living room's front wall, nearest its middle.
             {
-                var cells = new List<int>();
-                for (int x = living.x0; x < living.x1; x++) cells.Add(x);
+                var cells = plan.OutsideWalls(living, Side.North);
                 double c = (living.x0 + living.x1 - 1) * 0.5;
-                cells.Sort((p, q) => Math.Abs(p - c).CompareTo(Math.Abs(q - c)));
-                int pickX = cells.Count > 1 && Math.Abs(cells[0] - c) == Math.Abs(cells[1] - c) ? cells[rng.Next(2)] : cells[0];
-                plan.exteriorDoors.Add(new CellEdge(pickX, depth - 1, Side.North));
+                cells.Sort((p, q) => Math.Abs(p.x - c).CompareTo(Math.Abs(q.x - c)));
+                var pick = cells.Count > 1 && Math.Abs(cells[0].x - c) == Math.Abs(cells[1].x - c) ? cells[rng.Next(2)] : cells[0];
+                plan.exteriorDoors.Add(pick);
             }
             // Back door out of the kitchen if it touches the back wall.
             var kit = rects.Find(r => r.type == RoomType.Kitchen);
-            if (kit != null && kit.z0 == 0 && rng.NextDouble() < 0.7)
-                plan.exteriorDoors.Add(new CellEdge(kit.x0 + rng.Next(kit.Width), 0, Side.South));
+            var kitBack = kit != null ? plan.OutsideWalls(kit, Side.South) : new List<CellEdge>();
+            int kitWalls = kit == null ? 0 : kitBack.Count + plan.OutsideWalls(kit, Side.North).Count +
+                                             plan.OutsideWalls(kit, Side.East).Count + plan.OutsideWalls(kit, Side.West).Count;
+            // Leave the kitchen at least one outside wall for a window.
+            if (kitBack.Count > 0 && kitWalls >= 2 && rng.NextDouble() < 0.7)
+                plan.exteriorDoors.Add(kitBack[rng.Next(kitBack.Count)]);
+
+            // --- Porch along the living room's front wall, if the front is straight (no wing sticking out).
+            if (porch && !wingFront)
+                plan.porch = plan.OutsideWalls(living, Side.North);
 
             // --- Windows: roughly half the outside walls, at least one per room that has an outside wall,
             // bathrooms get one at most.

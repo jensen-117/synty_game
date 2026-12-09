@@ -211,7 +211,15 @@ namespace SyntyGame.World
             int fit = Mathf.FloorToInt((zoneWidth - 2f) / ModularHouseBuilder.Cell);
             int minW = Mathf.Max(4, kit.minWidthCells), maxW = Mathf.Max(minW, kit.maxWidthCells);
             int width = Mathf.Clamp(minW + rng.Next(maxW - minW + 1), 4, Mathf.Max(4, fit));
-            var plan = FloorPlanGenerator.Generate(width, kit.depthCells, seed, kit.minRooms, kit.maxRooms);
+            // Shape: an L needs a main body 4+ wide (wing 2 + 2); a porch only fronts a straight front wall.
+            var shape = HouseShape.Rectangle;
+            if (width >= 5 && kit.roofValley != null && rng.NextDouble() < kit.lShapeChance)
+            {
+                bool frontWing = rng.NextDouble() < kit.frontWingShare, left = rng.Next(2) == 0;
+                shape = frontWing ? (left ? HouseShape.LFrontLeft : HouseShape.LFrontRight) : (left ? HouseShape.LBackLeft : HouseShape.LBackRight);
+            }
+            bool porch = kit.HasPorchPieces && rng.NextDouble() < kit.porchChance;
+            var plan = FloorPlanGenerator.Generate(width, kit.depthCells, seed, kit.minRooms, kit.maxRooms, shape, porch);
 
             var go = ModularHouseBuilder.Build(plan, kit, seed, instantiate, report.warnings);
             go.transform.SetParent(parent, false);
@@ -224,7 +232,7 @@ namespace SyntyGame.World
             var fwd = new Vector3(f2.x, 0, f2.z);
             var p = go.transform.TransformPoint(house.frontDoorLocal);
             doors[lot.id] = new DoorInfo { point = new Vector3(p.x, 0, p.z), forward = fwd, right = new Vector3(fwd.z, 0, -fwd.x) };
-            report.warnings.Add($"(info) Lot {lot.id}: modular house {plan.width}x{plan.depth} cells, rooms {string.Join(", ", plan.rooms)}.");
+            report.warnings.Add($"(info) Lot {lot.id}: modular house {plan.shape}{(plan.porch.Count > 0 ? " + porch" : "")} {plan.width}x{plan.depth} cells, rooms {string.Join(", ", plan.rooms)}.");
         }
 
         /// <summary>Rotates to face <paramref name="facing"/>, centres the footprint on a point, keeps it inside a rect.</summary>

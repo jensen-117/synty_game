@@ -53,8 +53,19 @@ namespace SyntyGame.World
         public GameObject roofRidgeEnd;
         [Tooltip("SM_Bld_House_Roof_Angled_Cap_Short_01 (ridge middle)")]
         public GameObject roofRidgeMiddle;
+        [Tooltip("SM_Bld_House_Roof_Angled_Corner_01 (valley over the inside corner of an L-shaped house)")]
+        public GameObject roofValley;
         [Tooltip("Height of the ridge pieces above the walls' base.")]
         public float ridgeHeight = 3f;
+
+        [Header("Porch")]
+        [Tooltip("SM_Bld_House_Deck_01")] public GameObject deck;
+        [Tooltip("SM_Bld_House_Deck_End_01")] public GameObject deckEnd;
+        [Tooltip("SM_Bld_House_Deck_Post_01")] public GameObject deckPost;
+        [Tooltip("SM_Bld_House_Deck_Rail_01")] public GameObject deckRail;
+        [Tooltip("SM_Bld_House_Deck_Rail_End_01")] public GameObject deckRailEnd;
+        [Tooltip("SM_Bld_House_Deck_Roof_01")] public GameObject deckRoof;
+        [Tooltip("SM_Bld_House_Deck_Roof_End_01")] public GameObject deckRoofEnd;
 
         [Header("Shape")]
         [Tooltip("House width in 2.5 m cells, along the street. The roof needs at least 4.")]
@@ -62,6 +73,12 @@ namespace SyntyGame.World
         [Range(4, 8)] public int maxWidthCells = 7;
         [Tooltip("The hip roof pieces fit a house exactly 3 cells (7.5 m) deep.")]
         [Range(3, 3)] public int depthCells = 3;
+        [Tooltip("Chance of an L-shaped house: a 2 x 2 cell wing at one end, sticking out to the front or back.")]
+        [Range(0, 1)] public float lShapeChance = 0.5f;
+        [Tooltip("Of the L-shaped houses, the share whose wing sticks out towards the street.")]
+        [Range(0, 1)] public float frontWingShare = 0.6f;
+        [Tooltip("Chance of a covered porch along the living room's front wall (houses without a front wing).")]
+        [Range(0, 1)] public float porchChance = 0.5f;
         [Range(2, 8)] public int minRooms = 4;
         [Range(2, 8)] public int maxRooms = 6;
         [Tooltip("Floor level above the ground. Walls' foundations hang 1 m below their base, so the grey base sits in the ground.")]
@@ -74,11 +91,16 @@ namespace SyntyGame.World
         /// <summary>Moves assets made by older code to the current defaults. Returns true if anything changed.</summary>
         public bool UpgradeSettings()
         {
-            if (settingsVersion >= 2) return false;
-            // v1 (first test build): 5-6 cells only fit 4 rooms; doors started open.
-            if (minWidthCells == 5 && maxWidthCells == 6) { minWidthCells = 6; maxWidthCells = 7; }
-            doorsStartOpen = false;
-            settingsVersion = 2;
+            if (settingsVersion >= 3) return false;
+            if (settingsVersion < 2)
+            {
+                // v1 (first test build): 5-6 cells only fit 4 rooms; doors started open.
+                if (minWidthCells == 5 && maxWidthCells == 6) { minWidthCells = 6; maxWidthCells = 7; }
+                doorsStartOpen = false;
+            }
+            // v3: L shapes and porches. Assets saved before these fields existed load them as 0.
+            if (lShapeChance == 0f && frontWingShare == 0f && porchChance == 0f) { lShapeChance = 0.5f; frontWingShare = 0.6f; porchChance = 0.5f; }
+            settingsVersion = 3;
             return true;
         }
 
@@ -89,6 +111,11 @@ namespace SyntyGame.World
         public float interiorDoorWallCentre = 0.117f;
         [Tooltip("Front door opening centre, measured from the wall pivot along -X (opening is x -1.91..-0.63).")]
         public float doorOpeningCentre = 1.27f;
+
+        public bool HasPorchPieces => deck != null && deckPost != null && deckRoof != null;
+
+        /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
+        public bool MissingNewerPieces => roofValley == null || deck == null;
 
         /// <summary>All the pieces a house needs, door openings included (without them it would be sealed).</summary>
         public bool IsUsable =>
