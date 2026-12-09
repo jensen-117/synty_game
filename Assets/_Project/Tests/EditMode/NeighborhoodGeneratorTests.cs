@@ -231,5 +231,20 @@ namespace SyntyGame.Tests
                 }
             }
         }
+    
+        [Test]
+        public void PavedDriveways_DoNotCoverSidewalkTiles()
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var l = Make(seed);
+                foreach (var lot in l.lots)
+                foreach (var t in l.sidewalks)
+                {
+                    var r = new Rect2(t.center.x - t.size / 2, t.center.z - t.size / 2, t.center.x + t.size / 2, t.center.z + t.size / 2);
+                    Assert.IsFalse(lot.drivewayInLot.Overlaps(r), $"seed {seed} lot {lot.id}: paving covers sidewalk at {t.center}");
+                }
+            }
+        }
     }
 }

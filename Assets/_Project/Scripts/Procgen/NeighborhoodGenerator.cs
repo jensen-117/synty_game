@@ -173,7 +173,8 @@ namespace SyntyGame.Procgen
                 : lot.setback + s.drivewayDepthPastSetback;
             lot.driveway = lot.LocalRectToWorld(du0, -frontGap, du1, dvEnd);
             // Only a driveway that actually meets the court has the court's sidewalk ring in front of it.
-            float paveFrom = court.HasValue && lot.driveway.Overlaps(court.Value) ? lawnStart : 0f;
+            // (Touching counts: the end lot's driveway stops exactly on the court's edge.)
+            float paveFrom = court.HasValue && lot.driveway.Overlaps(court.Value, -0.01f) ? lawnStart : 0f;
             lot.drivewayInLot = lot.LocalRectToWorld(du0, paveFrom, du1, dvEnd);
 
             // House zone: the side of the lot away from the driveway, from the setback line back.
