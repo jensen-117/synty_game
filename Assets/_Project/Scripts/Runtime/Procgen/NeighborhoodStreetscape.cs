@@ -144,7 +144,7 @@ namespace SyntyGame.World
                     // Walk from the door (or steps) to the front of the yard, where the footpath starts. It stays
                     // inside the lot: never onto the footpath, the verge or a cul-de-sac ring.
                     float frontDist = Vector3.Distance(Flat(door.point), Flat(LotFrontPoint(lot, door)));
-                    float walkEnd = frontDist - Mathf.Max(0f, lot.lawnStart);
+                    float walkEnd = DistanceToVerge(layout, door.point, door.forward, frontDist + 1f);
                     if (set.sidewalkPrefab != null && !set.generatedStreetscape)
                         walkEnd = Mathf.Min(DistanceToRoad(layout, door.point, door.forward, frontDist + 6f) - 1.5f,
                                             frontDist + 3.5f); // old tile sidewalks: run up to the tile's path
@@ -241,6 +241,26 @@ namespace SyntyGame.World
             for (float d = 0; d <= max; d += 0.25f)
             {
                 var p = from + dir * d;
+                foreach (var r in layout.roads)
+                    if (p.x > r.rect.xMin && p.x < r.rect.xMax && p.z > r.rect.zMin && p.z < r.rect.zMax) return d;
+            }
+            return max;
+        }
+
+        /// <summary>
+        /// Distance from a point to the first sidewalk tile or road straight ahead: where a front walk meets
+        /// the footpath. Lots that only partly face a cul-de-sac ring get the right answer on either part.
+        /// </summary>
+        static float DistanceToVerge(NeighborhoodLayout layout, Vector3 from, Vector3 dir, float max)
+        {
+            for (float d = 0; d <= max; d += 0.1f)
+            {
+                var p = from + dir * d;
+                foreach (var t in layout.sidewalks)
+                {
+                    float h = t.size * 0.5f;
+                    if (Mathf.Abs(p.x - t.center.x) < h && Mathf.Abs(p.z - t.center.z) < h) return d;
+                }
                 foreach (var r in layout.roads)
                     if (p.x > r.rect.xMin && p.x < r.rect.xMax && p.z > r.rect.zMin && p.z < r.rect.zMax) return d;
             }
