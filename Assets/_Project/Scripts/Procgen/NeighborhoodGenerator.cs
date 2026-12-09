@@ -351,8 +351,8 @@ namespace SyntyGame.Procgen
 
         static Vec2 At(bool horizontal, float fixedC, float t) => horizontal ? new Vec2(t, fixedC) : new Vec2(fixedC, t);
 
-        // Adds the parts of segment a-b (axis-aligned) that lie outside the interior of r.
-        static void ClipOutside(Vec2 a, Vec2 b, Rect2 r, List<(Vec2, Vec2)> output)
+        /// <summary>Adds the parts of segment a-b (axis-aligned, a before b) that lie outside the interior of r.</summary>
+        public static void ClipOutside(Vec2 a, Vec2 b, Rect2 r, List<(Vec2, Vec2)> output)
         {
             const float e = 0.001f;
             bool horizontal = Math.Abs(a.z - b.z) < e;

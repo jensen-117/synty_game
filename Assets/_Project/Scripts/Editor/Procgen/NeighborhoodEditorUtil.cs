@@ -86,6 +86,7 @@ namespace SyntyGame.Editor.Procgen
                 set.houseYawOffset = 0f;
                 set.houseYawOffsets = houses.Select(h => TownHouseYaw.TryGetValue(h.name, out var y) ? y : 0f).ToArray();
                 set.houseDoorOffsets = houses.Select(h => TownHouseDoor.TryGetValue(h.name, out var d) ? d : 0.5f).ToArray();
+                set.houseGarageDoorOffsets = houses.Select(h => TownHouseGarageDoor.TryGetValue(h.name, out var g) ? g : -1f).ToArray();
                 found += houses.Length;
             }
 
@@ -114,6 +115,10 @@ namespace SyntyGame.Editor.Procgen
             set.sidewalkRoadOverlap = 0.6f;
             set.streetLampYawOffset = 180f;
             set.frontStepsYawOffset = 0f;
+            // Houses are sunk so their doors are at ground level; kerbs, footpaths and driveways are generated.
+            set.houseSinkDepth = 0.7f;
+            set.placeFrontSteps = false;
+            set.generatedStreetscape = true;
 
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssetIfDirty(set);
@@ -144,6 +149,15 @@ namespace SyntyGame.Editor.Procgen
                 { "SM_Bld_House_Preset_04", 0.36f }, { "SM_Bld_House_Preset_05", 0.33f }, { "SM_Bld_House_Preset_06", 0.67f },
                 { "SM_Bld_House_Preset_07", 0.68f }, { "SM_Bld_House_Preset_08", 0.24f }, { "SM_Bld_House_Preset_09", 0.40f },
                 { "SM_Bld_House_Preset_10", 0.33f }, { "SM_Bld_House_Preset_11", 0.50f },
+            };
+
+        // Attached garage door position on the presets that have one (same 0..1 convention), from the
+        // preset captures. 04, 05 and 08 have it on the right, 11 on the left.
+        static readonly System.Collections.Generic.Dictionary<string, float> TownHouseGarageDoor =
+            new System.Collections.Generic.Dictionary<string, float>
+            {
+                { "SM_Bld_House_Preset_04", 0.74f }, { "SM_Bld_House_Preset_05", 0.76f },
+                { "SM_Bld_House_Preset_08", 0.83f }, { "SM_Bld_House_Preset_11", 0.16f },
             };
 
         static int Assign(ref GameObject field, string name)

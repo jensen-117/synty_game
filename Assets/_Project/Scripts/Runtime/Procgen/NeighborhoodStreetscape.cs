@@ -41,8 +41,11 @@ namespace SyntyGame.World
         }
 
         static void BuildStreetscape(NeighborhoodLayout layout, NeighborhoodPrefabSet set, Transform parent,
-                                     InstantiateFn instantiate, Dictionary<int, DoorInfo> doors, Report report)
+                                     InstantiateFn instantiate, Dictionary<int, DoorInfo> doors, MaterialCache mats, Report report)
         {
+            if (set.generatedStreetscape)
+                BuildGeneratedStreetscape(layout, set, parent, mats, report);
+
             var cache = new Dictionary<GameObject, PieceInfo>();
             PieceInfo Info(GameObject prefab)
             {
@@ -56,7 +59,7 @@ namespace SyntyGame.World
             }
 
             // --- Sidewalk / kerb tiles -----------------------------------------------------------
-            if (set.sidewalkPrefab != null)
+            if (set.sidewalkPrefab != null && !set.generatedStreetscape)
             {
                 var group = new GameObject("Sidewalks").transform;
                 group.SetParent(parent, false);
@@ -74,7 +77,7 @@ namespace SyntyGame.World
             }
 
             // --- Driveway tiles ---------------------------------------------------------------------
-            if (set.drivewayTilePrefab != null)
+            if (set.drivewayTilePrefab != null && !set.generatedStreetscape)
             {
                 var group = new GameObject("Driveways").transform;
                 group.SetParent(parent, false);
@@ -108,7 +111,8 @@ namespace SyntyGame.World
 
             // --- Front steps and walks --------------------------------------------------------------
             var walks = new List<Rect2>();
-            if (set.frontStepsPrefab != null || set.pathBlockPrefab != null)
+            bool steps = set.frontStepsPrefab != null && set.placeFrontSteps;
+            if (steps || set.pathBlockPrefab != null)
             {
                 var group = new GameObject("FrontWalks").transform;
                 group.SetParent(parent, false);
@@ -117,7 +121,7 @@ namespace SyntyGame.World
                     if (!doors.TryGetValue(lot.id, out var door)) continue;
                     float walkStart = 0f; // distance out from the house front along door.forward
 
-                    if (set.frontStepsPrefab != null)
+                    if (steps)
                     {
                         var info = Info(set.frontStepsPrefab);
                         var go = instantiate(set.frontStepsPrefab, group);
@@ -137,11 +141,14 @@ namespace SyntyGame.World
                         report.steps++;
                     }
 
-                    // Walk from the steps out to just behind the kerb (or to the lot line if a road starts there).
+                    // Walk from the door (or steps) to the front of the yard, where the footpath starts. It stays
+                    // inside the lot: never onto the footpath, the verge or a cul-de-sac ring.
                     float frontDist = Vector3.Distance(Flat(door.point), Flat(LotFrontPoint(lot, door)));
-                    float walkEnd = Mathf.Min(DistanceToRoad(layout, door.point, door.forward, frontDist + 6f) - 1.5f,
-                                              frontDist + 3.5f);
-                    if (walkEnd < walkStart) walkEnd = frontDist;
+                    float walkEnd = DistanceToVerge(layout, door.point, door.forward, frontDist + 1f);
+                    if (set.sidewalkPrefab != null && !set.generatedStreetscape)
+                        walkEnd = Mathf.Min(DistanceToRoad(layout, door.point, door.forward, frontDist + 6f) - 1.5f,
+                                            frontDist + 3.5f); // old tile sidewalks: run up to the tile's path
+                    if (walkEnd < walkStart) walkEnd = walkStart;
                     var a = door.point + door.forward * walkStart;
                     var bpt = door.point + door.forward * walkEnd;
                     walks.Add(Rect2.FromCorners(new Vec2(a.x, a.z), new Vec2(bpt.x, bpt.z)));
@@ -150,10 +157,12 @@ namespace SyntyGame.World
                     {
                         var info = Info(set.pathBlockPrefab);
                         float step = Mathf.Max(0.3f, Mathf.Max(info.size.x, info.size.z));
+                        // Spread the pavers evenly so the first meets the house and the last stops at the yard's front edge.
                         int n = Mathf.Max(1, Mathf.FloorToInt((walkEnd - walkStart) / step));
+                        float spacing = (walkEnd - walkStart) / n;
                         for (int i = 0; i < n; i++)
                         {
-                            var c = door.point + door.forward * (walkStart + step * (i + 0.5f));
+                            var c = door.point + door.forward * (walkStart + spacing * (i + 0.5f));
                             var go = instantiate(set.pathBlockPrefab, group);
                             go.name = $"Lot{lot.id:00}_Paver_{i}";
                             go.transform.localRotation = Quaternion.Euler(0, FacingUtil.Yaw(lot.facing), 0);
@@ -232,6 +241,26 @@ namespace SyntyGame.World
             for (float d = 0; d <= max; d += 0.25f)
             {
                 var p = from + dir * d;
+                foreach (var r in layout.roads)
+                    if (p.x > r.rect.xMin && p.x < r.rect.xMax && p.z > r.rect.zMin && p.z < r.rect.zMax) return d;
+            }
+            return max;
+        }
+
+        /// <summary>
+        /// Distance from a point to the first sidewalk tile or road straight ahead: where a front walk meets
+        /// the footpath. Lots that only partly face a cul-de-sac ring get the right answer on either part.
+        /// </summary>
+        static float DistanceToVerge(NeighborhoodLayout layout, Vector3 from, Vector3 dir, float max)
+        {
+            for (float d = 0; d <= max; d += 0.1f)
+            {
+                var p = from + dir * d;
+                foreach (var t in layout.sidewalks)
+                {
+                    float h = t.size * 0.5f;
+                    if (Mathf.Abs(p.x - t.center.x) < h && Mathf.Abs(p.z - t.center.z) < h) return d;
+                }
                 foreach (var r in layout.roads)
                     if (p.x > r.rect.xMin && p.x < r.rect.xMax && p.z > r.rect.zMin && p.z < r.rect.zMax) return d;
             }

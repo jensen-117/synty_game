@@ -4,12 +4,12 @@ namespace SyntyGame.Procgen
 {
     /// <summary>
     /// Tunable numbers for the Milestone 1 suburb quadrant. Defaults follow the design brief:
-    /// 25 x 40 m lots, 20 m street corridors with 10 m roads, 7.5 m setback, 40 x 40 m end lots,
+    /// 25 x 40 m lots, 20 m side-street corridors with 10 m roads, a 25 m main corridor with a 15 m road, 7.5 m setback, 40 x 40 m end lots,
     /// 30 m square court, all on the 2.5 m POLYGON building grid.
     ///
     /// Quadrant shape (west to east):  [end lots][side lots x N][main street corridor]
     /// Quadrant shape (south to north): side streets stacked every (corridor + 2 * lot depth) metres.
-    /// With defaults that is 135 m wide and 300 m tall.
+    /// With defaults that is 140 m wide and 300 m tall.
     /// </summary>
     [Serializable]
     public class NeighborhoodSettings
@@ -25,8 +25,8 @@ namespace SyntyGame.Procgen
 
         public float sideCorridorWidth = 20f;
         public float sideRoadWidth = 10f;
-        public float mainCorridorWidth = 20f;
-        public float mainRoadWidth = 10f;
+        public float mainCorridorWidth = 25f; // 15 m road (two 3.75 m lanes each way) + 5 m verges
+        public float mainRoadWidth = 15f;
 
         public float setback = 7.5f;      // from the front lot line to the house front
 
