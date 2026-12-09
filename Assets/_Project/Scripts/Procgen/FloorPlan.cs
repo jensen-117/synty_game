@@ -241,7 +241,7 @@ namespace SyntyGame.Procgen
                 rects.Add(rb);
             }
             // Still short (narrow house): split the widest remaining room across.
-            while (rects.Count < minRooms)
+            while (rects.Count < minRooms - (wing ? 1 : 0))
             {
                 Room best = null;
                 foreach (var r in rects) if (r.Width >= 2 && (best == null || r.Area > best.Area)) best = r;

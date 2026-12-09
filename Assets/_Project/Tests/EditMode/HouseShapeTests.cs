@@ -54,6 +54,19 @@ namespace SyntyGame.Tests
         }
 
         [Test]
+        public void LShapes_KeepToTheRoomCountRange_EvenWhenMinEqualsMax()
+        {
+            foreach (var shape in LShapes)
+                foreach (int w in new[] { 5, 6, 7 })
+                    foreach (int n in new[] { 4, 5, 6 })
+                        for (int seed = 0; seed < 100; seed++)
+                        {
+                            var p = FloorPlanGenerator.Generate(w, 3, seed, n, n, shape);
+                            Assert.That(p.rooms.Count, Is.InRange(n, n), $"{shape} w{w} rooms {n} seed {seed}\n{p}");
+                        }
+        }
+
+        [Test]
         public void Porch_FrontsTheFrontDoor_AndNeverAFrontWing()
         {
             foreach (var p in AllPlans())
