@@ -120,6 +120,7 @@ namespace SyntyGame.Editor.Setup
             Shot("main_road.png", new Vector3(127.5f, 2.5f, 20f), Quaternion.LookRotation(new Vector3(0, -0.06f, 1f)), false, 0);
             Shot("corner.png", new Vector3(124f, 6f, 130f), Quaternion.LookRotation(new Vector3(-1f, -0.5f, 0.6f)), false, 0);
             CaptureLotFronts();
+            CaptureModularHouses();
             Debug.Log($"[Setup] Screenshots written to {Path.GetFullPath(ScreenshotFolder)}");
         }
 
@@ -142,6 +143,44 @@ namespace SyntyGame.Editor.Setup
                 var anchor = builder.transform.TransformPoint(new Vector3(lot.houseFrontAnchor.x, 1.5f, lot.houseFrontAnchor.z));
                 var pos = anchor + builder.transform.TransformDirection(f) * 17f + Vector3.up * 1.5f;
                 Shot(Path.Combine("lots", $"Lot{lot.id:00}_{houseName}.png"), pos, Quaternion.LookRotation(anchor - pos), false, 0);
+            }
+        }
+
+        /// <summary>
+        /// For each enterable modular house: a street view, a roof-off plan and cut-away, and two eye-level
+        /// shots inside. Files: Screenshots/modular/LotNN_*.png
+        /// </summary>
+        [MenuItem("SyntyGame/Setup/Capture Modular House Views")]
+        public static void CaptureModularHouses()
+        {
+            Directory.CreateDirectory(Path.Combine(ScreenshotFolder, "modular"));
+            foreach (var house in UnityEngine.Object.FindObjectsByType<SyntyGame.World.ModularHouse>(FindObjectsSortMode.None))
+            {
+                var t = house.transform;
+                string lot = t.name.Length >= 5 ? t.name.Substring(0, 5) : t.name;
+                var fwd = t.forward;
+                var right = t.right;
+                var c = t.position + Vector3.up * 1.5f;
+                var door = t.TransformPoint(house.frontDoorLocal);
+                float floorY = t.position.y + (house.plan != null ? 0.2f : 0f);
+                Debug.Log($"[Setup] {t.name} plan (front row on top):\n{house.plan}");
+
+                Shot(Path.Combine("modular", $"{lot}_street.png"), c + fwd * 16f + right * 7f + Vector3.up * 3f,
+                     Quaternion.LookRotation(c - (c + fwd * 16f + right * 7f + Vector3.up * 3f)), false, 0);
+                house.SetRoofVisible(false);
+                try
+                {
+                    Shot(Path.Combine("modular", $"{lot}_plan.png"), t.position + Vector3.up * 40f,
+                         Quaternion.LookRotation(Vector3.down, fwd), true, 11f);
+                    var cut = c + fwd * 11f - right * 6f + Vector3.up * 12f;
+                    Shot(Path.Combine("modular", $"{lot}_cutaway.png"), cut, Quaternion.LookRotation(c - cut), false, 0);
+                }
+                finally { house.SetRoofVisible(true); }
+                // Eye level: in the front doorway looking in, and from the back of the house looking forward.
+                var eye = new Vector3(door.x, floorY + 1.65f, door.z) - fwd * 0.8f;
+                Shot(Path.Combine("modular", $"{lot}_inside_from_door.png"), eye, Quaternion.LookRotation(-fwd - Vector3.up * 0.1f), false, 0);
+                var back = c - fwd * 2.4f + right * 1.2f + Vector3.up * 0.35f;
+                Shot(Path.Combine("modular", $"{lot}_inside_back.png"), back, Quaternion.LookRotation(fwd + right * 0.35f - Vector3.up * 0.1f), false, 0);
             }
         }
 

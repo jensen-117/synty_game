@@ -1,0 +1,91 @@
+using UnityEngine;
+
+namespace SyntyGame.World
+{
+    /// <summary>
+    /// The modular house pieces (POLYGON Town SM_Bld_House_*) used to assemble enterable single-storey houses.
+    /// Lives in our folder and references third-party prefabs that are imported locally (never committed).
+    /// "Auto-fill from POLYGON Town" on the prefab set fills this in.
+    ///
+    /// Piece conventions, measured from Town v1.9.3 and its Demo scene (all on a 2.5 m grid):
+    ///  - Walls span from their pivot 2.5 m along local -X; local +Z is the outside face; foundation hangs below y = 0.
+    ///  - Window inserts and door leaves share the pivot and rotation of their wall.
+    ///  - Floor and ceiling tiles cover [x-2.5, x] x [z-2.5, z] from their pivot.
+    ///  - Corner posts go on each outside corner with the rotation of the wall whose pivot is there.
+    ///  - Single-storey hip roof (3 cells deep): a gutter piece on every edge cell, a hip corner on each
+    ///    corner cell, and a ridge cap (+3 m) on each middle cell; the ridge's end caps close the hips.
+    /// </summary>
+    [CreateAssetMenu(menuName = "SyntyGame/Modular House Kit", fileName = "ModularHouseKit")]
+    public class ModularHouseKit : ScriptableObject
+    {
+        [Header("Outside walls (one style per house; index matches across the three lists)")]
+        [Tooltip("SM_Bld_House_ExteriorWall_GroundFloor_01..03")]
+        public GameObject[] exteriorWalls = new GameObject[0];
+        [Tooltip("SM_Bld_House_ExteriorWall_GroundFloor_Window_01..03")]
+        public GameObject[] exteriorWindowWalls = new GameObject[0];
+        [Tooltip("SM_Bld_House_ExteriorWall_GroundFloor_Door_01..03")]
+        public GameObject[] exteriorDoorWalls = new GameObject[0];
+        [Tooltip("SM_Bld_House_ExteriorWall_GroundFloor_Corner_01")]
+        public GameObject exteriorCorner;
+        [Tooltip("Window inserts, SM_Bld_House_Window_01..05 (one kind per house).")]
+        public GameObject[] windows = new GameObject[0];
+        [Tooltip("Front/back door leaves with frame, SM_Bld_House_Door_01..03.")]
+        public GameObject[] doors = new GameObject[0];
+
+        [Header("Inside")]
+        [Tooltip("SM_Bld_House_Interior_Floor_01")]
+        public GameObject floor;
+        [Tooltip("SM_Bld_House_Interior_Ceiling_01")]
+        public GameObject ceiling;
+        [Tooltip("SM_Bld_House_InteriorWall_01..03 (picked per room pair).")]
+        public GameObject[] interiorWalls = new GameObject[0];
+        [Tooltip("SM_Bld_House_InteriorWall_Door_01 (wall with a door leaf child).")]
+        public GameObject interiorDoorWall;
+        [Tooltip("SM_Bld_House_InteriorWall_Corner_01, a 0.2 m post that tidies wall junctions.")]
+        public GameObject interiorCorner;
+
+        [Header("Roof")]
+        [Tooltip("SM_Bld_House_Roof_Angled_Gutter_01")]
+        public GameObject roofGutter;
+        [Tooltip("SM_Bld_House_Roof_End_03 (hip corner)")]
+        public GameObject roofHipCorner;
+        [Tooltip("SM_Bld_House_Roof_Angled_Cap_Short_02 (ridge end, closes the hip)")]
+        public GameObject roofRidgeEnd;
+        [Tooltip("SM_Bld_House_Roof_Angled_Cap_Short_01 (ridge middle)")]
+        public GameObject roofRidgeMiddle;
+        [Tooltip("Height of the ridge pieces above the walls' base.")]
+        public float ridgeHeight = 3f;
+
+        [Header("Shape")]
+        [Tooltip("House width in 2.5 m cells, along the street. The roof needs at least 4.")]
+        [Range(4, 8)] public int minWidthCells = 5;
+        [Range(4, 8)] public int maxWidthCells = 6;
+        [Tooltip("The hip roof pieces fit a house exactly 3 cells (7.5 m) deep.")]
+        [Range(3, 3)] public int depthCells = 3;
+        [Range(2, 8)] public int minRooms = 4;
+        [Range(2, 8)] public int maxRooms = 6;
+        [Tooltip("Floor level above the ground. Walls' foundations hang 1 m below their base, so the grey base sits in the ground.")]
+        public float floorHeight = 0.2f;
+        [Tooltip("Swing doors open when the house is built, so it can be walked through.")]
+        public bool doorsStartOpen = true;
+
+        [Header("Measured piece offsets")]
+        [Tooltip("Interior walls are 0.2 m thick on their +Z side; shift them back by half so they straddle the grid line.")]
+        public float interiorWallHalfThickness = 0.1f;
+        [Tooltip("Same for the door wall, whose frame is z -0.02..0.254.")]
+        public float interiorDoorWallCentre = 0.117f;
+        [Tooltip("Front door opening centre, measured from the wall pivot along -X (opening is x -1.91..-0.63).")]
+        public float doorOpeningCentre = 1.27f;
+
+        public bool IsUsable =>
+            Has(exteriorWalls) && exteriorCorner != null && floor != null && interiorWalls != null && interiorWalls.Length > 0 &&
+            roofGutter != null && roofHipCorner != null && roofRidgeEnd != null && roofRidgeMiddle != null;
+
+        static bool Has(GameObject[] list)
+        {
+            if (list == null) return false;
+            foreach (var g in list) if (g != null) return true;
+            return false;
+        }
+    }
+}

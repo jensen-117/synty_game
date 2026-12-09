@@ -27,6 +27,15 @@ namespace SyntyGame.World
         [Tooltip("Move houses/sheds/garages so the bottom of their mesh sits at ground level. Off by default: Synty pivots are already at ground level and foundations dip slightly below it on purpose.")]
         public bool groundByBounds = false;
 
+        [Header("Modular houses (enterable)")]
+        [Tooltip("Pieces for enterable single-storey houses assembled from the Town modular kit. Empty = presets only.")]
+        public ModularHouseKit modularKit;
+        [Tooltip("Every Nth lot (lot 0, N, 2N, ...) gets an enterable modular house instead of a preset. 0 = none, 1 = all.")]
+        [Min(0)] public int modularHouseEvery = 7;
+
+        public bool UsesModularHouse(int lotId) =>
+            modularKit != null && modularKit.IsUsable && modularHouseEvery > 0 && lotId % modularHouseEvery == 0;
+
         [Header("Outbuildings")]
         [Tooltip("e.g. SM_Bld_GardenShed_01. Placed in a back corner on lots the layout marks as having a shed.")]
         public GameObject shedPrefab;
