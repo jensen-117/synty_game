@@ -8,6 +8,10 @@ namespace SyntyGame.World
     {
         public int seed;
         public FloorPlan plan;
+        [Tooltip("Upper floor of a two-storey house (rooms empty for a single-storey one).")]
+        public FloorPlan upperPlan;
+        public StairInfo stair;
+        public bool TwoStorey => upperPlan != null && upperPlan.rooms != null && upperPlan.rooms.Count > 0;
         [Tooltip("House-local point on the outside face of the front door, at ground level.")]
         public Vector3 frontDoorLocal;
 

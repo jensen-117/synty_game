@@ -201,6 +201,13 @@ namespace SyntyGame.Editor.Procgen
             kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
             kit.roofRidgeMiddle = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_01");
             kit.roofValley = FindPrefab("SM_Bld_House_Roof_Angled_Corner_01");
+            kit.upperWalls = Prefabs("SM_Bld_House_ExteriorWall_UpperFloor_01", "SM_Bld_House_ExteriorWall_UpperFloor_02", "SM_Bld_House_ExteriorWall_UpperFloor_03");
+            kit.upperWindowWalls = Prefabs("SM_Bld_House_ExteriorWall_UpperFloor_Window_01", "SM_Bld_House_ExteriorWall_UpperFloor_Window_02", "SM_Bld_House_ExteriorWall_UpperFloor_Window_03");
+            kit.upperCorner = FindPrefab("SM_Bld_House_ExteriorWall_UpperFloor_Corner_01");
+            kit.stairs = FindPrefab("SM_Bld_House_Interior_Stairs_01");
+            kit.stairRailLeft = FindPrefab("SM_Bld_House_Interior_StairsRail_Left_01");
+            kit.stairRailRight = FindPrefab("SM_Bld_House_Interior_StairsRail_Right_01");
+            kit.landingRail = FindPrefab("SM_Bld_House_Interior_Rail_01");
             kit.deck = FindPrefab("SM_Bld_House_Deck_01");
             kit.deckEnd = FindPrefab("SM_Bld_House_Deck_End_01");
             kit.deckPost = FindPrefab("SM_Bld_House_Deck_Post_01");
@@ -247,6 +254,22 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.deckRailEnd, "SM_Bld_House_Deck_Rail_End_01");
             Fill(ref kit.deckRoof, "SM_Bld_House_Deck_Roof_01");
             Fill(ref kit.deckRoofEnd, "SM_Bld_House_Deck_Roof_End_01");
+            Fill(ref kit.upperCorner, "SM_Bld_House_ExteriorWall_UpperFloor_Corner_01");
+            Fill(ref kit.stairs, "SM_Bld_House_Interior_Stairs_01");
+            Fill(ref kit.stairRailLeft, "SM_Bld_House_Interior_StairsRail_Left_01");
+            Fill(ref kit.stairRailRight, "SM_Bld_House_Interior_StairsRail_Right_01");
+            Fill(ref kit.landingRail, "SM_Bld_House_Interior_Rail_01");
+            if (kit.upperWalls == null || kit.upperWalls.Length == 0)
+            {
+                var walls = Prefabs("SM_Bld_House_ExteriorWall_UpperFloor_01", "SM_Bld_House_ExteriorWall_UpperFloor_02", "SM_Bld_House_ExteriorWall_UpperFloor_03");
+                if (walls.Length > 0)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.upperWalls = walls;
+                    kit.upperWindowWalls = Prefabs("SM_Bld_House_ExteriorWall_UpperFloor_Window_01", "SM_Bld_House_ExteriorWall_UpperFloor_Window_02", "SM_Bld_House_ExteriorWall_UpperFloor_Window_03");
+                    changed = true;
+                }
+            }
             if (!changed) return;
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);

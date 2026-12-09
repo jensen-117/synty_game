@@ -58,6 +58,22 @@ namespace SyntyGame.World
         [Tooltip("Height of the ridge pieces above the walls' base.")]
         public float ridgeHeight = 3f;
 
+        [Header("Upper floor (two-storey houses)")]
+        [Tooltip("SM_Bld_House_ExteriorWall_UpperFloor_01..03 (index matches the ground floor wall style)")]
+        public GameObject[] upperWalls = new GameObject[0];
+        [Tooltip("SM_Bld_House_ExteriorWall_UpperFloor_Window_01..03")]
+        public GameObject[] upperWindowWalls = new GameObject[0];
+        [Tooltip("SM_Bld_House_ExteriorWall_UpperFloor_Corner_01")]
+        public GameObject upperCorner;
+        [Tooltip("SM_Bld_House_Interior_Stairs_01 (straight run, 3 m up over 4 m)")]
+        public GameObject stairs;
+        [Tooltip("SM_Bld_House_Interior_StairsRail_Left_01 / Right_01 (rail on the stair's open side)")]
+        public GameObject stairRailLeft, stairRailRight;
+        [Tooltip("SM_Bld_House_Interior_Rail_01 (rail round the stair well upstairs)")]
+        public GameObject landingRail;
+        [Tooltip("Upper floor level above the ground floor.")]
+        public float storeyHeight = 3f;
+
         [Header("Porch")]
         [Tooltip("SM_Bld_House_Deck_01")] public GameObject deck;
         [Tooltip("SM_Bld_House_Deck_End_01")] public GameObject deckEnd;
@@ -79,6 +95,8 @@ namespace SyntyGame.World
         [Range(0, 1)] public float frontWingShare = 0.6f;
         [Tooltip("Chance of a covered porch along the living room's front wall (houses without a front wing).")]
         [Range(0, 1)] public float porchChance = 0.5f;
+        [Tooltip("Chance of a two-storey house (rectangular, hall and stair from front to back).")]
+        [Range(0, 1)] public float twoStoreyChance = 0.4f;
         [Range(2, 8)] public int minRooms = 4;
         [Range(2, 8)] public int maxRooms = 6;
         [Tooltip("Floor level above the ground. Walls' foundations hang 1 m below their base, so the grey base sits in the ground.")]
@@ -91,7 +109,7 @@ namespace SyntyGame.World
         /// <summary>Moves assets made by older code to the current defaults. Returns true if anything changed.</summary>
         public bool UpgradeSettings()
         {
-            if (settingsVersion >= 3) return false;
+            if (settingsVersion >= 4) return false;
             if (settingsVersion < 2)
             {
                 // v1 (first test build): 5-6 cells only fit 4 rooms; doors started open.
@@ -99,8 +117,11 @@ namespace SyntyGame.World
                 doorsStartOpen = false;
             }
             // v3: L shapes and porches. Assets saved before these fields existed load them as 0.
-            if (lShapeChance == 0f && frontWingShare == 0f && porchChance == 0f) { lShapeChance = 0.5f; frontWingShare = 0.6f; porchChance = 0.5f; }
-            settingsVersion = 3;
+            if (settingsVersion < 3 && lShapeChance == 0f && frontWingShare == 0f && porchChance == 0f) { lShapeChance = 0.5f; frontWingShare = 0.6f; porchChance = 0.5f; }
+            // v4: two-storey houses.
+            if (settingsVersion < 4 && twoStoreyChance == 0f) twoStoreyChance = 0.4f;
+            if (storeyHeight == 0f) storeyHeight = 3f;
+            settingsVersion = 4;
             return true;
         }
 
@@ -115,7 +136,9 @@ namespace SyntyGame.World
         public bool HasPorchPieces => deck != null && deckPost != null && deckRoof != null;
 
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
-        public bool MissingNewerPieces => roofValley == null || deck == null;
+        public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null;
+
+        public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 
         /// <summary>All the pieces a house needs, door openings included (without them it would be sealed).</summary>
         public bool IsUsable =>

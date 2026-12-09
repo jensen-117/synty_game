@@ -87,6 +87,9 @@ namespace SyntyGame.Editor.Setup
             }
             finally { UnityEngine.Object.DestroyImmediate(probe); }
 
+            int stairs = WalkStairs(sb, out int stairFails);
+            failed += stairFails;
+
             // No doors means no modular houses were built (Town kit missing or unusable): that is a failure, not a pass.
             if (doors.Length == 0)
             {
@@ -94,11 +97,48 @@ namespace SyntyGame.Editor.Setup
                 sb.AppendLine("FAIL no ModularDoors in the scene: no modular houses were built (is the Town kit imported?)");
             }
 
-            sb.Insert(0, $"Doorway test: capsule r {Radius} h {Height} skin {Skin} step {StepOffset}; {doors.Length} doors, {failed} failed directions\n");
+            sb.Insert(0, $"Doorway test: capsule r {Radius} h {Height} skin {Skin} step {StepOffset}; {doors.Length} doors, {stairs} stairs, {failed} failed\n");
             Directory.CreateDirectory(ProjectSetup.ScreenshotFolder);
             File.WriteAllText(System.IO.Path.Combine(ProjectSetup.ScreenshotFolder, "doorway_test.txt"), sb.ToString());
             Debug.Log("[Doorway] " + sb);
             return failed;
+        }
+
+        /// <summary>
+        /// Walks the capsule up every stair of the two-storey houses: from the landing in front of its foot, along the
+        /// stair's local -Z, and checks it ends up on the upper floor.
+        /// </summary>
+        static int WalkStairs(StringBuilder sb, out int failed)
+        {
+            failed = 0;
+            var stairs = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+                .Where(t => t.name.StartsWith("SM_Bld_House_Interior_Stairs_01") && t.parent != null && t.parent.name == "Stairs")
+                .OrderBy(t => Path(t)).ToArray();
+            var probe = new GameObject("StairProbe") { hideFlags = HideFlags.DontSave };
+            var cc = probe.AddComponent<CharacterController>();
+            cc.height = Height; cc.radius = Radius; cc.center = new Vector3(0, Height * 0.5f, 0);
+            cc.skinWidth = Skin; cc.stepOffset = StepOffset;
+            try
+            {
+                foreach (var st in stairs)
+                {
+                    var fwd = -st.forward; fwd.y = 0; fwd.Normalize();
+                    var start = st.TransformPoint(new Vector3(-0.78f, 0f, 0.55f));
+                    start.y = GroundAt(new Vector3(start.x, st.position.y + 1.2f, start.z), probe) + 0.05f;
+                    cc.enabled = false;
+                    probe.transform.position = start;
+                    cc.enabled = true;
+                    Physics.SyncTransforms();
+                    for (int i = 0; i < 160; i++) cc.Move(fwd * 0.04f + Vector3.down * 0.03f);
+                    var pos = probe.transform.position;
+                    float rise = pos.y - st.position.y;
+                    bool ok = rise > 2.8f;
+                    if (!ok) failed++;
+                    sb.AppendLine($"{(ok ? "PASS" : "FAIL")} {Path(st)} stairs: climbed {rise:0.00} m, moved {Vector3.Distance(new Vector3(start.x, 0, start.z), new Vector3(pos.x, 0, pos.z)):0.00} m");
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(probe); }
+            return stairs.Length;
         }
 
         static float GroundAt(Vector3 p, GameObject ignore)

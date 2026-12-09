@@ -13,8 +13,13 @@ namespace SyntyGame.World
     {
         public const float Cell = HouseAssembly.Cell;
 
-        public static GameObject Build(FloorPlan plan, ModularHouseKit kit, int seed,
+        public static GameObject Build(TwoStoreyPlan two, ModularHouseKit kit, int seed,
                                        NeighborhoodSceneBuilder.InstantiateFn instantiate, List<string> warnings = null)
+            => Build(two.ground, kit, seed, instantiate, warnings, two);
+
+        public static GameObject Build(FloorPlan plan, ModularHouseKit kit, int seed,
+                                       NeighborhoodSceneBuilder.InstantiateFn instantiate, List<string> warnings = null,
+                                       TwoStoreyPlan two = null)
         {
             if (instantiate == null) instantiate = (p, t) => Object.Instantiate(p, t);
             var rng = new System.Random(seed);
@@ -35,16 +40,20 @@ namespace SyntyGame.World
             var doorWall = PickAt(kit.exteriorDoorWalls, style) ?? wall;
             var windowInsert = PickAt(kit.windows, rng.Next(Mathf.Max(1, Count(kit.windows))));
             var doorLeaf = PickAt(kit.doors, rng.Next(Mathf.Max(1, Count(kit.doors))));
+            var upperWall = PickAt(kit.upperWalls, style) ?? wall;
+            var upperWindowWall = PickAt(kit.upperWindowWalls, style) ?? upperWall;
+            var stairsGroup = two != null ? Group(root, "Stairs") : null;
 
             var dims = new HouseAssembly.Dims
             {
                 floorHeight = kit.floorHeight, ridgeHeight = kit.ridgeHeight,
                 interiorWallHalfThickness = kit.interiorWallHalfThickness, interiorDoorWallCentre = kit.interiorDoorWallCentre,
-                ceilings = kit.ceiling != null, porch = kit.HasPorchPieces,
+                ceilings = kit.ceiling != null, porch = kit.HasPorchPieces, storeyHeight = kit.storeyHeight,
             };
+            if (two != null && !kit.HasUpperFloorPieces) warnings?.Add("Modular house: two-storey plan but the kit has no upper-floor pieces.");
             if (plan.porch.Count > 0 && !kit.HasPorchPieces) warnings?.Add("Modular house: porch pieces missing from the kit; porch skipped.");
             if (plan.shape != HouseShape.Rectangle && kit.roofValley == null) warnings?.Add("Modular house: L-shaped plan but no roof valley piece; the roof has a hole.");
-            var pieces = HouseAssembly.Plan(plan, dims, warnings);
+            var pieces = HouseAssembly.Plan(plan, dims, warnings, two);
 
             Vector3 frontDoor = Vector3.zero;
             foreach (var pc in pieces)
@@ -101,24 +110,44 @@ namespace SyntyGame.World
                     case PieceKind.DeckRailEnd: if (kit.deckRailEnd != null) Place(kit.deckRailEnd, porch, instantiate, pos, pc.yaw); break;
                     case PieceKind.DeckRoof: Place(kit.deckRoof, porch, instantiate, pos, pc.yaw); break;
                     case PieceKind.DeckRoofEnd: if (kit.deckRoofEnd != null) Place(kit.deckRoofEnd, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.UpperCorner: if (kit.upperCorner != null) Place(kit.upperCorner, walls, instantiate, pos, pc.yaw); break;
+                    case PieceKind.UpperWall:
+                    case PieceKind.UpperWindowWall:
+                    {
+                        var prefab = pc.kind == PieceKind.UpperWindowWall ? upperWindowWall : upperWall;
+                        var go = Place(prefab, walls, instantiate, pos, pc.yaw);
+                        go.name = $"{prefab.name}_Upper_{pc.edge}";
+                        if (pc.kind == PieceKind.UpperWindowWall && windowInsert != null) Place(windowInsert, walls, instantiate, pos, pc.yaw);
+                        break;
+                    }
+                    case PieceKind.Stairs: if (kit.stairs != null) Place(kit.stairs, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.StairRailLeft: if (kit.stairRailLeft != null) Place(kit.stairRailLeft, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.StairRailRight: if (kit.stairRailRight != null) Place(kit.stairRailRight, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.LandingRail: if (kit.landingRail != null) Place(kit.landingRail, stairsGroup, instantiate, pos, pc.yaw); break;
                 }
             }
 
             // Room volumes (triggers) for later: loot tables, ambience, "you are in the kitchen".
             HouseAssembly.Origin(plan, out float X0, out float Z0);
-            foreach (var r in plan.rooms)
+            void Rooms(FloorPlan fp, float y, string prefix)
             {
-                var go = new GameObject($"Room_{r.id}_{r.type}");
-                go.transform.SetParent(roomsGroup, false);
-                go.transform.localPosition = new Vector3(X0 + (r.x0 + r.x1) * 0.5f * Cell, kit.floorHeight + 1.45f, Z0 + (r.z0 + r.z1) * 0.5f * Cell);
-                var box = go.AddComponent<BoxCollider>();
-                box.isTrigger = true;
-                box.size = new Vector3(r.Width * Cell - 0.2f, 2.9f, r.Depth * Cell - 0.2f);
+                foreach (var r in fp.rooms)
+                {
+                    var go = new GameObject($"{prefix}Room_{r.id}_{r.type}");
+                    go.transform.SetParent(roomsGroup, false);
+                    go.transform.localPosition = new Vector3(X0 + (r.x0 + r.x1) * 0.5f * Cell, y + 1.45f, Z0 + (r.z0 + r.z1) * 0.5f * Cell);
+                    var box = go.AddComponent<BoxCollider>();
+                    box.isTrigger = true;
+                    box.size = new Vector3(r.Width * Cell - 0.2f, 2.9f, r.Depth * Cell - 0.2f);
+                }
             }
+            Rooms(plan, kit.floorHeight, "");
+            if (two != null) Rooms(two.upper, kit.floorHeight + kit.storeyHeight, "Upper");
 
             var house = root.AddComponent<ModularHouse>();
             house.seed = seed;
             house.plan = plan;
+            if (two != null) { house.upperPlan = two.upper; house.stair = two.stair; }
             house.frontDoorLocal = frontDoor;
             return root;
         }
