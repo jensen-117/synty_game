@@ -10,6 +10,7 @@ namespace SyntyGame
     /// Spawns itself automatically when the scene has a NeighborhoodBuilder and no DebugWalkCamera.
     ///
     /// Controls: click to capture the mouse (Esc releases), WASD move, Shift run, Space jump,
+    /// E opens/closes the door you're looking at (within 2.5 m),
     /// F toggles fly mode (Q/E down/up while flying), T starts/stops an automatic fly-through
     /// (1-3 change tour speed).
     /// Uses the legacy Input Manager (the project's Active Input Handling is "Input Manager (Old)").
@@ -65,7 +66,10 @@ namespace SyntyGame
         {
             controller = GetComponent<CharacterController>();
             controller.height = 1.8f;
-            controller.radius = 0.35f;
+            // Slim enough for Town's doorways: about 0.8 m clear beside an open door leaf.
+            controller.radius = 0.28f;
+            controller.skinWidth = 0.04f;
+            controller.stepOffset = 0.35f;
             controller.center = new Vector3(0, 0.9f, 0);
 
             var main = Camera.main;
@@ -103,6 +107,7 @@ namespace SyntyGame
             }
 
             if (Input.GetKeyDown(KeyCode.F)) { flying = !flying; verticalVelocity = 0; }
+            if (!flying && Input.GetKeyDown(KeyCode.E)) UseDoor();
 
             var input = new Vector3(
                 (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), 0,
@@ -131,6 +136,31 @@ namespace SyntyGame
 
             // Safety net: fell through the world
             if (transform.position.y < -50f) transform.position += Vector3.up * 60f;
+        }
+
+        /// <summary>Opens or closes the door in front of the camera: the one hit by a short ray, else the nearest within reach.</summary>
+        void UseDoor()
+        {
+            const float reach = 2.5f;
+            ModularDoor door = null;
+            if (Physics.Raycast(cam.position, cam.forward, out var hit, reach, ~0, QueryTriggerInteraction.Ignore))
+            {
+                door = hit.collider.GetComponentInParent<ModularDoor>();
+                if (door == null) door = hit.collider.GetComponentInChildren<ModularDoor>();
+            }
+            if (door == null)
+            {
+                float best = float.MaxValue;
+                foreach (var c in Physics.OverlapSphere(cam.position + cam.forward * 1f, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    var d = c.GetComponentInParent<ModularDoor>();
+                    if (d == null) d = c.GetComponentInChildren<ModularDoor>();
+                    if (d == null) continue;
+                    float dist = (d.transform.position - cam.position).sqrMagnitude;
+                    if (dist < best) { best = dist; door = d; }
+                }
+            }
+            if (door != null) door.Toggle();
         }
 
         void ToggleTour()

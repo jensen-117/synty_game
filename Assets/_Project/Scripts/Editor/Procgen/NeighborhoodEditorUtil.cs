@@ -42,6 +42,11 @@ namespace SyntyGame.Editor.Procgen
             Generate(asset, set, false);
 
             if (set != null && set.modularKit == null) EnsureModularKit(set);
+            if (set != null && set.modularKit != null && set.modularKit.UpgradeSettings())
+            {
+                EditorUtility.SetDirty(set.modularKit);
+                AssetDatabase.SaveAssetIfDirty(set.modularKit);
+            }
 
             Clear(builder);
             var root = NeighborhoodSceneBuilder.Build(asset.layout, set, builder.transform,
@@ -189,8 +194,7 @@ namespace SyntyGame.Editor.Procgen
             kit.roofHipCorner = FindPrefab("SM_Bld_House_Roof_End_03");
             kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
             kit.roofRidgeMiddle = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_01");
-            // First test build used 5-6 cells, which only fits 4 rooms; 6-7 fits 4-6 (still clamped to the lot).
-            if (kit.minWidthCells == 5 && kit.maxWidthCells == 6) { kit.minWidthCells = 6; kit.maxWidthCells = 7; }
+            kit.UpgradeSettings();
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
 
