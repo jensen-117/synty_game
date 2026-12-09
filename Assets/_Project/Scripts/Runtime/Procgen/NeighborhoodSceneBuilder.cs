@@ -55,22 +55,22 @@ namespace SyntyGame.World
             {
                 var mat = r.kind == RoadKind.Court ? mats.Court : mats.Road;
                 string name = r.kind == RoadKind.Main ? "Road_Main" : $"Road_{r.kind}_{r.streetIndex}";
-                CreateSurface(surfaces, name, r.rect, 0.02f, mat, 0.1f);
+                CreateSurface(surfaces, name, r.rect, 0.05f, mat, 0.1f);
                 report.surfaces++;
             }
 
             // Lots
             foreach (var lot in layout.lots)
             {
-                CreateSurface(surfaces, $"Driveway_{lot.id}", lot.driveway, 0.04f, mats.Driveway, 0.1f);
+                CreateSurface(surfaces, $"Driveway_{lot.id}", lot.driveway, 0.1f, mats.Driveway, 0.1f);
                 report.surfaces++;
 
                 if (set == null) continue;
 
-                var housePrefab = set.GetHouse(lot.houseVariant);
+                var housePrefab = set.GetHouse(lot.houseVariant, out float houseYaw);
                 if (housePrefab != null)
                 {
-                    var go = PlaceFacing(housePrefab, houses, instantiate, lot.facing, set.houseYawOffset,
+                    var go = PlaceFacing(housePrefab, houses, instantiate, lot.facing, houseYaw,
                                          lot.houseFrontAnchor, lot.houseZone, lot, report);
                     if (set.groundByBounds) Ground(go);
                     go.name = $"Lot{lot.id:00}_{housePrefab.name}";

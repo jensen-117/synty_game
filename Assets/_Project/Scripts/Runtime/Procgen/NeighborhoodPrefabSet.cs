@@ -15,6 +15,8 @@ namespace SyntyGame.World
         public GameObject[] housePresets = new GameObject[0];
         [Tooltip("Extra Y rotation so the prefab's FRONT DOOR faces local +Z. Try 180 if houses face away from the street.")]
         public float houseYawOffset = 0f;
+        [Tooltip("Optional per-house extra yaw, same order as House Presets (added to House Yaw Offset). Use when presets don't all face the same local direction.")]
+        public float[] houseYawOffsets = new float[0];
 
         [Tooltip("Move houses/sheds/garages so the bottom of their mesh sits at ground level. Off by default: Synty pivots are already at ground level and foundations dip slightly below it on purpose.")]
         public bool groundByBounds = false;
@@ -53,16 +55,24 @@ namespace SyntyGame.World
         }
 
         /// <summary>Picks the house for a variant index, skipping empty slots.</summary>
-        public GameObject GetHouse(int variant)
+        public GameObject GetHouse(int variant) => GetHouse(variant, out _);
+
+        /// <summary>Picks the house for a variant index and returns its total yaw offset.</summary>
+        public GameObject GetHouse(int variant, out float yawOffset)
         {
+            yawOffset = houseYawOffset;
             if (housePresets == null || housePresets.Length == 0) return null;
             int valid = ValidHouseCount;
             if (valid == 0) return null;
             int target = ((variant % valid) + valid) % valid;
-            foreach (var h in housePresets)
+            for (int i = 0; i < housePresets.Length; i++)
             {
-                if (h == null) continue;
-                if (target-- == 0) return h;
+                if (housePresets[i] == null) continue;
+                if (target-- == 0)
+                {
+                    if (houseYawOffsets != null && i < houseYawOffsets.Length) yawOffset += houseYawOffsets[i];
+                    return housePresets[i];
+                }
             }
             return null;
         }
