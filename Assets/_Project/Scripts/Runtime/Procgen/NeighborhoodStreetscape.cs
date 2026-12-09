@@ -80,9 +80,11 @@ namespace SyntyGame.World
                 group.SetParent(parent, false);
                 var info = Info(set.drivewayTilePrefab);
                 float tile = Mathf.Max(0.5f, Mathf.Max(info.size.x, info.size.z));
+                bool hasSidewalks = set.sidewalkPrefab != null;
                 foreach (var lot in layout.lots)
                 {
-                    var r = lot.drivewayInLot;
+                    // Without sidewalk tiles nothing else covers the verge, so tile the driveway all the way to the road.
+                    var r = hasSidewalks ? lot.drivewayInLot : lot.driveway;
                     int nx = Mathf.Max(1, Mathf.RoundToInt(r.Width / tile));
                     int nz = Mathf.Max(1, Mathf.RoundToInt(r.Depth / tile));
                     float sx = r.Width / nx, sz = r.Depth / nz;

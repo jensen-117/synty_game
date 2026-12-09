@@ -207,8 +207,28 @@ namespace SyntyGame.Tests
             foreach (var lot in l.lots.Where(x => x.hasGarage))
             {
                 float len = Math.Max(lot.drivewayInLot.Width, lot.drivewayInLot.Depth);
-                Assert.AreEqual(lot.depth - 9.5f - lot.lawnStart, len, 0.01f, $"lot {lot.id}");
+                bool full = Math.Abs(len - (lot.depth - 9.5f)) < 0.01f;
+                bool afterRing = Math.Abs(len - (lot.depth - 9.5f - lot.lawnStart)) < 0.01f;
+                Assert.IsTrue(full || afterRing, $"lot {lot.id}: driveway length {len}");
                 Assert.IsFalse(lot.houseZone.Overlaps(lot.drivewayInLot));
+            }
+        }
+    
+        [Test]
+        public void PavedDriveway_MeetsItsSidewalkCrossing()
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var l = Make(seed);
+                foreach (var lot in l.lots)
+                {
+                    var d = lot.drivewayInLot;
+                    var grown = new Rect2(d.xMin - 0.05f, d.zMin - 0.05f, d.xMax + 0.05f, d.zMax + 0.05f);
+                    bool touches = l.sidewalks.Any(t => t.kind == SidewalkTileKind.Driveway &&
+                        grown.Overlaps(new Rect2(t.center.x - t.size / 2, t.center.z - t.size / 2, t.center.x + t.size / 2, t.center.z + t.size / 2)));
+                    bool meetsRoad = l.roads.Any(r => grown.Overlaps(r.rect));
+                    Assert.IsTrue(touches || meetsRoad, $"seed {seed} lot {lot.id}: paved driveway {d} reaches neither a sidewalk crossing nor a road");
+                }
             }
         }
     }

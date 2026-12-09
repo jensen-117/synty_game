@@ -64,6 +64,7 @@ namespace SyntyGame.Procgen
                     streetIndex = street,
                     rect = new Rect2(roadWestX, cz - s.sideRoadWidth * 0.5f, mainRoadWestX, cz + s.sideRoadWidth * 0.5f),
                 });
+                var courtRect = new Rect2(lotsWestX, cz - s.courtSize * 0.5f, lotsWestX + s.courtSize, cz + s.courtSize * 0.5f);
                 if (isCourt)
                 {
                     layout.roads.Add(new RoadData
@@ -103,7 +104,7 @@ namespace SyntyGame.Procgen
                         float lawn = 0f;
                         if (isCourt && xWest < lotsWestX + s.courtSize)
                             lawn = (s.courtSize - s.sideCorridorWidth) * 0.5f + s.sidewalkTileSize;
-                        FillLot(lot, s, rng, variants, ref prevVariant, sideFrontGap, null, lawn);
+                        FillLot(lot, s, rng, variants, ref prevVariant, sideFrontGap, null, lawn, isCourt ? courtRect : (Rect2?)null);
                         layout.lots.Add(lot);
                     }
                 }
@@ -128,7 +129,7 @@ namespace SyntyGame.Procgen
                     int prev = -1;
                     // The driveway must meet the road/court mouth, which is centred on the lot frontage.
                     float mouth = isCourt ? s.courtSize : s.sideRoadWidth;
-                    FillLot(lot, s, rng, variants, ref prev, 0f, mouth, isCourt ? s.sidewalkTileSize : 0f);
+                    FillLot(lot, s, rng, variants, ref prev, 0f, mouth, isCourt ? s.sidewalkTileSize : 0f, isCourt ? courtRect : (Rect2?)null);
                     layout.lots.Add(lot);
                 }
             }
@@ -140,7 +141,7 @@ namespace SyntyGame.Procgen
         }
 
         static void FillLot(LotData lot, NeighborhoodSettings s, Random rng, int variants,
-                            ref int prevVariant, float frontGap, float? centredMouthWidth, float lawnStart)
+                            ref int prevVariant, float frontGap, float? centredMouthWidth, float lawnStart, Rect2? court)
         {
             lot.lawnStart = lawnStart;
             lot.setback = Math.Max(s.setback, lawnStart > 0 ? lawnStart + 2.5f : 0f);
@@ -171,7 +172,9 @@ namespace SyntyGame.Procgen
                 ? lot.depth - s.garageDepthFromBack
                 : lot.setback + s.drivewayDepthPastSetback;
             lot.driveway = lot.LocalRectToWorld(du0, -frontGap, du1, dvEnd);
-            lot.drivewayInLot = lot.LocalRectToWorld(du0, lawnStart, du1, dvEnd);
+            // Only a driveway that actually meets the court has the court's sidewalk ring in front of it.
+            float paveFrom = court.HasValue && lot.driveway.Overlaps(court.Value) ? lawnStart : 0f;
+            lot.drivewayInLot = lot.LocalRectToWorld(du0, paveFrom, du1, dvEnd);
 
             // House zone: the side of the lot away from the driveway, from the setback line back.
             float sideClearance = s.houseSideClearance;
