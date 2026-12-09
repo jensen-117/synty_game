@@ -103,8 +103,8 @@ namespace SyntyGame.Editor.Setup
         public static void CaptureScreenshots()
         {
             Directory.CreateDirectory(ScreenshotFolder);
-            // Overhead, whole quadrant (135 x 300 m)
-            Shot("overhead.png", new Vector3(67.5f, 300f, 150f), Quaternion.Euler(90, 0, 0), true, 165f);
+            // Overhead, whole quadrant (140 x 300 m)
+            Shot("overhead.png", new Vector3(70f, 300f, 150f), Quaternion.Euler(90, 0, 0), true, 165f);
             // Oblique bird's-eye from the south-east
             Shot("oblique.png", new Vector3(190f, 120f, -60f), Quaternion.LookRotation(new Vector3(67.5f, 0, 150f) - new Vector3(190f, 120f, -60f)), false, 0);
             // Street level on the middle side street (z = 150), looking at both rows of fronts
@@ -116,6 +116,9 @@ namespace SyntyGame.Editor.Setup
             Shot("kerb_eye.png", new Vector3(100f, 1.7f, 151f), Quaternion.LookRotation(new Vector3(-0.6f, -0.12f, 1f)), false, 0);
             Shot("verge_low.png", new Vector3(112f, 1.2f, 157.5f), Quaternion.LookRotation(new Vector3(-1f, -0.1f, 0.05f)), false, 0);
             Shot("court.png", new Vector3(95f, 14f, 50f), Quaternion.LookRotation(new Vector3(-1f, -0.45f, 0f)), false, 0);
+            // Main street (x = 127.5 is its centre line) looking north past two side-street mouths, and a corner
+            Shot("main_road.png", new Vector3(127.5f, 2.5f, 20f), Quaternion.LookRotation(new Vector3(0, -0.06f, 1f)), false, 0);
+            Shot("corner.png", new Vector3(124f, 6f, 130f), Quaternion.LookRotation(new Vector3(-1f, -0.5f, 0.6f)), false, 0);
             CaptureLotFronts();
             Debug.Log($"[Setup] Screenshots written to {Path.GetFullPath(ScreenshotFolder)}");
         }

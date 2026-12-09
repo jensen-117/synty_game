@@ -22,10 +22,28 @@ namespace SyntyGame.World
         [Tooltip("Generated data. Use 'Generate Layout' rather than editing by hand.")]
         public NeighborhoodLayout layout;
 
+        // Bumped when a default changes in a way existing assets should pick up. Assets saved before this
+        // field existed load it as 0.
+        [SerializeField, HideInInspector] int settingsVersion = 0;
+        const int CurrentSettingsVersion = 2;
+
+        /// <summary>Moves old default values in saved settings to the new defaults (v2: wider main street).</summary>
+        public void UpgradeSettings()
+        {
+            if (settingsVersion >= CurrentSettingsVersion || settings == null) return;
+            if (settingsVersion < 2 && settings.mainCorridorWidth == 20f && settings.mainRoadWidth == 10f)
+            {
+                settings.mainCorridorWidth = 25f;
+                settings.mainRoadWidth = 15f;
+            }
+            settingsVersion = CurrentSettingsVersion;
+        }
+
         public bool HasLayout => layout != null && layout.lots != null && layout.lots.Count > 0;
 
         public void Regenerate(int variantCount)
         {
+            UpgradeSettings();
             houseVariantCount = Mathf.Max(1, variantCount);
             layout = NeighborhoodGenerator.Generate(settings, seed, houseVariantCount);
         }

@@ -21,10 +21,10 @@ namespace SyntyGame.World
 
         public class Report
         {
-            public int houses, sheds, garages, fencePieces, surfaces, sidewalkTiles, drivewayTiles, steps, pavers, lamps;
+            public int houses, sheds, garages, attachedGarages, fencePieces, surfaces, sidewalkTiles, drivewayTiles, steps, pavers, lamps;
             public readonly List<string> warnings = new List<string>();
             public override string ToString() =>
-                $"{houses} houses, {sheds} sheds, {garages} garages, {fencePieces} fence pieces, {surfaces} surfaces, " +
+                $"{houses} houses ({attachedGarages} with attached garages), {sheds} sheds, {garages} detached garages, {fencePieces} fence pieces, {surfaces} surfaces, " +
                 $"{sidewalkTiles} sidewalk tiles, {drivewayTiles} driveway tiles, {steps} steps, {pavers} pavers, {lamps} lamps";
         }
 
@@ -65,9 +65,10 @@ namespace SyntyGame.World
             // Lots
             foreach (var lot in layout.lots)
             {
+                bool generated = set != null && set.generatedStreetscape;
                 bool tiledDriveway = set != null && set.drivewayTilePrefab != null;
                 bool sidewalks = set != null && set.sidewalkPrefab != null;
-                if (!tiledDriveway)
+                if (!generated && !tiledDriveway)
                 {
                     // With sidewalk tiles in the verge, only pave the part inside the lot.
                     var rect = sidewalks ? lot.drivewayInLot : lot.driveway;
@@ -77,15 +78,31 @@ namespace SyntyGame.World
 
                 if (set == null) continue;
 
-                var housePrefab = set.GetHouse(lot.houseVariant, out float houseYaw, out float doorOffset);
+                var housePrefab = set.GetHouse(lot.houseVariant, out float houseYaw, out float doorOffset, out float garageDoorOffset);
                 if (housePrefab != null)
                 {
                     var go = PlaceFacing(housePrefab, houses, instantiate, lot.facing, houseYaw,
                                          lot.houseFrontAnchor, lot.houseZone, lot, report);
                     if (set.groundByBounds) Ground(go);
+                    Sink(go, set.houseSinkDepth);
                     go.name = $"Lot{lot.id:00}_{housePrefab.name}";
                     report.houses++;
-                    if (TryGetBounds(go, out var hb)) doors[lot.id] = DoorFromBounds(hb, lot.facing, doorOffset);
+                    if (TryGetBounds(go, out var hb))
+                    {
+                        var door = DoorFromBounds(hb, lot.facing, doorOffset);
+                        // The bounds front is the roof eave; walks start at the wall itself.
+                        door.point += door.forward * (WallFrontAt(go, door, hb) - Vector3.Dot(door.forward, door.point));
+                        doors[lot.id] = door;
+
+                        if (garageDoorOffset >= 0f && set.generatedStreetscape)
+                        {
+                            var g = DoorFromBounds(hb, lot.facing, garageDoorOffset);
+                            float wall = WallFrontAt(go, g, hb);
+                            g.point += g.forward * (wall - Vector3.Dot(g.forward, g.point));
+                            RouteDrivewayToAttachedGarage(lot, g.point, set.attachedGarageDrivewayWidth);
+                            report.attachedGarages++;
+                        }
+                    }
                 }
 
                 if (lot.hasShed && set.shedPrefab != null)
@@ -104,13 +121,14 @@ namespace SyntyGame.World
                     var go = PlaceFacing(set.garagePrefab, outbuildings, instantiate, lot.facing, set.garageYawOffset,
                                          lot.garageFrontAnchor, inside, lot, report);
                     if (set.groundByBounds) Ground(go);
+                    Sink(go, set.houseSinkDepth);
                     go.name = $"Lot{lot.id:00}_Garage";
                     report.garages++;
                 }
             }
 
             if (set != null)
-                BuildStreetscape(layout, set, street, instantiate, doors, report);
+                BuildStreetscape(layout, set, street, instantiate, doors, mats, report);
 
             if (set != null && set.fencePrefab != null)
                 BuildFences(layout, set, fences, instantiate, report);
@@ -187,6 +205,72 @@ namespace SyntyGame.World
             var clamp = ClampAlong(bounds, keepInside, Vector3.right) + ClampAlong(bounds, keepInside, Vector3.forward);
             t.position += clamp;
             return go;
+        }
+
+        /// <summary>Lowers an object so its foundation sits in the ground.</summary>
+        static void Sink(GameObject go, float depth)
+        {
+            if (depth != 0f) go.transform.position += new Vector3(0, -depth, 0);
+        }
+
+        /// <summary>
+        /// How far forward (along door.forward) the house's wall or foundation reaches near a point on its
+        /// front, ignoring the roof: the highest dot(forward, v) among mesh vertices within 0.6 m sideways
+        /// of the point and in the bottom 2 m of the house. Falls back to the bounds front (the eave line).
+        /// </summary>
+        static float WallFrontAt(GameObject go, DoorInfo at, Bounds hb)
+        {
+            float fallback = Vector3.Dot(at.forward, at.point);
+            float best = float.MinValue;
+            float yMin = hb.min.y + 0.05f, yMax = hb.min.y + 2f;
+            float side = Vector3.Dot(at.right, at.point);
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = mf.sharedMesh;
+                if (mesh == null || (!mesh.isReadable && Application.isPlaying)) continue;
+                Vector3[] vs;
+                try { vs = mesh.vertices; } catch { continue; }
+                var m = mf.transform.localToWorldMatrix;
+                foreach (var lv in vs)
+                {
+                    var v = m.MultiplyPoint3x4(lv);
+                    if (v.y < yMin || v.y > yMax) continue;
+                    if (Mathf.Abs(Vector3.Dot(at.right, v) - side) > 0.6f) continue;
+                    float d = Vector3.Dot(at.forward, v);
+                    if (d > best) best = d;
+                }
+            }
+            return best > float.MinValue && best <= fallback + 0.01f ? best : fallback;
+        }
+
+        /// <summary>
+        /// Moves a lot's driveway so it runs from the road straight up to an attached garage door, and drops
+        /// the detached garage (the house already has one).
+        /// </summary>
+        static void RouteDrivewayToAttachedGarage(LotData lot, Vector3 garageDoor, float width)
+        {
+            var o = new Vector3(lot.origin.x, 0, lot.origin.z);
+            var u = new Vector3(lot.uAxis.x, 0, lot.uAxis.z);
+            var v = new Vector3(lot.vAxis.x, 0, lot.vAxis.z);
+            float du = Vector3.Dot(garageDoor - o, u);
+            float dv = Vector3.Dot(garageDoor - o, v);
+            float u0 = Mathf.Clamp(du - width * 0.5f, 0.3f, lot.width - 0.3f - width);
+            // Keep where the old driveway started (road edge) and where its paving began (after any court ring).
+            float vStart = AlongV(lot, lot.driveway);
+            float paveFrom = AlongV(lot, lot.drivewayInLot);
+            float vEnd = dv + 0.5f; // a little under the door so there is no grass gap
+            lot.driveway = lot.LocalRectToWorld(u0, vStart, u0 + width, vEnd);
+            lot.drivewayInLot = lot.LocalRectToWorld(u0, Mathf.Max(0f, paveFrom), u0 + width, vEnd);
+            lot.hasGarage = false;
+        }
+
+        /// <summary>Smallest lot-local V (depth) coordinate covered by a world rect.</summary>
+        static float AlongV(LotData lot, Rect2 r)
+        {
+            float a, b;
+            if (lot.vAxis.x != 0) { a = (r.xMin - lot.origin.x) * lot.vAxis.x; b = (r.xMax - lot.origin.x) * lot.vAxis.x; }
+            else { a = (r.zMin - lot.origin.z) * lot.vAxis.z; b = (r.zMax - lot.origin.z) * lot.vAxis.z; }
+            return Mathf.Min(a, b);
         }
 
         /// <summary>Lifts or lowers an object so the bottom of its renderers is at y = 0.</summary>
@@ -355,12 +439,18 @@ namespace SyntyGame.World
             public Material Road => (set != null && set.roadMaterial) ? set.roadMaterial : road ??= Make("Road", new Color(0.22f, 0.22f, 0.24f));
             public Material Court => (set != null && set.courtMaterial) ? set.courtMaterial : court ??= Make("Court", new Color(0.27f, 0.27f, 0.29f));
             public Material Driveway => (set != null && set.drivewayMaterial) ? set.drivewayMaterial : driveway ??= Make("Driveway", new Color(0.55f, 0.54f, 0.5f));
+            Material footpath, kerb, white, yellow;
+            public Material Footpath => (set != null && set.footpathMaterial) ? set.footpathMaterial : footpath ??= Make("Footpath", new Color(0.68f, 0.68f, 0.66f));
+            public Material Kerb => (set != null && set.kerbMaterial) ? set.kerbMaterial : kerb ??= Make("Kerb", new Color(0.6f, 0.6f, 0.6f));
+            public Material MarkingWhite => (set != null && set.markingWhiteMaterial) ? set.markingWhiteMaterial : white ??= Make("MarkingWhite", new Color(0.9f, 0.9f, 0.88f));
+            public Material MarkingYellow => (set != null && set.markingYellowMaterial) ? set.markingYellowMaterial : yellow ??= Make("MarkingYellow", new Color(0.93f, 0.74f, 0.16f));
 
             static Material Make(string name, Color c)
             {
                 var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
                 var mat = new Material(shader) { name = "Generated_" + name, color = c };
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.1f);
                 return mat;
             }
         }

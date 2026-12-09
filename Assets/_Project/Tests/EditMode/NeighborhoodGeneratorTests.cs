@@ -11,12 +11,12 @@ namespace SyntyGame.Tests
             NeighborhoodGenerator.Generate(new NeighborhoodSettings(), seed, variants);
 
         [Test]
-        public void DefaultLayout_Has21Lots_On135x300()
+        public void DefaultLayout_Has21Lots_On140x300()
         {
             var l = Make();
             Assert.AreEqual(21, l.lots.Count);
             Assert.AreEqual(3, l.lots.Count(x => x.kind == LotKind.End));
-            Assert.AreEqual(135f, l.bounds.Width, 0.001f);
+            Assert.AreEqual(140f, l.bounds.Width, 0.001f);
             Assert.AreEqual(300f, l.bounds.Depth, 0.001f);
             Assert.IsEmpty(l.warnings, string.Join("\n", l.warnings));
         }
