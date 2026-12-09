@@ -1,0 +1,71 @@
+# ------------------------------------------------------------------
+# Unity generated folders
+# ------------------------------------------------------------------
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# ------------------------------------------------------------------
+# Assets: WHITELIST. Only our own code and content is tracked.
+# Synty packs, Asset Store packs, TextMesh Pro, samples etc. all land
+# elsewhere in Assets/ and are ignored. This repo is public, and paid
+# third-party assets must never be committed.
+# To track a new top-level folder of OUR OWN, add a "!" rule below.
+# ------------------------------------------------------------------
+/[Aa]ssets/*
+!/[Aa]ssets/_Project/
+!/[Aa]ssets/_Project.meta
+
+# Belt and braces: never commit packages or archives anywhere
+*.unitypackage
+*.zip
+*.7z
+*.rar
+
+# Packages: track manifest only (lock file is regenerated)
+/[Pp]ackages/*
+!/[Pp]ackages/manifest.json
+!/[Pp]ackages/packages-lock.json
+
+# ------------------------------------------------------------------
+# IDE / OS
+# ------------------------------------------------------------------
+.vs/
+.vscode/
+.idea/
+.gradle/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-buildid.txt
+*.apk
+*.aab
+*.app
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Gaia / Procedural Worlds / other tools sometimes write user data here
+/[Aa]ssets/Gaia User Data/
