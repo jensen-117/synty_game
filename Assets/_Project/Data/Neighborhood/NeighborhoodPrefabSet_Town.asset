@@ -26,6 +26,19 @@ MonoBehaviour:
   - {fileID: 1585394738632644, guid: d775689da273908438209f498f155bc4, type: 3}
   - {fileID: 1453203562746868, guid: c967b3d3b3d988144acf28f592fdb2fe, type: 3}
   houseYawOffset: 0
+  houseYawOffsets:
+  - -90
+  - 180
+  - -90
+  - -90
+  - -90
+  - -90
+  - 180
+  - -90
+  - -90
+  - 180
+  - 180
+  - 180
   shedPrefab: {fileID: 1429945603137650, guid: 0a8f55cd7b76a0445a9d1482e6cfed9f, type: 3}
   shedYawOffset: 0
   placeGarages: 0
