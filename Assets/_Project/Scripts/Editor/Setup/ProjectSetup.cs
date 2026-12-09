@@ -114,6 +114,69 @@ namespace SyntyGame.Editor.Setup
             Debug.Log($"[Setup] Screenshots written to {Path.GetFullPath(ScreenshotFolder)}");
         }
 
+        /// <summary>
+        /// Renders every house preset in the scene's prefab set from four sides, at the yaw the builder
+        /// would use for a north-facing lot (FacingUtil.Yaw(North)=0 + offsets). The "front" image should
+        /// show the front door; if it shows a side, add +90/-90/180 to that preset's House Yaw Offsets entry.
+        /// Files: Screenshots/presets/{index}_{name}_{front|right|back|left}.png
+        /// </summary>
+        [MenuItem("SyntyGame/Setup/Capture House Preset Views")]
+        public static void CapturePresetViews()
+        {
+            var builder = UnityEngine.Object.FindFirstObjectByType<SyntyGame.World.NeighborhoodBuilder>();
+            var set = builder != null ? builder.prefabSet
+                : AssetDatabase.LoadAssetAtPath<SyntyGame.World.NeighborhoodPrefabSet>($"{NeighborhoodEditorUtil.DataFolder}/NeighborhoodPrefabSet_Town.asset");
+            if (set == null || set.housePresets == null) { Debug.LogError("[Setup] No prefab set found."); return; }
+
+            string dir = Path.Combine(ScreenshotFolder, "presets");
+            Directory.CreateDirectory(dir);
+            var origin = new Vector3(0, 0, -1000f); // well away from the neighborhood
+            for (int i = 0; i < set.housePresets.Length; i++)
+            {
+                var prefab = set.housePresets[i];
+                if (prefab == null) continue;
+                float yaw = set.houseYawOffset + (set.houseYawOffsets != null && i < set.houseYawOffsets.Length ? set.houseYawOffsets[i] : 0f);
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                go.hideFlags = HideFlags.DontSave;
+                try
+                {
+                    go.transform.SetPositionAndRotation(origin, Quaternion.Euler(0, yaw, 0));
+                    var b = new Bounds(origin, Vector3.one);
+                    bool first = true;
+                    foreach (var r in go.GetComponentsInChildren<Renderer>())
+                    {
+                        if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
+                    }
+                    float dist = b.extents.magnitude * 2.2f + 2f;
+                    var c = b.center;
+                    // "front" = camera on the +Z side looking back at the house: the side a north-facing house shows the street.
+                    var views = new (string name, Vector3 dir)[]
+                    {
+                        ("front", Vector3.forward), ("right", Vector3.right), ("back", Vector3.back), ("left", Vector3.left),
+                    };
+                    foreach (var v in views)
+                    {
+                        var pos = c + v.dir * dist + Vector3.up * (b.extents.y * 0.6f);
+                        Shot(Path.Combine("presets", $"{i:00}_{prefab.name}_{v.name}.png"), pos, Quaternion.LookRotation(c - pos), false, 0);
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(go); }
+            }
+            Debug.Log($"[Setup] Preset views written to {Path.GetFullPath(dir)}");
+        }
+
+        /// <summary>Entry point for -executeMethod: preset views only.</summary>
+        public static void BatchCapturePresetViews()
+        {
+            try
+            {
+                if (File.Exists(ScenePath)) EditorSceneManager.OpenScene(ScenePath);
+                CapturePresetViews();
+                EditorApplication.Exit(0);
+            }
+            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
         static void Shot(string file, Vector3 pos, Quaternion rot, bool ortho, float orthoSize)
         {
             const int w = 1600, h = 1200;
@@ -126,8 +189,8 @@ namespace SyntyGame.Editor.Setup
                 cam.orthographic = ortho;
                 cam.orthographicSize = orthoSize;
                 cam.fieldOfView = 55f;
-                cam.nearClipPlane = 0.1f;
-                cam.farClipPlane = 2000f;
+                cam.nearClipPlane = ortho ? 1f : 0.1f;
+                cam.farClipPlane = ortho ? pos.y + 50f : 2000f;
                 cam.clearFlags = CameraClearFlags.Skybox;
                 cam.targetTexture = rt;
                 cam.Render();
