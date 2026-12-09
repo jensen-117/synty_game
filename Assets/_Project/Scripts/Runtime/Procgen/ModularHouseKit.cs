@@ -58,8 +58,8 @@ namespace SyntyGame.World
 
         [Header("Shape")]
         [Tooltip("House width in 2.5 m cells, along the street. The roof needs at least 4.")]
-        [Range(4, 8)] public int minWidthCells = 5;
-        [Range(4, 8)] public int maxWidthCells = 6;
+        [Range(4, 8)] public int minWidthCells = 6;
+        [Range(4, 8)] public int maxWidthCells = 7;
         [Tooltip("The hip roof pieces fit a house exactly 3 cells (7.5 m) deep.")]
         [Range(3, 3)] public int depthCells = 3;
         [Range(2, 8)] public int minRooms = 4;

@@ -189,6 +189,8 @@ namespace SyntyGame.Editor.Procgen
             kit.roofHipCorner = FindPrefab("SM_Bld_House_Roof_End_03");
             kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
             kit.roofRidgeMiddle = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_01");
+            // First test build used 5-6 cells, which only fits 4 rooms; 6-7 fits 4-6 (still clamped to the lot).
+            if (kit.minWidthCells == 5 && kit.maxWidthCells == 6) { kit.minWidthCells = 6; kit.maxWidthCells = 7; }
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
 

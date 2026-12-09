@@ -164,7 +164,9 @@ namespace SyntyGame.Procgen
             // --- Rooms: cut the house into columns 2 or 3 cells wide (5 or 7.5 m), then cut some columns
             // front-to-back into a bigger room and a 1-cell strip (bathroom or hall) until we reach the room count.
             int target = Math.Max(1, minRooms + rng.Next(Math.Max(1, maxRooms - minRooms + 1)));
+            // Each column gives at most two rooms, so re-pick (favouring 2-wide columns) until the target fits.
             var widths = PickColumns(width, rng);
+            for (int tries = 0; tries < 20 && widths.Count * 2 < target; tries++) widths = PickColumns(width, rng);
             var rects = new List<Room>();
             int cx = 0;
             foreach (int w in widths)
@@ -324,7 +326,7 @@ namespace SyntyGame.Procgen
                 int left = width;
                 while (left > 0)
                 {
-                    int w = left <= 3 ? left : (rng.Next(3) == 0 ? 3 : 2);
+                    int w = left <= 3 ? left : (rng.Next(4) == 0 ? 3 : 2);
                     if (left - w == 1) w = left == 4 ? 2 : 3; // never leave a 1-wide sliver
                     list.Add(w);
                     left -= w;
