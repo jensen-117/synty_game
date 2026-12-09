@@ -1,0 +1,155 @@
+using System.IO;
+using System.Linq;
+using SyntyGame.World;
+using UnityEditor;
+using UnityEngine;
+
+namespace SyntyGame.Editor.Procgen
+{
+    public static class NeighborhoodEditorUtil
+    {
+        public const string DataFolder = "Assets/_Project/Data/Neighborhood";
+
+        // ---------------------------------------------------------------- Generate / Build / Clear
+
+        public static void Generate(NeighborhoodLayoutAsset asset, NeighborhoodPrefabSet set, bool newSeed)
+        {
+            if (asset == null) return;
+            Undo.RecordObject(asset, newSeed ? "New Seed + Generate Layout" : "Generate Layout");
+            if (newSeed) asset.seed = Random.Range(1, int.MaxValue);
+            int variants = set != null && set.ValidHouseCount > 0 ? set.ValidHouseCount : asset.houseVariantCount;
+            asset.Regenerate(variants);
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssetIfDirty(asset);
+            foreach (var w in asset.layout.warnings) Debug.LogWarning($"[Neighborhood] {w}", asset);
+            Debug.Log($"[Neighborhood] Seed {asset.seed}: {asset.layout.lots.Count} lots, " +
+                      $"{asset.layout.roads.Count} road pieces, {asset.layout.fences.Count} fence runs, " +
+                      $"cul-de-sac on street {asset.layout.culDeSacStreet}.", asset);
+            SceneView.RepaintAll();
+        }
+
+        public static void Build(NeighborhoodBuilder builder)
+        {
+            if (builder == null || builder.layoutAsset == null)
+            {
+                Debug.LogError("[Neighborhood] Assign a Layout Asset first.", builder);
+                return;
+            }
+
+            var asset = builder.layoutAsset;
+            var set = builder.prefabSet;
+            bool countChanged = set != null && set.ValidHouseCount > 0 && set.ValidHouseCount != asset.houseVariantCount;
+            if (!asset.HasLayout || countChanged)
+            {
+                if (countChanged)
+                    Debug.Log($"[Neighborhood] Prefab set has {set.ValidHouseCount} houses (layout was made for {asset.houseVariantCount}); regenerating with the same seed.", asset);
+                Generate(asset, set, false);
+            }
+
+            Clear(builder);
+            var root = NeighborhoodSceneBuilder.Build(asset.layout, set, builder.transform,
+                (prefab, parent) => (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent),
+                out var report);
+            Undo.RegisterCreatedObjectUndo(root, "Build Neighborhood");
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
+
+            foreach (var w in report.warnings) Debug.LogWarning($"[Neighborhood] {w}", builder);
+            Debug.Log($"[Neighborhood] Built seed {asset.seed}: {report}.", root);
+        }
+
+        public static void Clear(NeighborhoodBuilder builder)
+        {
+            if (builder == null) return;
+            Transform existing;
+            while ((existing = builder.FindGeneratedRoot()) != null)
+                Undo.DestroyObjectImmediate(existing.gameObject);
+        }
+
+        // ---------------------------------------------------------------- Auto-fill from POLYGON Town
+
+        /// <summary>
+        /// Fills a prefab set with POLYGON Town prefabs found anywhere in the project
+        /// (names checked against the v1.9.3 package). Leaves fields alone if nothing is found.
+        /// </summary>
+        public static int AutoFillFromTown(NeighborhoodPrefabSet set)
+        {
+            if (set == null) return 0;
+            Undo.RecordObject(set, "Auto-fill Prefab Set");
+            int found = 0;
+
+            var houses = FindPrefabs("SM_Bld_House_Preset_")
+                .Where(p => System.Text.RegularExpressions.Regex.IsMatch(p.name, @"^SM_Bld_House_Preset_(\d+|Garage_\d+)$"))
+                .OrderBy(p => p.name.Contains("Garage") ? 1 : 0).ThenBy(p => p.name)
+                .ToArray();
+            if (houses.Length > 0) { set.housePresets = houses; found += houses.Length; }
+
+            var shed = FindPrefab("SM_Bld_GardenShed_01");
+            if (shed != null) { set.shedPrefab = shed; found++; }
+
+            var fence = FindPrefab("SM_Env_Fence_Wood_Straight_01");
+            if (fence != null) { set.fencePrefab = fence; found++; }
+
+            var post = FindPrefab("SM_Env_Fence_Wood_Post_01");
+            if (post != null) { set.fencePostPrefab = post; found++; }
+
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssetIfDirty(set);
+            if (found == 0)
+                Debug.LogWarning("[Neighborhood] No POLYGON Town prefabs found. Import POLYGON_Town_Unity_2022_3 first.", set);
+            else
+                Debug.Log($"[Neighborhood] Auto-filled {found} prefabs ({houses.Length} houses).", set);
+            return found;
+        }
+
+        static GameObject[] FindPrefabs(string nameStartsWith) =>
+            AssetDatabase.FindAssets($"{nameStartsWith} t:Prefab")
+                .Select(g => AssetDatabase.GUIDToAssetPath(g))
+                .Where(p => Path.GetFileNameWithoutExtension(p).StartsWith(nameStartsWith))
+                .Select(p => AssetDatabase.LoadAssetAtPath<GameObject>(p))
+                .Where(g => g != null)
+                .ToArray();
+
+        static GameObject FindPrefab(string exactName) =>
+            FindPrefabs(exactName).FirstOrDefault(g => g.name == exactName);
+
+        // ---------------------------------------------------------------- One-click scene setup
+
+        [MenuItem("SyntyGame/Neighborhood/Create Builder In Scene", priority = 0)]
+        public static void CreateBuilderInScene()
+        {
+            EnsureFolder(DataFolder);
+
+            var layout = LoadOrCreate<NeighborhoodLayoutAsset>($"{DataFolder}/NeighborhoodLayout_Q1.asset");
+            var set = LoadOrCreate<NeighborhoodPrefabSet>($"{DataFolder}/NeighborhoodPrefabSet_Town.asset");
+            if (set.ValidHouseCount == 0) AutoFillFromTown(set);
+
+            var go = new GameObject("Neighborhood_Q1");
+            Undo.RegisterCreatedObjectUndo(go, "Create Neighborhood Builder");
+            var builder = go.AddComponent<NeighborhoodBuilder>();
+            builder.layoutAsset = layout;
+            builder.prefabSet = set;
+
+            if (!layout.HasLayout) Generate(layout, set, false);
+            Selection.activeGameObject = go;
+            SceneView.lastActiveSceneView?.Frame(new Bounds(new Vector3(67.5f, 0, 150f), new Vector3(180, 10, 340)), false);
+        }
+
+        static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing != null) return existing;
+            var created = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(created, path);
+            AssetDatabase.SaveAssets();
+            return created;
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            var parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+    }
+}

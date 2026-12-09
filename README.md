@@ -2,4 +2,61 @@
 
 Unity 6 LTS (URP) project for a suburban zombie survival game built on Synty POLYGON packs.
 
-Third-party assets (Synty, Asset Store) are **not** stored in this repository. Import them locally; see the setup notes once the project skeleton lands.
+> **Third-party assets never go in this repo.** Synty and Asset Store packs are imported locally on each machine.
+> `.gitignore` whitelists only `Assets/_Project/`, so anything a package imports elsewhere in `Assets/` is ignored automatically.
+> Keep all of our own work inside `Assets/_Project/`.
+
+## Folder layout
+
+```
+Assets/
+  _Project/                 <- ours, tracked in git
+    Scripts/
+      Procgen/              <- pure C# (no UnityEngine): layout generation, unit-testable
+      Runtime/              <- MonoBehaviours, ScriptableObjects, scene building
+      Editor/               <- inspectors, menu items
+    Tests/EditMode/         <- NUnit tests (Window > General > Test Runner)
+    Data/                   <- our ScriptableObject assets (created by menu items)
+    Settings/               <- URP pipeline assets
+    Scenes/
+  Synty/, PolygonTown/, ... <- third-party, imported locally, ignored by git
+Packages/manifest.json      <- tracked
+ProjectSettings/            <- tracked
+```
+
+Binary files we *do* author (textures, audio, models) go through Git LFS, see `.gitattributes`.
+
+## First-time setup (Windows)
+
+1. **Install** Unity Hub and **Unity 6.3 LTS** (any 6000.3.x). Install [Git LFS](https://git-lfs.com/) and run `git lfs install` once.
+2. **Clone to a short path** (Synty folder names are long and Windows has a 260-character path limit):
+   ```
+   git clone https://github.com/jensen-117/synty_game.git C:\Dev\synty_game
+   ```
+   Keep the pack downloads where they are (`Documents\SyntyGame`); don't clone into that folder.
+3. **Open it**: Unity Hub > Add > Add project from disk > `C:\Dev\synty_game`. If Hub asks about the editor version, pick your installed 6000.3.x. The first open takes a while.
+4. **Turn on URP** (one time, then commit the result):
+   - Project window: right-click `Assets/_Project/Settings` (create the folder if needed) > Create > Rendering > **URP Asset (with Universal Renderer)**.
+   - Edit > Project Settings > Graphics > **Default Render Pipeline**: pick that asset.
+   - Edit > Project Settings > Quality: set **Render Pipeline Asset** to the same asset for each quality level.
+5. **Import packs**: Assets > Import Package > Custom Package..., from `Documents\SyntyGame`. Start with **POLYGON_Town_Unity_2022_3** (the neighborhood generator uses it). If materials show pink, check the pack's own URP notes (Synty ships URP shaders/upgrade steps) or try Window > Rendering > Render Pipeline Converter.
+6. **Commit** the generated `ProjectSettings/` and `Packages/packages-lock.json` from that first open so everyone shares them.
+
+## Neighborhood generator (Milestone 1)
+
+Builds one suburb quadrant on a flat map: an N-S main street on the east edge, 3 dead-end side streets running west, 3 houses each side plus an east-facing end house per street, and one street ending in a square cul-de-sac court. 21 houses, 25 x 40 m lots, all on the 2.5 m POLYGON grid. Quadrant is 135 x 300 m.
+
+1. Open or create a scene, then **SyntyGame > Neighborhood > Create Builder In Scene**.
+   This creates `Assets/_Project/Data/Neighborhood/` with a layout asset and a prefab set, auto-fills the prefab set from POLYGON Town (house presets 01-11 + garage preset, garden shed, wood fence + posts), and adds a `Neighborhood_Q1` object.
+2. You'll see the layout as gizmos (lots green, end lots blue, house zones red, yellow arrows = which way each house faces).
+3. Press **Build**. Houses, roads, driveways, sheds and fences appear under `Generated_Neighborhood`. **Clear** removes them; **New Seed + Generate** re-rolls.
+
+Tuning:
+- **Layout asset**: seed, lot sizes, setback, road widths, cul-de-sac street (-1 = random), shed chance, front-yard fences.
+- **Prefab set**: which houses/shed/fence to use, road/driveway/ground materials (blank = plain generated colours).
+  If houses face **away** from the street, set **House Yaw Offset** to 180 (Synty front direction not yet confirmed in-editor).
+- Houses are placed by their measured bounds (front face on the setback line), so prefab pivots don't matter. Fence sections are measured and laid end to end.
+
+How it works: `NeighborhoodGenerator` (pure C#, seeded) > `NeighborhoodLayoutAsset` (stores the result) > `NeighborhoodSceneBuilder` (places prefabs). Tests: Window > General > Test Runner > EditMode.
+
+Next steps (not in Milestone 1): Synty road/sidewalk tiles instead of flat surfaces, mirroring Q1 into Q2-Q4 by rotation, enterable modular houses (Storm), loot.
