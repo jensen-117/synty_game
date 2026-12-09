@@ -99,8 +99,8 @@ namespace SyntyGame.World
                             var g = DoorFromBounds(hb, lot.facing, garageDoorOffset);
                             float wall = WallFrontAt(go, g, hb);
                             g.point += g.forward * (wall - Vector3.Dot(g.forward, g.point));
-                            RouteDrivewayToAttachedGarage(lot, g.point, set.attachedGarageDrivewayWidth);
-                            report.attachedGarages++;
+                            if (RouteDrivewayToAttachedGarage(layout, lot, g.point, set.attachedGarageDrivewayWidth))
+                                report.attachedGarages++;
                         }
                     }
                 }
@@ -245,9 +245,10 @@ namespace SyntyGame.World
 
         /// <summary>
         /// Moves a lot's driveway so it runs from the road straight up to an attached garage door, and drops
-        /// the detached garage (the house already has one).
+        /// the detached garage (the house already has one). Leaves the lot alone, and returns false, if the
+        /// straight driveway would not start on a road (e.g. an end lot whose garage is off the road mouth).
         /// </summary>
-        static void RouteDrivewayToAttachedGarage(LotData lot, Vector3 garageDoor, float width)
+        static bool RouteDrivewayToAttachedGarage(NeighborhoodLayout layout, LotData lot, Vector3 garageDoor, float width)
         {
             var o = new Vector3(lot.origin.x, 0, lot.origin.z);
             var u = new Vector3(lot.uAxis.x, 0, lot.uAxis.z);
@@ -259,9 +260,22 @@ namespace SyntyGame.World
             float vStart = AlongV(lot, lot.driveway);
             float paveFrom = AlongV(lot, lot.drivewayInLot);
             float vEnd = dv + 0.5f; // a little under the door so there is no grass gap
+
+            // The whole width must meet a road just in front of where the driveway starts.
+            foreach (float uu in new[] { u0 + 0.2f, u0 + width * 0.5f, u0 + width - 0.2f })
+                if (!PointOnRoad(layout, lot.ToWorld(uu, vStart - 0.3f))) return false;
+
             lot.driveway = lot.LocalRectToWorld(u0, vStart, u0 + width, vEnd);
             lot.drivewayInLot = lot.LocalRectToWorld(u0, Mathf.Max(0f, paveFrom), u0 + width, vEnd);
             lot.hasGarage = false;
+            return true;
+        }
+
+        static bool PointOnRoad(NeighborhoodLayout layout, Vec2 p)
+        {
+            foreach (var r in layout.roads)
+                if (p.x > r.rect.xMin && p.x < r.rect.xMax && p.z > r.rect.zMin && p.z < r.rect.zMax) return true;
+            return false;
         }
 
         /// <summary>Smallest lot-local V (depth) coordinate covered by a world rect.</summary>
@@ -309,7 +323,31 @@ namespace SyntyGame.World
             float pieceLength = Mathf.Max(0.1f, longAlongX ? localSize.x : localSize.z);
 
             int run = 0;
+            // Fence runs come from the layout pass; driveways may have moved since (attached garages), so cut
+            // any run that now crosses a driveway.
+            var runs = new List<(Vec2 a, Vec2 b)>();
             foreach (var fence in layout.fences)
+            {
+                var pieces = new List<(Vec2, Vec2)> { (fence.a, fence.b) };
+                foreach (var lot in layout.lots)
+                {
+                    var next = new List<(Vec2, Vec2)>();
+                    foreach (var (pa, pb) in pieces)
+                    {
+                        // ClipOutside wants a before b along the axis.
+                        bool swap = pa.x > pb.x || (pa.x == pb.x && pa.z > pb.z);
+                        NeighborhoodGenerator.ClipOutside(swap ? pb : pa, swap ? pa : pb, lot.driveway, next);
+                    }
+                    pieces = next;
+                }
+                foreach (var piece in pieces)
+                {
+                    float dx = piece.Item2.x - piece.Item1.x, dz = piece.Item2.z - piece.Item1.z;
+                    if (dx * dx + dz * dz > 0.0025f) runs.Add(piece);
+                }
+            }
+
+            foreach (var fence in runs)
             {
                 var a = V3(fence.a);
                 var bPt = V3(fence.b);
