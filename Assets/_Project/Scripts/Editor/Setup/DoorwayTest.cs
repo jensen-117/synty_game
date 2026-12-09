@@ -87,6 +87,13 @@ namespace SyntyGame.Editor.Setup
             }
             finally { UnityEngine.Object.DestroyImmediate(probe); }
 
+            // No doors means no modular houses were built (Town kit missing or unusable): that is a failure, not a pass.
+            if (doors.Length == 0)
+            {
+                failed = 1;
+                sb.AppendLine("FAIL no ModularDoors in the scene: no modular houses were built (is the Town kit imported?)");
+            }
+
             sb.Insert(0, $"Doorway test: capsule r {Radius} h {Height} skin {Skin} step {StepOffset}; {doors.Length} doors, {failed} failed directions\n");
             Directory.CreateDirectory(ProjectSetup.ScreenshotFolder);
             File.WriteAllText(System.IO.Path.Combine(ProjectSetup.ScreenshotFolder, "doorway_test.txt"), sb.ToString());
