@@ -219,12 +219,22 @@ namespace SyntyGame.World
                 shape = frontWing ? (left ? HouseShape.LFrontLeft : HouseShape.LFrontRight) : (left ? HouseShape.LBackLeft : HouseShape.LBackRight);
             }
             bool porch = kit.HasPorchPieces && rng.NextDouble() < kit.porchChance;
-            var plan = FloorPlanGenerator.Generate(width, kit.depthCells, seed, kit.minRooms, kit.maxRooms, shape, porch);
+            // Two storeys: rectangular only (the stair runs front to back through a 2-cell hall).
+            bool twoStorey = kit.HasUpperFloorPieces && kit.depthCells == 3 && width >= 4 && rng.NextDouble() < kit.twoStoreyChance;
+            TwoStoreyPlan two = null;
+            FloorPlan plan;
+            if (twoStorey)
+            {
+                two = TwoStoreyGenerator.Generate(width, kit.depthCells, seed, 4, 5, 4, 5, porch);
+                plan = two.ground;
+            }
+            else plan = FloorPlanGenerator.Generate(width, kit.depthCells, seed, kit.minRooms, kit.maxRooms, shape, porch);
 
-            var go = ModularHouseBuilder.Build(plan, kit, seed, instantiate, report.warnings);
+            var go = ModularHouseBuilder.Build(plan, kit, seed, instantiate, report.warnings, two);
             go.transform.SetParent(parent, false);
             PlaceFacing(go, lot.facing, 0f, lot.houseFrontAnchor, lot.houseZone, lot, report, go.name);
-            go.name = $"Lot{lot.id:00}_ModularHouse_{plan.rooms.Count}Rooms";
+            go.name = two != null ? $"Lot{lot.id:00}_ModularHouse_2Storey_{plan.rooms.Count}+{two.upper.rooms.Count}Rooms"
+                                  : $"Lot{lot.id:00}_ModularHouse_{plan.rooms.Count}Rooms";
             report.houses++;
             report.modularHouses++;
 
@@ -232,7 +242,8 @@ namespace SyntyGame.World
             var fwd = new Vector3(f2.x, 0, f2.z);
             var p = go.transform.TransformPoint(house.frontDoorLocal);
             doors[lot.id] = new DoorInfo { point = new Vector3(p.x, 0, p.z), forward = fwd, right = new Vector3(fwd.z, 0, -fwd.x) };
-            report.warnings.Add($"(info) Lot {lot.id}: modular house {plan.shape}{(plan.porch.Count > 0 ? " + porch" : "")} {plan.width}x{plan.depth} cells, rooms {string.Join(", ", plan.rooms)}.");
+            report.warnings.Add($"(info) Lot {lot.id}: modular house {(two != null ? "TwoStorey" : plan.shape.ToString())}{(plan.porch.Count > 0 ? " + porch" : "")} {plan.width}x{plan.depth} cells, rooms {string.Join(", ", plan.rooms)}" +
+                                (two != null ? $"; upstairs {string.Join(", ", two.upper.rooms)}." : "."));
         }
 
         /// <summary>Rotates to face <paramref name="facing"/>, centres the footprint on a point, keeps it inside a rect.</summary>

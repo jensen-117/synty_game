@@ -325,8 +325,15 @@ namespace SyntyGame.Procgen
             if (porch && !wingFront)
                 plan.porch = plan.OutsideWalls(living, Side.North);
 
-            // --- Windows: roughly half the outside walls, at least one per room that has an outside wall,
-            // bathrooms get one at most.
+            AddWindows(plan, rng);
+
+            return plan;
+        }
+
+        /// <summary>Windows in roughly half the outside walls: at least one per room that has an outside wall,
+        /// at most one for a bathroom, never in a door.</summary>
+        internal static void AddWindows(FloorPlan plan, Random rng)
+        {
             var byRoom = new Dictionary<int, List<CellEdge>>();
             foreach (var e in plan.ExteriorEdges())
             {
@@ -353,10 +360,9 @@ namespace SyntyGame.Procgen
                 if (plan.windows.Count == before) plan.windows.Add(list[rng.Next(list.Count)]);
             }
 
-            return plan;
         }
 
-        static int Rank(RoomType t)
+        internal static int Rank(RoomType t)
         {
             switch (t)
             {
@@ -368,7 +374,7 @@ namespace SyntyGame.Procgen
             }
         }
 
-        static Room Biggest(List<Room> rooms, Random rng)
+        internal static Room Biggest(List<Room> rooms, Random rng)
         {
             Room best = null;
             foreach (var r in rooms)
@@ -377,7 +383,7 @@ namespace SyntyGame.Procgen
         }
 
         /// <summary>Column widths of 2 or 3 cells that add up to the house width (1 only if width is 1).</summary>
-        static List<int> PickColumns(int width, Random rng)
+        internal static List<int> PickColumns(int width, Random rng)
         {
             for (int attempt = 0; attempt < 50; attempt++)
             {
@@ -395,7 +401,7 @@ namespace SyntyGame.Procgen
             return new List<int> { width };
         }
 
-        static void Shuffle<T>(List<T> list, Random rng)
+        internal static void Shuffle<T>(List<T> list, Random rng)
         {
             for (int i = list.Count - 1; i > 0; i--)
             {
@@ -404,7 +410,7 @@ namespace SyntyGame.Procgen
             }
         }
 
-        static void Split(Room r, (bool alongX, int cut) c, out Room a, out Room b)
+        internal static void Split(Room r, (bool alongX, int cut) c, out Room a, out Room b)
         {
             if (c.alongX)
             {
@@ -419,7 +425,7 @@ namespace SyntyGame.Procgen
         }
 
         /// <summary>Wall segments shared by two rooms, as edges of cells in room a, in order along the wall.</summary>
-        static List<CellEdge> Shared(FloorPlan p, Room a, Room b)
+        internal static List<CellEdge> Shared(FloorPlan p, Room a, Room b)
         {
             var list = new List<CellEdge>();
             for (int x = a.x0; x < a.x1; x++)

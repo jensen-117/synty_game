@@ -21,6 +21,7 @@ namespace SyntyGame.Procgen
         InteriorWall, InteriorDoorWall, InteriorCorner,
         RoofGutter, RoofHip, RoofRidgeEnd, RoofRidgeMiddle, RoofValley,
         Deck, DeckEnd, DeckPost, DeckRail, DeckRailEnd, DeckRoof, DeckRoofEnd,
+        UpperWall, UpperWindowWall, UpperCorner, Stairs, StairRailLeft, StairRailRight, LandingRail,
     }
 
     [Serializable]
@@ -50,11 +51,13 @@ namespace SyntyGame.Procgen
             /// <summary>Same for the interior door wall.</summary>
             public float interiorDoorWallCentre;
             public bool ceilings, porch;
+            /// <summary>Upper floor level above the ground floor (Town demo: 3 m).</summary>
+            public float storeyHeight;
 
             public static Dims Default => new Dims
             {
                 floorHeight = 0.2f, ridgeHeight = 3f, interiorWallHalfThickness = 0.1f, interiorDoorWallCentre = 0.117f,
-                ceilings = true, porch = true,
+                ceilings = true, porch = true, storeyHeight = 3f,
             };
         }
 
@@ -65,12 +68,16 @@ namespace SyntyGame.Procgen
             z0 = -plan.depth * Cell * 0.5f;
         }
 
-        public static List<Piece> Plan(FloorPlan plan, Dims dims, List<string> warnings = null)
+        public static List<Piece> Plan(TwoStoreyPlan two, Dims dims, List<string> warnings = null) => Plan(two.ground, dims, warnings, two);
+
+        public static List<Piece> Plan(FloorPlan plan, Dims dims, List<string> warnings = null, TwoStoreyPlan two = null)
         {
             var list = new List<Piece>();
             int W = plan.width, D = plan.depth;
             Origin(plan, out float X0, out float Z0);
             float fh = dims.floorHeight;
+            float up = two != null ? dims.storeyHeight : 0f; // the roof sits on top of the top storey
+            bool InWell(int x, int z) => two != null && two.stair.InWell(x, z);
 
             void Add(PieceKind k, float x, float y, float z, float yaw, CellEdge edge = default, int ra = -1, int rb = -1, bool front = false)
                 => list.Add(new Piece { kind = k, x = x, y = y, z = z, yaw = yaw, edge = edge, roomA = ra, roomB = rb, frontDoor = front });
@@ -82,7 +89,7 @@ namespace SyntyGame.Procgen
                     if (!plan.Has(x, z)) continue;
                     float px = X0 + (x + 1) * Cell, pz = Z0 + (z + 1) * Cell;
                     Add(PieceKind.Floor, px, fh, pz, 0f);
-                    if (dims.ceilings) Add(PieceKind.Ceiling, px, fh, pz, 0f);
+                    if (dims.ceilings && !InWell(x, z)) Add(PieceKind.Ceiling, px, fh, pz, 0f);
                 }
 
             // Outside walls.
@@ -108,7 +115,8 @@ namespace SyntyGame.Procgen
                         // The vertex is the occupied cell's NE / SE / SW / NW corner.
                         float yaw = sw ? 0f : nw ? 90f : ne ? 180f : 270f;
                         Add(PieceKind.Corner, px, fh, pz, yaw);
-                        Add(PieceKind.RoofHip, px, fh, pz, yaw);
+                        if (two != null) Add(PieceKind.UpperCorner, px, fh + up, pz, yaw);
+                        Add(PieceKind.RoofHip, px, fh + up, pz, yaw);
                     }
                     else if (n == 3)
                     {
@@ -119,7 +127,7 @@ namespace SyntyGame.Procgen
                         else if (sx < 0 && sz < 0) { yaw = 180f; ox = -Cell; }
                         else if (sx < 0 && sz > 0) { yaw = 270f; oz = Cell; }
                         else { yaw = 0f; ox = Cell; }
-                        Add(PieceKind.RoofValley, px + ox, fh, pz + oz, yaw);
+                        Add(PieceKind.RoofValley, px + ox, fh + up, pz + oz, yaw);
                     }
                     else if (n == 2 && ne == sw)
                         warnings?.Add($"Modular house: cells touch only at the corner ({vx},{vz}); its roof will have a gap.");
@@ -133,10 +141,10 @@ namespace SyntyGame.Procgen
                     EdgeEnds(e, out int ax, out int az, out int bx, out int bz);
                     if (!Straight(plan, ax, az) || !Straight(plan, bx, bz)) continue;
                     OutsideFrame(e, X0, Z0, fh, out float px, out float pz, out float yaw);
-                    Add(PieceKind.RoofGutter, px, fh, pz, yaw);
+                    Add(PieceKind.RoofGutter, px, fh + up, pz, yaw);
                 }
                 // Ridge along the main body's middle row, closed by end caps at the hips.
-                float ry = fh + dims.ridgeHeight;
+                float ry = fh + up + dims.ridgeHeight;
                 float rz0 = Z0 + (plan.mainZ0 + 1) * Cell, rz1 = rz0 + Cell;
                 for (int x = 1; x <= W - 2; x++)
                 {
@@ -149,32 +157,38 @@ namespace SyntyGame.Procgen
             else warnings?.Add($"Modular house {W}x{D}: the hip roof needs a main body 3 cells deep and 4+ wide; built without a roof.");
 
             // Interior walls between rooms, straddling the grid line. Posts tidy the junctions.
-            var posts = new HashSet<(int, int)>();
-            foreach (var e in plan.InteriorWallEdges())
+            void InteriorWalls(FloorPlan fp, float y)
             {
-                bool isDoor = plan.interiorDoors.Contains(e);
-                var nb = e.Flipped;
-                int ra = plan.RoomAt(e.x, e.z), rb = plan.RoomAt(nb.x, nb.z);
-                float c = isDoor ? dims.interiorDoorWallCentre : dims.interiorWallHalfThickness;
-                float x0 = X0 + e.x * Cell, z0 = Z0 + e.z * Cell;
-                var kind = isDoor ? PieceKind.InteriorDoorWall : PieceKind.InteriorWall;
-                if (e.side == Side.East)
+                var posts = new HashSet<(int, int)>();
+                foreach (var e in fp.InteriorWallEdges())
                 {
-                    Add(kind, x0 + Cell - c, fh, z0, 90f, e, Math.Min(ra, rb), Math.Max(ra, rb));
-                    posts.Add((e.x + 1, e.z)); posts.Add((e.x + 1, e.z + 1));
+                    bool isDoor = fp.interiorDoors.Contains(e);
+                    var nb = e.Flipped;
+                    int ra = fp.RoomAt(e.x, e.z), rb = fp.RoomAt(nb.x, nb.z);
+                    float c = isDoor ? dims.interiorDoorWallCentre : dims.interiorWallHalfThickness;
+                    float x0 = X0 + e.x * Cell, z0 = Z0 + e.z * Cell;
+                    var kind = isDoor ? PieceKind.InteriorDoorWall : PieceKind.InteriorWall;
+                    if (e.side == Side.East)
+                    {
+                        Add(kind, x0 + Cell - c, y, z0, 90f, e, Math.Min(ra, rb), Math.Max(ra, rb));
+                        posts.Add((e.x + 1, e.z)); posts.Add((e.x + 1, e.z + 1));
+                    }
+                    else
+                    {
+                        Add(kind, x0 + Cell, y, z0 + Cell - c, 0f, e, Math.Min(ra, rb), Math.Max(ra, rb));
+                        posts.Add((e.x, e.z + 1)); posts.Add((e.x + 1, e.z + 1));
+                    }
                 }
-                else
+                foreach (var (vx, vz) in posts)
                 {
-                    Add(kind, x0 + Cell, fh, z0 + Cell - c, 0f, e, Math.Min(ra, rb), Math.Max(ra, rb));
-                    posts.Add((e.x, e.z + 1)); posts.Add((e.x + 1, e.z + 1));
+                    // Skip vertices on the outline (the outside wall is there).
+                    if (!fp.Has(vx, vz) || !fp.Has(vx - 1, vz) || !fp.Has(vx, vz - 1) || !fp.Has(vx - 1, vz - 1)) continue;
+                    Add(PieceKind.InteriorCorner, X0 + vx * Cell - 0.1f, y, Z0 + vz * Cell - 0.1f, 0f);
                 }
             }
-            foreach (var (vx, vz) in posts)
-            {
-                // Skip vertices on the outline (the outside wall is there).
-                if (!plan.Has(vx, vz) || !plan.Has(vx - 1, vz) || !plan.Has(vx, vz - 1) || !plan.Has(vx - 1, vz - 1)) continue;
-                Add(PieceKind.InteriorCorner, X0 + vx * Cell - 0.1f, fh, Z0 + vz * Cell - 0.1f, 0f);
-            }
+            InteriorWalls(plan, fh);
+
+            if (two != null) UpperStorey(two, dims, X0, Z0, fh, up, list, Add, InteriorWalls);
 
             // Covered porch in front of a run of front walls: deck, roof and posts on every cell, rails except
             // in front of the door, end pieces and side rails at both ends.
@@ -207,6 +221,51 @@ namespace SyntyGame.Procgen
                 }
             }
             return list;
+        }
+
+        delegate void AddFn(PieceKind k, float x, float y, float z, float yaw, CellEdge edge = default, int ra = -1, int rb = -1, bool front = false);
+
+        /// <summary>
+        /// Upper floor: floor tiles (none over the stair well), ceilings, upper outside walls, interior walls, the stair
+        /// with a rail on its open side, and a rail along the well's open edge upstairs.
+        /// </summary>
+        static void UpperStorey(TwoStoreyPlan two, Dims dims, float X0, float Z0, float fh, float up, List<Piece> list,
+                                AddFn Add, Action<FloorPlan, float> interiorWalls)
+        {
+            var u = two.upper;
+            float y = fh + up;
+            for (int x = 0; x < u.width; x++)
+                for (int z = 0; z < u.depth; z++)
+                {
+                    if (!u.Has(x, z)) continue;
+                    float px = X0 + (x + 1) * Cell, pz = Z0 + (z + 1) * Cell;
+                    if (!two.stair.InWell(x, z)) Add(PieceKind.Floor, px, y, pz, 0f);
+                    if (dims.ceilings) Add(PieceKind.Ceiling, px, y, pz, 0f);
+                }
+            foreach (var e in u.ExteriorEdges())
+            {
+                OutsideFrame(e, X0, Z0, y, out float px, out float pz, out float yaw);
+                Add(u.windows.Contains(e) ? PieceKind.UpperWindowWall : PieceKind.UpperWall, px, y, pz, yaw, e);
+            }
+            interiorWalls(u, y);
+
+            // Stair: Interior_Stairs_01 climbs 3 m along local -Z over 4.03 m from its pivot, 1.53 m wide towards local -X.
+            // Foot 1 m behind the well's front edge, top at the well's back edge.
+            var s = two.stair;
+            float wallX = X0 + (s.eastSide ? s.x + 1 : s.x) * Cell;
+            float sx = s.eastSide ? wallX - 0.1f : wallX + 1.63f;
+            float sz = Z0 + s.wellZ1 * Cell - 1f;
+            Add(PieceKind.Stairs, sx, fh, sz, 0f);
+            // Rail on the open side: the pivot (+X) side when the stair is against the west wall.
+            Add(s.eastSide ? PieceKind.StairRailRight : PieceKind.StairRailLeft, sx, fh, sz, 0f);
+            // Upstairs: rail along the well's open side, one piece per well row.
+            float openX = X0 + (s.eastSide ? s.x : s.x + 1) * Cell;
+            for (int z = s.wellZ0; z < s.wellZ1; z++)
+            {
+                float z0 = Z0 + z * Cell;
+                if (s.eastSide) Add(PieceKind.LandingRail, openX, y, z0, 90f);          // rail just west of the line
+                else Add(PieceKind.LandingRail, openX, y, z0 + Cell, 270f);            // rail just east of the line
+            }
         }
 
         /// <summary>Pivot and yaw of the outside wall on one edge (local +Z of the piece points outwards).</summary>
