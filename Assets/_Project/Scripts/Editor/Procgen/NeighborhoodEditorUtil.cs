@@ -41,7 +41,12 @@ namespace SyntyGame.Editor.Procgen
             // Always regenerate from the seed so the stored layout matches the current generator code.
             Generate(asset, set, false);
 
-            if (set != null && set.modularKit == null) EnsureModularKit(set);
+            if (set != null && (set.modularKit == null || set.modularKit.MissingNewerPieces)) EnsureModularKit(set);
+            if (set != null && set.UpgradeModularSettings())
+            {
+                EditorUtility.SetDirty(set);
+                AssetDatabase.SaveAssetIfDirty(set);
+            }
             if (set != null && set.modularKit != null && set.modularKit.UpgradeSettings())
             {
                 EditorUtility.SetDirty(set.modularKit);
@@ -194,6 +199,14 @@ namespace SyntyGame.Editor.Procgen
             kit.roofHipCorner = FindPrefab("SM_Bld_House_Roof_End_03");
             kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
             kit.roofRidgeMiddle = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_01");
+            kit.roofValley = FindPrefab("SM_Bld_House_Roof_Angled_Corner_01");
+            kit.deck = FindPrefab("SM_Bld_House_Deck_01");
+            kit.deckEnd = FindPrefab("SM_Bld_House_Deck_End_01");
+            kit.deckPost = FindPrefab("SM_Bld_House_Deck_Post_01");
+            kit.deckRail = FindPrefab("SM_Bld_House_Deck_Rail_01");
+            kit.deckRailEnd = FindPrefab("SM_Bld_House_Deck_Rail_End_01");
+            kit.deckRoof = FindPrefab("SM_Bld_House_Deck_Roof_01");
+            kit.deckRoofEnd = FindPrefab("SM_Bld_House_Deck_Roof_End_01");
             kit.UpgradeSettings();
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);

@@ -31,7 +31,19 @@ namespace SyntyGame.World
         [Tooltip("Pieces for enterable single-storey houses assembled from the Town modular kit. Empty = presets only.")]
         public ModularHouseKit modularKit;
         [Tooltip("Every Nth lot (lot 0, N, 2N, ...) gets an enterable modular house instead of a preset. 0 = none, 1 = all.")]
-        [Min(0)] public int modularHouseEvery = 7;
+        [Min(0)] public int modularHouseEvery = 3;
+
+        [SerializeField, HideInInspector] int modularSettingsVersion;
+
+        /// <summary>Moves assets saved by older code to the current defaults. Returns true if anything changed.</summary>
+        public bool UpgradeModularSettings()
+        {
+            if (modularSettingsVersion >= 1) return false;
+            // v1: more house designs, so more of the street is enterable (was every 7th lot).
+            if (modularHouseEvery == 7) modularHouseEvery = 3;
+            modularSettingsVersion = 1;
+            return true;
+        }
 
         public bool UsesModularHouse(int lotId) =>
             modularKit != null && modularKit.IsUsable && modularHouseEvery > 0 && lotId % modularHouseEvery == 0;

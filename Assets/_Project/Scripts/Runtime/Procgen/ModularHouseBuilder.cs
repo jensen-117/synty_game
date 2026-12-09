@@ -11,16 +11,13 @@ namespace SyntyGame.World
     /// </summary>
     public static class ModularHouseBuilder
     {
-        public const float Cell = 2.5f;
+        public const float Cell = HouseAssembly.Cell;
 
         public static GameObject Build(FloorPlan plan, ModularHouseKit kit, int seed,
                                        NeighborhoodSceneBuilder.InstantiateFn instantiate, List<string> warnings = null)
         {
             if (instantiate == null) instantiate = (p, t) => Object.Instantiate(p, t);
             var rng = new System.Random(seed);
-            int W = plan.width, D = plan.depth;
-            float X0 = -W * Cell * 0.5f, Z0 = -D * Cell * 0.5f, X1 = -X0, Z1 = -Z0;
-            float fh = kit.floorHeight;
 
             var root = new GameObject("ModularHouse");
             var floors = Group(root, "Floor");
@@ -28,6 +25,7 @@ namespace SyntyGame.World
             var walls = Group(root, "Walls");
             var inner = Group(root, "InteriorWalls");
             var roof = Group(root, "Roof");
+            var porch = Group(root, "Porch");
             var roomsGroup = Group(root, "Rooms");
 
             // One look per house.
@@ -38,112 +36,81 @@ namespace SyntyGame.World
             var windowInsert = PickAt(kit.windows, rng.Next(Mathf.Max(1, Count(kit.windows))));
             var doorLeaf = PickAt(kit.doors, rng.Next(Mathf.Max(1, Count(kit.doors))));
 
-            // Floors and ceilings: a tile's pivot is its +X/+Z corner.
-            for (int x = 0; x < W; x++)
-                for (int z = 0; z < D; z++)
-                {
-                    var p = new Vector3(X0 + (x + 1) * Cell, fh, Z0 + (z + 1) * Cell);
-                    Place(kit.floor, floors, instantiate, p, 0f);
-                    if (kit.ceiling != null) Place(kit.ceiling, ceilings, instantiate, p, 0f);
-                }
-
-            // Outside walls, windows and doors.
-            Vector3 frontDoor = new Vector3(0, 0, Z1);
-            foreach (var e in plan.ExteriorEdges())
+            var dims = new HouseAssembly.Dims
             {
-                OutsideFrame(e, X0, Z0, fh, out var pivot, out float yaw);
-                bool isDoor = plan.exteriorDoors.Contains(e);
-                bool isWindow = !isDoor && plan.windows.Contains(e);
-                var prefab = isDoor ? doorWall : isWindow ? windowWall : wall;
-                var wallGo = Place(prefab, walls, instantiate, pivot, yaw);
-                wallGo.name = $"{prefab.name}_{e}";
-                if (isWindow && windowInsert != null) Place(windowInsert, walls, instantiate, pivot, yaw);
-                if (isDoor)
-                {
-                    GameObject d = null;
-                    if (doorLeaf != null)
-                    {
-                        d = Place(doorLeaf, walls, instantiate, pivot, yaw);
-                        // Positive yaw swings a leaf towards the piece's +Z (outside); swing it in.
-                        HingeDoor(d, -90f, kit.doorsStartOpen, warnings);
-                    }
-                    ClearDoorway(wallGo, d);
-                    if (e.Equals(plan.FrontDoor))
-                        frontDoor = pivot + Quaternion.Euler(0, yaw, 0) * new Vector3(-kit.doorOpeningCentre, 0, 0.2f) - new Vector3(0, fh, 0);
-                }
-            }
-
-            // Corner posts: each corner takes the rotation of the wall whose pivot is there.
-            var corners = new (Vector3 p, float yaw)[]
-            {
-                (new Vector3(X1, fh, Z1), 0f), (new Vector3(X1, fh, Z0), 90f),
-                (new Vector3(X0, fh, Z0), 180f), (new Vector3(X0, fh, Z1), 270f),
+                floorHeight = kit.floorHeight, ridgeHeight = kit.ridgeHeight,
+                interiorWallHalfThickness = kit.interiorWallHalfThickness, interiorDoorWallCentre = kit.interiorDoorWallCentre,
+                ceilings = kit.ceiling != null, porch = kit.HasPorchPieces,
             };
-            foreach (var c in corners) Place(kit.exteriorCorner, walls, instantiate, c.p, c.yaw);
+            if (plan.porch.Count > 0 && !kit.HasPorchPieces) warnings?.Add("Modular house: porch pieces missing from the kit; porch skipped.");
+            if (plan.shape != HouseShape.Rectangle && kit.roofValley == null) warnings?.Add("Modular house: L-shaped plan but no roof valley piece; the roof has a hole.");
+            var pieces = HouseAssembly.Plan(plan, dims, warnings);
 
-            // Hip roof.
-            if (D == 3 && W >= 4)
+            Vector3 frontDoor = Vector3.zero;
+            foreach (var pc in pieces)
             {
-                foreach (var e in plan.ExteriorEdges())
+                var pos = new Vector3(pc.x, pc.y, pc.z);
+                switch (pc.kind)
                 {
-                    bool cornerCell = (e.side == Side.North || e.side == Side.South) ? (e.x == 0 || e.x == W - 1) : (e.z == 0 || e.z == D - 1);
-                    if (cornerCell) continue;
-                    OutsideFrame(e, X0, Z0, fh, out var pivot, out float yaw);
-                    Place(kit.roofGutter, roof, instantiate, pivot, yaw);
-                }
-                foreach (var c in corners) Place(kit.roofHipCorner, roof, instantiate, c.p, c.yaw);
-                float ry = fh + kit.ridgeHeight;
-                float rz0 = Z0 + Cell, rz1 = Z0 + 2 * Cell;
-                for (int x = 1; x <= W - 2; x++)
-                {
-                    float x0 = X0 + x * Cell, x1 = x0 + Cell;
-                    if (x == 1) Place(kit.roofRidgeEnd, roof, instantiate, new Vector3(x1, ry, rz0), 0f);          // closes the west hip
-                    else if (x == W - 2) Place(kit.roofRidgeEnd, roof, instantiate, new Vector3(x0, ry, rz1), 180f); // closes the east hip
-                    else Place(kit.roofRidgeMiddle, roof, instantiate, new Vector3(x1, ry, rz1), 0f);
+                    case PieceKind.Floor: Place(kit.floor, floors, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Ceiling: Place(kit.ceiling, ceilings, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Corner: Place(kit.exteriorCorner, walls, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Wall:
+                    case PieceKind.WindowWall:
+                    case PieceKind.DoorWall:
+                    {
+                        var prefab = pc.kind == PieceKind.DoorWall ? doorWall : pc.kind == PieceKind.WindowWall ? windowWall : wall;
+                        var wallGo = Place(prefab, walls, instantiate, pos, pc.yaw);
+                        wallGo.name = $"{prefab.name}_{pc.edge}";
+                        if (pc.kind == PieceKind.WindowWall && windowInsert != null) Place(windowInsert, walls, instantiate, pos, pc.yaw);
+                        if (pc.kind == PieceKind.DoorWall)
+                        {
+                            GameObject d = null;
+                            if (doorLeaf != null)
+                            {
+                                d = Place(doorLeaf, walls, instantiate, pos, pc.yaw);
+                                // Positive yaw swings a leaf towards the piece's +Z (outside); swing it in.
+                                HingeDoor(d, -90f, kit.doorsStartOpen, warnings);
+                            }
+                            ClearDoorway(wallGo, d);
+                            if (pc.frontDoor)
+                                frontDoor = pos + Quaternion.Euler(0, pc.yaw, 0) * new Vector3(-kit.doorOpeningCentre, 0, plan.porch.Count > 0 ? 2.7f : 0.2f) - new Vector3(0, kit.floorHeight, 0);
+                        }
+                        break;
+                    }
+                    case PieceKind.InteriorWall:
+                    case PieceKind.InteriorDoorWall:
+                    {
+                        bool isDoor = pc.kind == PieceKind.InteriorDoorWall && kit.interiorDoorWall != null;
+                        var prefab = isDoor ? kit.interiorDoorWall : PickAt(kit.interiorWalls, pc.roomA * 7 + pc.roomB + seed);
+                        var go = Place(prefab, inner, instantiate, pos, pc.yaw);
+                        go.name = $"{prefab.name}_{pc.edge}";
+                        if (isDoor) HingeDoor(go, rng.Next(2) == 0 ? 90f : -90f, kit.doorsStartOpen, warnings);
+                        break;
+                    }
+                    case PieceKind.InteriorCorner: if (kit.interiorCorner != null) Place(kit.interiorCorner, inner, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofGutter: Place(kit.roofGutter, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofHip: Place(kit.roofHipCorner, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofRidgeEnd: Place(kit.roofRidgeEnd, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofRidgeMiddle: Place(kit.roofRidgeMiddle, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofValley: if (kit.roofValley != null) Place(kit.roofValley, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Deck: Place(kit.deck, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.DeckEnd: if (kit.deckEnd != null) Place(kit.deckEnd, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.DeckPost: Place(kit.deckPost, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.DeckRail: if (kit.deckRail != null) Place(kit.deckRail, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.DeckRailEnd: if (kit.deckRailEnd != null) Place(kit.deckRailEnd, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.DeckRoof: Place(kit.deckRoof, porch, instantiate, pos, pc.yaw); break;
+                    case PieceKind.DeckRoofEnd: if (kit.deckRoofEnd != null) Place(kit.deckRoofEnd, porch, instantiate, pos, pc.yaw); break;
                 }
             }
-            else warnings?.Add($"Modular house {W}x{D}: the hip roof needs 3 cells deep and 4+ wide; built without a roof.");
-
-            // Interior walls between rooms, straddling the grid line. Posts tidy the junctions.
-            var posts = new HashSet<(int, int)>();
-            foreach (var e in plan.InteriorWallEdges())
-            {
-                bool isDoor = plan.interiorDoors.Contains(e);
-                var n = e.Flipped;
-                int ra = plan.RoomAt(e.x, e.z), rb = plan.RoomAt(n.x, n.z);
-                var prefab = isDoor && kit.interiorDoorWall != null
-                    ? kit.interiorDoorWall
-                    : PickAt(kit.interiorWalls, Mathf.Min(ra, rb) * 7 + Mathf.Max(ra, rb) + seed);
-                float c = isDoor ? kit.interiorDoorWallCentre : kit.interiorWallHalfThickness;
-                float x0 = X0 + e.x * Cell, z0 = Z0 + e.z * Cell;
-                GameObject go;
-                if (e.side == Side.East)
-                {
-                    go = Place(prefab, inner, instantiate, new Vector3(x0 + Cell - c, fh, z0), 90f);
-                    posts.Add((e.x + 1, e.z)); posts.Add((e.x + 1, e.z + 1));
-                }
-                else
-                {
-                    go = Place(prefab, inner, instantiate, new Vector3(x0 + Cell, fh, z0 + Cell - c), 0f);
-                    posts.Add((e.x, e.z + 1)); posts.Add((e.x + 1, e.z + 1));
-                }
-                go.name = $"{prefab.name}_{e}";
-                if (isDoor && kit.interiorDoorWall != null)
-                    HingeDoor(go, rng.Next(2) == 0 ? 90f : -90f, kit.doorsStartOpen, warnings);
-            }
-            if (kit.interiorCorner != null)
-                foreach (var (vx, vz) in posts)
-                {
-                    if (vx <= 0 || vx >= W || vz <= 0 || vz >= D) continue; // on an outside wall
-                    Place(kit.interiorCorner, inner, instantiate, new Vector3(X0 + vx * Cell - 0.1f, fh, Z0 + vz * Cell - 0.1f), 0f);
-                }
 
             // Room volumes (triggers) for later: loot tables, ambience, "you are in the kitchen".
+            HouseAssembly.Origin(plan, out float X0, out float Z0);
             foreach (var r in plan.rooms)
             {
                 var go = new GameObject($"Room_{r.id}_{r.type}");
                 go.transform.SetParent(roomsGroup, false);
-                go.transform.localPosition = new Vector3(X0 + (r.x0 + r.x1) * 0.5f * Cell, fh + 1.45f, Z0 + (r.z0 + r.z1) * 0.5f * Cell);
+                go.transform.localPosition = new Vector3(X0 + (r.x0 + r.x1) * 0.5f * Cell, kit.floorHeight + 1.45f, Z0 + (r.z0 + r.z1) * 0.5f * Cell);
                 var box = go.AddComponent<BoxCollider>();
                 box.isTrigger = true;
                 box.size = new Vector3(r.Width * Cell - 0.2f, 2.9f, r.Depth * Cell - 0.2f);
@@ -154,19 +121,6 @@ namespace SyntyGame.World
             house.plan = plan;
             house.frontDoorLocal = frontDoor;
             return root;
-        }
-
-        /// <summary>Pivot and yaw of the outside wall on one edge (local +Z of the piece points outwards).</summary>
-        static void OutsideFrame(CellEdge e, float X0, float Z0, float y, out Vector3 pivot, out float yaw)
-        {
-            float x0 = X0 + e.x * Cell, x1 = x0 + Cell, z0 = Z0 + e.z * Cell, z1 = z0 + Cell;
-            switch (e.side)
-            {
-                case Side.North: pivot = new Vector3(x1, y, z1); yaw = 0f; break;
-                case Side.East: pivot = new Vector3(x1, y, z0); yaw = 90f; break;
-                case Side.South: pivot = new Vector3(x0, y, z0); yaw = 180f; break;
-                default: pivot = new Vector3(x0, y, z1); yaw = 270f; break;
-            }
         }
 
         /// <summary>
