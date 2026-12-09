@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SyntyGame.Procgen;
 using SyntyGame.World;
 using UnityEngine;
@@ -9,7 +10,8 @@ namespace SyntyGame
     /// Spawns itself automatically when the scene has a NeighborhoodBuilder and no DebugWalkCamera.
     ///
     /// Controls: click to capture the mouse (Esc releases), WASD move, Shift run, Space jump,
-    /// F toggles fly mode (Q/E down/up while flying).
+    /// F toggles fly mode (Q/E down/up while flying), T starts/stops an automatic fly-through
+    /// (1-3 change tour speed).
     /// Uses the legacy Input Manager (the project's Active Input Handling is "Input Manager (Old)").
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
@@ -27,6 +29,12 @@ namespace SyntyGame
         Transform cam;
         float pitch, verticalVelocity;
         bool flying;
+
+        // Fly-through
+        public float tourSpeed = 10f;
+        readonly List<Vector3> tour = new List<Vector3>();
+        bool touring;
+        float tourDistance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoSpawn()
@@ -77,6 +85,12 @@ namespace SyntyGame
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.T)) ToggleTour();
+            if (Input.GetKeyDown(KeyCode.Alpha1)) tourSpeed = 6f;
+            if (Input.GetKeyDown(KeyCode.Alpha2)) tourSpeed = 12f;
+            if (Input.GetKeyDown(KeyCode.Alpha3)) tourSpeed = 24f;
+            if (touring) { UpdateTour(); return; }
+
             // Mouse capture
             if (Input.GetMouseButtonDown(0)) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (Input.GetKeyDown(KeyCode.Escape)) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
@@ -119,12 +133,104 @@ namespace SyntyGame
             if (transform.position.y < -50f) transform.position += Vector3.up * 60f;
         }
 
+        void ToggleTour()
+        {
+            touring = !touring;
+            if (!touring) { flying = true; verticalVelocity = 0; return; }
+            if (tour.Count == 0) BuildTour();
+            if (tour.Count < 2) { touring = false; return; }
+            tourDistance = 0f;
+            controller.enabled = false;
+        }
+
+        void UpdateTour()
+        {
+            tourDistance += tourSpeed * Time.deltaTime;
+            var pos = SampleTour(tourDistance, out bool ended);
+            var ahead = SampleTour(tourDistance + 8f, out _);
+            if (ended) { tourDistance = 0f; }
+            transform.position = pos - Vector3.up * eyeHeight;
+            var look = ahead - pos;
+            if (look.sqrMagnitude > 0.01f)
+            {
+                var flat = new Vector3(look.x, 0, look.z);
+                if (flat.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat), Time.deltaTime * 3f);
+                float targetPitch = -Mathf.Atan2(look.y, flat.magnitude) * Mathf.Rad2Deg + 8f;
+                pitch = Mathf.Lerp(pitch, Mathf.Clamp(targetPitch, -60f, 60f), Time.deltaTime * 3f);
+                cam.localRotation = Quaternion.Euler(pitch, 0, 0);
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!touring && !controller.enabled) controller.enabled = true;
+        }
+
+        Vector3 SampleTour(float distance, out bool ended)
+        {
+            ended = false;
+            for (int i = 0; i < tour.Count - 1; i++)
+            {
+                float seg = Vector3.Distance(tour[i], tour[i + 1]);
+                if (distance <= seg) return Vector3.Lerp(tour[i], tour[i + 1], seg > 0 ? distance / seg : 0);
+                distance -= seg;
+            }
+            ended = true;
+            return tour[tour.Count - 1];
+        }
+
+        /// <summary>Main street at rooftop height, then down each side street at walking-camera height and back up.</summary>
+        void BuildTour()
+        {
+            tour.Clear();
+            var builder = FindFirstObjectByType<NeighborhoodBuilder>();
+            var layout = builder != null && builder.layoutAsset != null ? builder.layoutAsset.layout : null;
+            if (layout == null || layout.roads == null) return;
+
+            float mainX = 0, top = layout.bounds.zMax;
+            var sides = new List<RoadData>();
+            foreach (var r in layout.roads)
+            {
+                if (r.kind == RoadKind.Main) mainX = r.rect.Center.x;
+                if (r.kind == RoadKind.Side) sides.Add(r);
+            }
+            sides.Sort((a, b) => a.rect.Center.z.CompareTo(b.rect.Center.z));
+
+            var keys = new List<Vector3> { new Vector3(mainX, 18f, -15f) };
+            foreach (var r in sides)
+            {
+                float cz = r.rect.Center.z;
+                float west = layout.bounds.xMin + 10f;
+                keys.Add(new Vector3(mainX, 9f, cz - 12f));
+                keys.Add(new Vector3(mainX - 6f, 4f, cz));
+                keys.Add(new Vector3(west + 25f, 3.5f, cz));
+                keys.Add(new Vector3(west, 10f, cz));
+                keys.Add(new Vector3(west - 10f, 30f, cz + 25f));
+                keys.Add(new Vector3(mainX - 20f, 25f, cz + 45f));
+            }
+            keys.Add(new Vector3(mainX, 30f, top + 20f));
+
+            // Catmull-Rom smoothing into a dense polyline
+            for (int i = 0; i < keys.Count - 1; i++)
+            {
+                var p0 = keys[Mathf.Max(0, i - 1)]; var p1 = keys[i]; var p2 = keys[i + 1]; var p3 = keys[Mathf.Min(keys.Count - 1, i + 2)];
+                for (int k = 0; k < 16; k++)
+                {
+                    float t = k / 16f, t2 = t * t, t3 = t2 * t;
+                    var p = 0.5f * (2f * p1 + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
+                    tour.Add(builder.transform.TransformPoint(p));
+                }
+            }
+            tour.Add(builder.transform.TransformPoint(keys[keys.Count - 1]));
+        }
+
         void OnGUI()
         {
             GUI.Label(new Rect(10, 10, 600, 22),
                 Cursor.lockState == CursorLockMode.Locked
-                    ? $"{(flying ? "FLY" : "WALK")}  |  WASD move, Shift run, Space jump, F fly{(flying ? ", Q/E down/up" : "")}, Esc release mouse"
-                    : "Click to look around");
+                    ? (touring ? "FLY-THROUGH  |  T stop, 1/2/3 speed"
+                               : $"{(flying ? "FLY" : "WALK")}  |  WASD move, Shift run, Space jump, F fly{(flying ? ", Q/E down/up" : "")}, T fly-through, Esc release mouse")
+                    : (touring ? "FLY-THROUGH  |  T stop, 1/2/3 speed" : "Click to look around, T for a fly-through"));
         }
     }
 }

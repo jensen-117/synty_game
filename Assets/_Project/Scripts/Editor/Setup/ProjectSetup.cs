@@ -75,6 +75,7 @@ namespace SyntyGame.Editor.Setup
 
             var builder = UnityEngine.Object.FindFirstObjectByType<SyntyGame.World.NeighborhoodBuilder>();
             if (builder == null) builder = NeighborhoodEditorUtil.CreateBuilderInScene();
+            if (builder.prefabSet != null) NeighborhoodEditorUtil.AutoFillFromTown(builder.prefabSet);
             NeighborhoodEditorUtil.Build(builder);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -111,6 +112,10 @@ namespace SyntyGame.Editor.Setup
             Shot("street_south.png", new Vector3(95f, 3f, 153f), Quaternion.LookRotation(new Vector3(0, -0.05f, -1f)), false, 0);
             // Along the street towards the dead end / end house
             Shot("street_west.png", new Vector3(118f, 4f, 150f), Quaternion.LookRotation(new Vector3(-1f, -0.06f, 0)), false, 0);
+            // Close-ups: a front walk and kerb at eye level, and a low pass along the north verge
+            Shot("kerb_eye.png", new Vector3(100f, 1.7f, 151f), Quaternion.LookRotation(new Vector3(-0.6f, -0.12f, 1f)), false, 0);
+            Shot("verge_low.png", new Vector3(112f, 1.2f, 157.5f), Quaternion.LookRotation(new Vector3(-1f, -0.1f, 0.05f)), false, 0);
+            Shot("court.png", new Vector3(95f, 14f, 50f), Quaternion.LookRotation(new Vector3(-1f, -0.45f, 0f)), false, 0);
             Debug.Log($"[Setup] Screenshots written to {Path.GetFullPath(ScreenshotFolder)}");
         }
 

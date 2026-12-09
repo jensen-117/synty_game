@@ -118,12 +118,15 @@ namespace SyntyGame.Procgen
         public int houseVariant;     // index into the prefab set's house list (wrapped)
         public bool drivewayOnLowU;  // driveway at the u=0 side of the lot (else u=width side)
         public bool hasShed;
+        public bool hasGarage;
 
         /// <summary>Point on the setback line where the middle of the house front should sit.</summary>
         public Vec2 houseFrontAnchor;
         /// <summary>Rectangle the house should stay inside (lot minus driveway strip and back yard margin).</summary>
         public Rect2 houseZone;
         public Rect2 driveway;
+        /// <summary>The part of the driveway inside the lot (v >= 0); the verge part is a sidewalk crossing.</summary>
+        public Rect2 drivewayInLot;
         /// <summary>Front-centre point for a detached garage, if the prefab set places garages.</summary>
         public Vec2 garageFrontAnchor;
         public Vec2 shedPosition;
@@ -132,6 +135,27 @@ namespace SyntyGame.Procgen
 
         public Rect2 LocalRectToWorld(float u0, float v0, float u1, float v1) =>
             Rect2.FromCorners(ToWorld(u0, v0), ToWorld(u1, v1));
+    }
+
+    public enum SidewalkTileKind { Plain, Driveway }
+
+    /// <summary>One square sidewalk tile in a street verge. roadSide = the compass side the kerb/road is on.</summary>
+    [Serializable]
+    public class SidewalkTile
+    {
+        public Vec2 center;
+        public float size;
+        public Facing roadSide;
+        public SidewalkTileKind kind;
+    }
+
+    /// <summary>Candidate street lamp position; the builder may skip it if a front walk is too close.</summary>
+    [Serializable]
+    public class LampData
+    {
+        public Vec2 position;
+        public Facing roadSide; // the lamp arm points this way
+        public int lotId = -1;
     }
 
     [Serializable]
@@ -151,6 +175,8 @@ namespace SyntyGame.Procgen
         public List<RoadData> roads = new List<RoadData>();
         public List<LotData> lots = new List<LotData>();
         public List<FenceData> fences = new List<FenceData>();
+        public List<SidewalkTile> sidewalks = new List<SidewalkTile>();
+        public List<LampData> lamps = new List<LampData>();
         public List<string> warnings = new List<string>();
     }
 }
