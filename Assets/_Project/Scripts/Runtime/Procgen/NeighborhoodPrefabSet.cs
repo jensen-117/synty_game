@@ -41,6 +41,8 @@ namespace SyntyGame.World
         [Header("Streetscape (orientation is detected from each piece's shape)")]
         [Tooltip("5 m verge tile with kerb, e.g. SM_Env_Sidewalk_Straight_01. Empty = no sidewalks.")]
         public GameObject sidewalkPrefab;
+        [Tooltip("Extra Y rotation for sidewalk tiles after automatic orientation (Town: 180).")]
+        public float sidewalkYawOffset = 0f;
         [Tooltip("Verge tile where a driveway crosses, e.g. SM_Env_Sidewalk_Driveway_01. Empty = use the plain tile.")]
         public GameObject sidewalkDrivewayPrefab;
         [Tooltip("5 m driveway tile, e.g. SM_Env_Driveway_01. Empty = flat generated driveway.")]
@@ -50,9 +52,13 @@ namespace SyntyGame.World
         [Tooltip("Paver laid from the steps to the sidewalk, e.g. SM_Env_PathBlock_01.")]
         public GameObject pathBlockPrefab;
         [Tooltip("How far the top of each paver sits above the ground.")]
-        public float pathBlockTopHeight = 0.03f;
+        public float pathBlockTopHeight = 0.06f;
+        [Tooltip("Extra Y rotation for front steps after automatic orientation.")]
+        public float frontStepsYawOffset = 0f;
         [Tooltip("Street lamp, e.g. SM_Prop_Streetlamp_01. The arm is turned to face the road.")]
         public GameObject streetLampPrefab;
+        [Tooltip("Extra Y rotation for lamps after automatic orientation (Town: 180).")]
+        public float streetLampYawOffset = 0f;
 
         [Header("Surfaces (generated meshes)")]
         public Material groundMaterial;

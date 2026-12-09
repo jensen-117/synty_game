@@ -48,7 +48,11 @@ namespace SyntyGame.Editor.Procgen
             Undo.RegisterCreatedObjectUndo(root, "Build Neighborhood");
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
 
-            foreach (var w in report.warnings) Debug.LogWarning($"[Neighborhood] {w}", builder);
+            foreach (var w in report.warnings)
+            {
+                if (w.StartsWith("(info)")) Debug.Log($"[Neighborhood] {w}", builder);
+                else Debug.LogWarning($"[Neighborhood] {w}", builder);
+            }
             Debug.Log($"[Neighborhood] Built seed {asset.seed}: {report}.", root);
         }
 
@@ -104,6 +108,10 @@ namespace SyntyGame.Editor.Procgen
             found += Assign(ref set.frontStepsPrefab, "SM_Bld_House_Concrete_Steps_01");
             found += Assign(ref set.pathBlockPrefab, "SM_Env_PathBlock_01");
             found += Assign(ref set.streetLampPrefab, "SM_Prop_Streetlamp_01");
+            // Measured in Unity 6000.6 on Town v1.9.3: these two come out facing away from the road without it.
+            set.sidewalkYawOffset = 180f;
+            set.streetLampYawOffset = 180f;
+            set.frontStepsYawOffset = 0f;
 
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssetIfDirty(set);

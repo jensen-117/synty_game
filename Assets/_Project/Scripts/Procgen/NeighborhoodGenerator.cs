@@ -99,7 +99,11 @@ namespace SyntyGame.Procgen
                             depth = s.lotDepth,
                         };
                         lot.bounds = lot.LocalRectToWorld(0, 0, lot.width, lot.depth);
-                        FillLot(lot, s, rng, variants, ref prevVariant, sideFrontGap, null);
+                        // The court cuts into these front yards; leave room for a sidewalk ring and push the house back.
+                        float lawn = 0f;
+                        if (isCourt && xWest < lotsWestX + s.courtSize)
+                            lawn = (s.courtSize - s.sideCorridorWidth) * 0.5f + s.sidewalkTileSize;
+                        FillLot(lot, s, rng, variants, ref prevVariant, sideFrontGap, null, lawn);
                         layout.lots.Add(lot);
                     }
                 }
@@ -124,7 +128,7 @@ namespace SyntyGame.Procgen
                     int prev = -1;
                     // The driveway must meet the road/court mouth, which is centred on the lot frontage.
                     float mouth = isCourt ? s.courtSize : s.sideRoadWidth;
-                    FillLot(lot, s, rng, variants, ref prev, 0f, mouth);
+                    FillLot(lot, s, rng, variants, ref prev, 0f, mouth, isCourt ? s.sidewalkTileSize : 0f);
                     layout.lots.Add(lot);
                 }
             }
@@ -136,8 +140,10 @@ namespace SyntyGame.Procgen
         }
 
         static void FillLot(LotData lot, NeighborhoodSettings s, Random rng, int variants,
-                            ref int prevVariant, float frontGap, float? centredMouthWidth)
+                            ref int prevVariant, float frontGap, float? centredMouthWidth, float lawnStart)
         {
+            lot.lawnStart = lawnStart;
+            lot.setback = Math.Max(s.setback, lawnStart > 0 ? lawnStart + 2.5f : 0f);
             // Variant: avoid repeating the neighbour's house when we have a choice.
             int v = rng.Next(variants);
             if (variants > 1 && v == prevVariant) v = (v + 1 + rng.Next(variants - 1)) % variants;
@@ -163,9 +169,9 @@ namespace SyntyGame.Procgen
             du1 = du0 + s.drivewayWidth;
             float dvEnd = lot.hasGarage
                 ? lot.depth - s.garageDepthFromBack
-                : s.setback + s.drivewayDepthPastSetback;
+                : lot.setback + s.drivewayDepthPastSetback;
             lot.driveway = lot.LocalRectToWorld(du0, -frontGap, du1, dvEnd);
-            lot.drivewayInLot = lot.LocalRectToWorld(du0, 0, du1, dvEnd);
+            lot.drivewayInLot = lot.LocalRectToWorld(du0, lawnStart, du1, dvEnd);
 
             // House zone: the side of the lot away from the driveway, from the setback line back.
             float sideClearance = s.houseSideClearance;
@@ -180,9 +186,9 @@ namespace SyntyGame.Procgen
                 hu0 = sideClearance;
                 hu1 = du0 - sideClearance;
             }
-            float hv1 = Math.Max(s.setback + 1f, lot.depth - s.backYardMargin);
-            lot.houseZone = lot.LocalRectToWorld(hu0, s.setback, hu1, hv1);
-            lot.houseFrontAnchor = lot.ToWorld((hu0 + hu1) * 0.5f, s.setback);
+            float hv1 = Math.Max(lot.setback + 1f, lot.depth - s.backYardMargin);
+            lot.houseZone = lot.LocalRectToWorld(hu0, lot.setback, hu1, hv1);
+            lot.houseFrontAnchor = lot.ToWorld((hu0 + hu1) * 0.5f, lot.setback);
 
             // Detached garage at the back of the driveway; shed in the opposite back corner.
             lot.garageFrontAnchor = lot.ToWorld((du0 + du1) * 0.5f, lot.depth - s.garageDepthFromBack);
@@ -207,6 +213,16 @@ namespace SyntyGame.Procgen
                 float roadHalf = s.sideRoadWidth * 0.5f, corrHalf = s.sideCorridorWidth * 0.5f;
                 AddStripX(layout, s, lotsWestX, lotsEastX, cz + roadHalf, cz + corrHalf, Facing.South);
                 AddStripX(layout, s, lotsWestX, lotsEastX, cz - corrHalf, cz - roadHalf, Facing.North);
+            }
+
+            // Cul-de-sac court: a ring of sidewalk round its three closed sides.
+            foreach (var road in layout.roads)
+            {
+                if (road.kind != RoadKind.Court) continue;
+                var c = road.rect;
+                AddStripX(layout, s, c.xMin, c.xMax, c.zMax, c.zMax + t, Facing.South);
+                AddStripX(layout, s, c.xMin, c.xMax, c.zMin - t, c.zMin, Facing.North);
+                AddStripZ(layout, s, c.xMin - t, c.xMin, c.zMin, c.zMax, Facing.East);
             }
 
             // Main street: both verges, full length.
@@ -290,7 +306,7 @@ namespace SyntyGame.Procgen
             var seen = new HashSet<string>();
             foreach (var lot in layout.lots)
             {
-                float vStart = s.fenceFrontYards ? 0f : s.setback;
+                float vStart = s.fenceFrontYards ? lot.lawnStart : lot.setback;
                 AddFence(layout, seen, lot, 0, lot.depth, lot.width, lot.depth);        // back
                 AddFence(layout, seen, lot, 0, vStart, 0, lot.depth);                   // low-U side
                 AddFence(layout, seen, lot, lot.width, vStart, lot.width, lot.depth);   // high-U side

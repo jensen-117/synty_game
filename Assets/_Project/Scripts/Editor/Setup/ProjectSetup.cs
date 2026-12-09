@@ -116,7 +116,30 @@ namespace SyntyGame.Editor.Setup
             Shot("kerb_eye.png", new Vector3(100f, 1.7f, 151f), Quaternion.LookRotation(new Vector3(-0.6f, -0.12f, 1f)), false, 0);
             Shot("verge_low.png", new Vector3(112f, 1.2f, 157.5f), Quaternion.LookRotation(new Vector3(-1f, -0.1f, 0.05f)), false, 0);
             Shot("court.png", new Vector3(95f, 14f, 50f), Quaternion.LookRotation(new Vector3(-1f, -0.45f, 0f)), false, 0);
+            CaptureLotFronts();
             Debug.Log($"[Setup] Screenshots written to {Path.GetFullPath(ScreenshotFolder)}");
+        }
+
+        /// <summary>One street-side shot per lot, named after the house prefab, to check steps and front walks.</summary>
+        public static void CaptureLotFronts()
+        {
+            var builder = UnityEngine.Object.FindFirstObjectByType<SyntyGame.World.NeighborhoodBuilder>();
+            if (builder == null || builder.layoutAsset == null || !builder.layoutAsset.HasLayout) return;
+            var root = builder.FindGeneratedRoot();
+            Directory.CreateDirectory(Path.Combine(ScreenshotFolder, "lots"));
+            foreach (var lot in builder.layoutAsset.layout.lots)
+            {
+                string houseName = "none";
+                var houses = root != null ? root.Find("Houses") : null;
+                if (houses != null)
+                    foreach (Transform h in houses)
+                        if (h.name.StartsWith($"Lot{lot.id:00}_")) { houseName = h.name.Substring(6); break; }
+                var f2 = SyntyGame.Procgen.FacingUtil.Forward(lot.facing);
+                var f = new Vector3(f2.x, 0, f2.z);
+                var anchor = builder.transform.TransformPoint(new Vector3(lot.houseFrontAnchor.x, 1.5f, lot.houseFrontAnchor.z));
+                var pos = anchor + builder.transform.TransformDirection(f) * 17f + Vector3.up * 1.5f;
+                Shot(Path.Combine("lots", $"Lot{lot.id:00}_{houseName}.png"), pos, Quaternion.LookRotation(anchor - pos), false, 0);
+            }
         }
 
         /// <summary>

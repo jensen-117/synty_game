@@ -25,6 +25,7 @@ namespace SyntyGame.World
             public Vector3 featureDir; // local horizontal unit axis (±X or ±Z) towards the piece's high side
             public Vector3 size;       // unrotated bounds size
             public bool valid;
+            public bool readVertices;
         }
 
         static DoorInfo DoorFromBounds(Bounds b, Facing facing, float doorOffset)
@@ -45,7 +46,12 @@ namespace SyntyGame.World
             var cache = new Dictionary<GameObject, PieceInfo>();
             PieceInfo Info(GameObject prefab)
             {
-                if (!cache.TryGetValue(prefab, out var info)) cache[prefab] = info = MeasurePiece(prefab);
+                if (!cache.TryGetValue(prefab, out var info))
+                {
+                    cache[prefab] = info = MeasurePiece(prefab);
+                    report.warnings.Add($"(info) {prefab.name}: size {info.size.x:0.##} x {info.size.z:0.##} m, " +
+                                        $"high side {info.featureDir} ({(info.readVertices ? "from mesh" : "mesh not readable, default")})");
+                }
                 return info;
             }
 
@@ -61,7 +67,7 @@ namespace SyntyGame.World
                     var info = Info(prefab);
                     var dir = FacingVector(tile.roadSide);
                     var go = instantiate(prefab, group);
-                    go.transform.localRotation = YawTo(info.featureDir, dir);
+                    go.transform.localRotation = YawTo(info.featureDir, dir) * Quaternion.Euler(0, set.sidewalkYawOffset, 0);
                     CentreXZ(go, new Vector3(tile.center.x, 0, tile.center.z));
                     report.sidewalkTiles++;
                 }
@@ -114,7 +120,7 @@ namespace SyntyGame.World
                         var info = Info(set.frontStepsPrefab);
                         var go = instantiate(set.frontStepsPrefab, group);
                         go.name = $"Lot{lot.id:00}_Steps";
-                        go.transform.localRotation = YawTo(info.featureDir, -door.forward); // top step against the house
+                        go.transform.localRotation = YawTo(info.featureDir, -door.forward) * Quaternion.Euler(0, set.frontStepsYawOffset, 0); // top step against the house
                         go.transform.localPosition = door.point;
                         if (TryGetBounds(go, out var sb))
                         {
@@ -178,7 +184,7 @@ namespace SyntyGame.World
                     }
                     if (!placed) continue;
                     var go = instantiate(set.streetLampPrefab, group);
-                    go.transform.localRotation = YawTo(info.featureDir, FacingVector(lamp.roadSide));
+                    go.transform.localRotation = YawTo(info.featureDir, FacingVector(lamp.roadSide)) * Quaternion.Euler(0, set.streetLampYawOffset, 0);
                     go.transform.localPosition = p;
                     report.lamps++;
                 }
@@ -269,11 +275,14 @@ namespace SyntyGame.World
                     var mesh = mf.sharedMesh;
                     if (mesh == null) continue;
                     Vector3[] vs;
-                    try { vs = mesh.vertices; } catch { continue; } // unreadable mesh outside the editor
+                    if (!mesh.isReadable && Application.isPlaying) continue;
+                    try { vs = mesh.vertices; } catch { continue; }
+                    if (vs == null || vs.Length == 0) continue;
                     var m = mf.transform.localToWorldMatrix;
                     foreach (var v in vs) verts.Add(m.MultiplyPoint3x4(v));
                 }
                 if (verts.Count == 0) return info;
+                info.readVertices = true;
 
                 float maxY = float.MinValue, minY = float.MaxValue;
                 foreach (var v in verts) { if (v.y > maxY) maxY = v.y; if (v.y < minY) minY = v.y; }

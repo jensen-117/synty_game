@@ -59,6 +59,14 @@ namespace SyntyGame.Procgen
             o.xMin >= xMin - epsilon && o.xMax <= xMax + epsilon &&
             o.zMin >= zMin - epsilon && o.zMax <= zMax + epsilon;
 
+        /// <summary>Intersection with another rect (zero-size if they don't overlap).</summary>
+        public Rect2 Clip(Rect2 o)
+        {
+            float x0 = Math.Max(xMin, o.xMin), z0 = Math.Max(zMin, o.zMin);
+            float x1 = Math.Max(x0, Math.Min(xMax, o.xMax)), z1 = Math.Max(z0, Math.Min(zMax, o.zMax));
+            return new Rect2(x0, z0, x1, z1);
+        }
+
         public override string ToString() => $"[{xMin:0.##},{zMin:0.##} .. {xMax:0.##},{zMax:0.##}]";
     }
 
@@ -114,6 +122,9 @@ namespace SyntyGame.Procgen
         public Vec2 vAxis;
         public float width;          // along U
         public float depth;          // along V
+
+        public float setback;        // house front line, v metres from the front lot line
+        public float lawnStart;      // v where the private front yard begins (> 0 when a court sidewalk cuts in)
 
         public int houseVariant;     // index into the prefab set's house list (wrapped)
         public bool drivewayOnLowU;  // driveway at the u=0 side of the lot (else u=width side)
