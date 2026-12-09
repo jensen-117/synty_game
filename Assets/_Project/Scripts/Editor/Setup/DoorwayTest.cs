@@ -58,7 +58,8 @@ namespace SyntyGame.Editor.Setup
                     foreach (int dir in new[] { -1, 1 })
                     {
                         var start = centre - fwd * (1.6f * dir);
-                        start.y = GroundAt(start, probe) + 0.05f;
+                        // Look for the floor from just above it (from higher up the ray finds the ceiling first).
+                        start.y = GroundAt(new Vector3(start.x, centre.y + 1.2f, start.z), probe) + 0.05f;
                         var end = centre + fwd * (1.6f * dir);
                         cc.enabled = false;
                         probe.transform.position = start;
@@ -95,7 +96,7 @@ namespace SyntyGame.Editor.Setup
 
         static float GroundAt(Vector3 p, GameObject ignore)
         {
-            foreach (var h in Physics.RaycastAll(p + Vector3.up * 3f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+            foreach (var h in Physics.RaycastAll(p, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
                 if (h.collider.gameObject != ignore) return h.point.y;
             return p.y;
         }
