@@ -1,0 +1,16 @@
+{
+    "name": "SyntyGame.Runtime",
+    "rootNamespace": "SyntyGame",
+    "references": [
+        "SyntyGame.Procgen"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

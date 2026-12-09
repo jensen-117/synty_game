@@ -69,3 +69,9 @@ Desktop.ini
 
 # Gaia / Procedural Worlds / other tools sometimes write user data here
 /[Aa]ssets/Gaia User Data/
+
+# Local screenshots from SyntyGame > Setup > Capture
+/Screenshots/
+
+# Unity batch-mode logs
+*.log

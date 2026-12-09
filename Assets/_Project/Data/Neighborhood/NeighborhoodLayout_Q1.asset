@@ -1,0 +1,1258 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f28bc9c2d9a4e568d95f1394f437022, type: 3}
+  m_Name: NeighborhoodLayout_Q1
+  m_EditorClassIdentifier: SyntyGame.Runtime::SyntyGame.World.NeighborhoodLayoutAsset
+  seed: 12345
+  houseVariantCount: 12
+  settings:
+    gridSize: 2.5
+    sideStreetCount: 3
+    lotsPerSide: 3
+    lotWidth: 25
+    lotDepth: 40
+    endLotSize: 40
+    sideCorridorWidth: 20
+    sideRoadWidth: 10
+    mainCorridorWidth: 20
+    mainRoadWidth: 10
+    setback: 7.5
+    includeCulDeSac: 1
+    culDeSacStreet: -1
+    courtSize: 30
+    drivewayWidth: 3
+    drivewayInset: 1
+    drivewayDepthPastSetback: 7.5
+    fenceFrontYards: 0
+    shedChance: 0.6
+    backYardMargin: 10
+    garageDepthFromBack: 12.5
+  layout:
+    seed: 12345
+    culDeSacStreet: 0
+    bounds:
+      xMin: 0
+      zMin: 0
+      xMax: 135
+      zMax: 300
+    roads:
+    - kind: 0
+      streetIndex: -1
+      rect:
+        xMin: 120
+        zMin: 0
+        xMax: 130
+        zMax: 300
+    - kind: 1
+      streetIndex: 0
+      rect:
+        xMin: 70
+        zMin: 45
+        xMax: 120
+        zMax: 55
+    - kind: 2
+      streetIndex: 0
+      rect:
+        xMin: 40
+        zMin: 35
+        xMax: 70
+        zMax: 65
+    - kind: 1
+      streetIndex: 1
+      rect:
+        xMin: 40
+        zMin: 145
+        xMax: 120
+        zMax: 155
+    - kind: 1
+      streetIndex: 2
+      rect:
+        xMin: 40
+        zMin: 245
+        xMax: 120
+        zMax: 255
+    lots:
+    - id: 0
+      kind: 0
+      streetIndex: 0
+      indexOnStreet: 0
+      bounds:
+        xMin: 90
+        zMin: 0
+        xMax: 115
+        zMax: 40
+      facing: 0
+      origin:
+        x: 90
+        z: 40
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 0
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 100.5
+        z: 32.5
+      houseZone:
+        xMin: 91
+        zMin: 10
+        xMax: 110
+        zMax: 32.5
+      driveway:
+        xMin: 111
+        zMin: 25
+        xMax: 114
+        zMax: 45
+      garageFrontAnchor:
+        x: 112.5
+        z: 12.5
+      shedPosition:
+        x: 93
+        z: 3
+    - id: 1
+      kind: 0
+      streetIndex: 0
+      indexOnStreet: 1
+      bounds:
+        xMin: 65
+        zMin: 0
+        xMax: 90
+        zMax: 40
+      facing: 0
+      origin:
+        x: 65
+        z: 40
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 9
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 75.5
+        z: 32.5
+      houseZone:
+        xMin: 66
+        zMin: 10
+        xMax: 85
+        zMax: 32.5
+      driveway:
+        xMin: 86
+        zMin: 25
+        xMax: 89
+        zMax: 45
+      garageFrontAnchor:
+        x: 87.5
+        z: 12.5
+      shedPosition:
+        x: 68
+        z: 3
+    - id: 2
+      kind: 0
+      streetIndex: 0
+      indexOnStreet: 2
+      bounds:
+        xMin: 40
+        zMin: 0
+        xMax: 65
+        zMax: 40
+      facing: 0
+      origin:
+        x: 40
+        z: 40
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 8
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 54.5
+        z: 32.5
+      houseZone:
+        xMin: 45
+        zMin: 10
+        xMax: 64
+        zMax: 32.5
+      driveway:
+        xMin: 41
+        zMin: 25
+        xMax: 44
+        zMax: 45
+      garageFrontAnchor:
+        x: 42.5
+        z: 12.5
+      shedPosition:
+        x: 62
+        z: 3
+    - id: 3
+      kind: 0
+      streetIndex: 0
+      indexOnStreet: 0
+      bounds:
+        xMin: 90
+        zMin: 60
+        xMax: 115
+        zMax: 100
+      facing: 2
+      origin:
+        x: 90
+        z: 60
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 2
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 104.5
+        z: 67.5
+      houseZone:
+        xMin: 95
+        zMin: 67.5
+        xMax: 114
+        zMax: 90
+      driveway:
+        xMin: 91
+        zMin: 55
+        xMax: 94
+        zMax: 75
+      garageFrontAnchor:
+        x: 92.5
+        z: 87.5
+      shedPosition:
+        x: 112
+        z: 97
+    - id: 4
+      kind: 0
+      streetIndex: 0
+      indexOnStreet: 1
+      bounds:
+        xMin: 65
+        zMin: 60
+        xMax: 90
+        zMax: 100
+      facing: 2
+      origin:
+        x: 65
+        z: 60
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 0
+      drivewayOnLowU: 1
+      hasShed: 0
+      houseFrontAnchor:
+        x: 79.5
+        z: 67.5
+      houseZone:
+        xMin: 70
+        zMin: 67.5
+        xMax: 89
+        zMax: 90
+      driveway:
+        xMin: 66
+        zMin: 55
+        xMax: 69
+        zMax: 75
+      garageFrontAnchor:
+        x: 67.5
+        z: 87.5
+      shedPosition:
+        x: 87
+        z: 97
+    - id: 5
+      kind: 0
+      streetIndex: 0
+      indexOnStreet: 2
+      bounds:
+        xMin: 40
+        zMin: 60
+        xMax: 65
+        zMax: 100
+      facing: 2
+      origin:
+        x: 40
+        z: 60
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 2
+      drivewayOnLowU: 0
+      hasShed: 0
+      houseFrontAnchor:
+        x: 50.5
+        z: 67.5
+      houseZone:
+        xMin: 41
+        zMin: 67.5
+        xMax: 60
+        zMax: 90
+      driveway:
+        xMin: 61
+        zMin: 55
+        xMax: 64
+        zMax: 75
+      garageFrontAnchor:
+        x: 62.5
+        z: 87.5
+      shedPosition:
+        x: 43
+        z: 97
+    - id: 6
+      kind: 1
+      streetIndex: 0
+      indexOnStreet: -1
+      bounds:
+        xMin: 0
+        zMin: 30
+        xMax: 40
+        zMax: 70
+      facing: 1
+      origin:
+        x: 40
+        z: 30
+      uAxis:
+        x: 0
+        z: 1
+      vAxis:
+        x: -1
+        z: 0
+      width: 40
+      depth: 40
+      houseVariant: 4
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 32.5
+        z: 54.5
+      houseZone:
+        xMin: 10
+        zMin: 40
+        xMax: 32.5
+        zMax: 69
+      driveway:
+        xMin: 25
+        zMin: 36
+        xMax: 40
+        zMax: 39
+      garageFrontAnchor:
+        x: 12.5
+        z: 37.5
+      shedPosition:
+        x: 3
+        z: 67
+    - id: 7
+      kind: 0
+      streetIndex: 1
+      indexOnStreet: 0
+      bounds:
+        xMin: 90
+        zMin: 100
+        xMax: 115
+        zMax: 140
+      facing: 0
+      origin:
+        x: 90
+        z: 140
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 4
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 100.5
+        z: 132.5
+      houseZone:
+        xMin: 91
+        zMin: 110
+        xMax: 110
+        zMax: 132.5
+      driveway:
+        xMin: 111
+        zMin: 125
+        xMax: 114
+        zMax: 145
+      garageFrontAnchor:
+        x: 112.5
+        z: 112.5
+      shedPosition:
+        x: 93
+        z: 103
+    - id: 8
+      kind: 0
+      streetIndex: 1
+      indexOnStreet: 1
+      bounds:
+        xMin: 65
+        zMin: 100
+        xMax: 90
+        zMax: 140
+      facing: 0
+      origin:
+        x: 65
+        z: 140
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 7
+      drivewayOnLowU: 0
+      hasShed: 0
+      houseFrontAnchor:
+        x: 75.5
+        z: 132.5
+      houseZone:
+        xMin: 66
+        zMin: 110
+        xMax: 85
+        zMax: 132.5
+      driveway:
+        xMin: 86
+        zMin: 125
+        xMax: 89
+        zMax: 145
+      garageFrontAnchor:
+        x: 87.5
+        z: 112.5
+      shedPosition:
+        x: 68
+        z: 103
+    - id: 9
+      kind: 0
+      streetIndex: 1
+      indexOnStreet: 2
+      bounds:
+        xMin: 40
+        zMin: 100
+        xMax: 65
+        zMax: 140
+      facing: 0
+      origin:
+        x: 40
+        z: 140
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 4
+      drivewayOnLowU: 1
+      hasShed: 0
+      houseFrontAnchor:
+        x: 54.5
+        z: 132.5
+      houseZone:
+        xMin: 45
+        zMin: 110
+        xMax: 64
+        zMax: 132.5
+      driveway:
+        xMin: 41
+        zMin: 125
+        xMax: 44
+        zMax: 145
+      garageFrontAnchor:
+        x: 42.5
+        z: 112.5
+      shedPosition:
+        x: 62
+        z: 103
+    - id: 10
+      kind: 0
+      streetIndex: 1
+      indexOnStreet: 0
+      bounds:
+        xMin: 90
+        zMin: 160
+        xMax: 115
+        zMax: 200
+      facing: 2
+      origin:
+        x: 90
+        z: 160
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 2
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 100.5
+        z: 167.5
+      houseZone:
+        xMin: 91
+        zMin: 167.5
+        xMax: 110
+        zMax: 190
+      driveway:
+        xMin: 111
+        zMin: 155
+        xMax: 114
+        zMax: 175
+      garageFrontAnchor:
+        x: 112.5
+        z: 187.5
+      shedPosition:
+        x: 93
+        z: 197
+    - id: 11
+      kind: 0
+      streetIndex: 1
+      indexOnStreet: 1
+      bounds:
+        xMin: 65
+        zMin: 160
+        xMax: 90
+        zMax: 200
+      facing: 2
+      origin:
+        x: 65
+        z: 160
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 3
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 75.5
+        z: 167.5
+      houseZone:
+        xMin: 66
+        zMin: 167.5
+        xMax: 85
+        zMax: 190
+      driveway:
+        xMin: 86
+        zMin: 155
+        xMax: 89
+        zMax: 175
+      garageFrontAnchor:
+        x: 87.5
+        z: 187.5
+      shedPosition:
+        x: 68
+        z: 197
+    - id: 12
+      kind: 0
+      streetIndex: 1
+      indexOnStreet: 2
+      bounds:
+        xMin: 40
+        zMin: 160
+        xMax: 65
+        zMax: 200
+      facing: 2
+      origin:
+        x: 40
+        z: 160
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 5
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 54.5
+        z: 167.5
+      houseZone:
+        xMin: 45
+        zMin: 167.5
+        xMax: 64
+        zMax: 190
+      driveway:
+        xMin: 41
+        zMin: 155
+        xMax: 44
+        zMax: 175
+      garageFrontAnchor:
+        x: 42.5
+        z: 187.5
+      shedPosition:
+        x: 62
+        z: 197
+    - id: 13
+      kind: 1
+      streetIndex: 1
+      indexOnStreet: -1
+      bounds:
+        xMin: 0
+        zMin: 130
+        xMax: 40
+        zMax: 170
+      facing: 1
+      origin:
+        x: 40
+        z: 130
+      uAxis:
+        x: 0
+        z: 1
+      vAxis:
+        x: -1
+        z: 0
+      width: 40
+      depth: 40
+      houseVariant: 8
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 32.5
+        z: 159.5
+      houseZone:
+        xMin: 10
+        zMin: 150
+        xMax: 32.5
+        zMax: 169
+      driveway:
+        xMin: 25
+        zMin: 146
+        xMax: 40
+        zMax: 149
+      garageFrontAnchor:
+        x: 12.5
+        z: 147.5
+      shedPosition:
+        x: 3
+        z: 167
+    - id: 14
+      kind: 0
+      streetIndex: 2
+      indexOnStreet: 0
+      bounds:
+        xMin: 90
+        zMin: 200
+        xMax: 115
+        zMax: 240
+      facing: 0
+      origin:
+        x: 90
+        z: 240
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 3
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 100.5
+        z: 232.5
+      houseZone:
+        xMin: 91
+        zMin: 210
+        xMax: 110
+        zMax: 232.5
+      driveway:
+        xMin: 111
+        zMin: 225
+        xMax: 114
+        zMax: 245
+      garageFrontAnchor:
+        x: 112.5
+        z: 212.5
+      shedPosition:
+        x: 93
+        z: 203
+    - id: 15
+      kind: 0
+      streetIndex: 2
+      indexOnStreet: 1
+      bounds:
+        xMin: 65
+        zMin: 200
+        xMax: 90
+        zMax: 240
+      facing: 0
+      origin:
+        x: 65
+        z: 240
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 4
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 75.5
+        z: 232.5
+      houseZone:
+        xMin: 66
+        zMin: 210
+        xMax: 85
+        zMax: 232.5
+      driveway:
+        xMin: 86
+        zMin: 225
+        xMax: 89
+        zMax: 245
+      garageFrontAnchor:
+        x: 87.5
+        z: 212.5
+      shedPosition:
+        x: 68
+        z: 203
+    - id: 16
+      kind: 0
+      streetIndex: 2
+      indexOnStreet: 2
+      bounds:
+        xMin: 40
+        zMin: 200
+        xMax: 65
+        zMax: 240
+      facing: 0
+      origin:
+        x: 40
+        z: 240
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: -1
+      width: 25
+      depth: 40
+      houseVariant: 10
+      drivewayOnLowU: 0
+      hasShed: 0
+      houseFrontAnchor:
+        x: 50.5
+        z: 232.5
+      houseZone:
+        xMin: 41
+        zMin: 210
+        xMax: 60
+        zMax: 232.5
+      driveway:
+        xMin: 61
+        zMin: 225
+        xMax: 64
+        zMax: 245
+      garageFrontAnchor:
+        x: 62.5
+        z: 212.5
+      shedPosition:
+        x: 43
+        z: 203
+    - id: 17
+      kind: 0
+      streetIndex: 2
+      indexOnStreet: 0
+      bounds:
+        xMin: 90
+        zMin: 260
+        xMax: 115
+        zMax: 300
+      facing: 2
+      origin:
+        x: 90
+        z: 260
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 5
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 104.5
+        z: 267.5
+      houseZone:
+        xMin: 95
+        zMin: 267.5
+        xMax: 114
+        zMax: 290
+      driveway:
+        xMin: 91
+        zMin: 255
+        xMax: 94
+        zMax: 275
+      garageFrontAnchor:
+        x: 92.5
+        z: 287.5
+      shedPosition:
+        x: 112
+        z: 297
+    - id: 18
+      kind: 0
+      streetIndex: 2
+      indexOnStreet: 1
+      bounds:
+        xMin: 65
+        zMin: 260
+        xMax: 90
+        zMax: 300
+      facing: 2
+      origin:
+        x: 65
+        z: 260
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 6
+      drivewayOnLowU: 0
+      hasShed: 1
+      houseFrontAnchor:
+        x: 75.5
+        z: 267.5
+      houseZone:
+        xMin: 66
+        zMin: 267.5
+        xMax: 85
+        zMax: 290
+      driveway:
+        xMin: 86
+        zMin: 255
+        xMax: 89
+        zMax: 275
+      garageFrontAnchor:
+        x: 87.5
+        z: 287.5
+      shedPosition:
+        x: 68
+        z: 297
+    - id: 19
+      kind: 0
+      streetIndex: 2
+      indexOnStreet: 2
+      bounds:
+        xMin: 40
+        zMin: 260
+        xMax: 65
+        zMax: 300
+      facing: 2
+      origin:
+        x: 40
+        z: 260
+      uAxis:
+        x: 1
+        z: 0
+      vAxis:
+        x: 0
+        z: 1
+      width: 25
+      depth: 40
+      houseVariant: 11
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 54.5
+        z: 267.5
+      houseZone:
+        xMin: 45
+        zMin: 267.5
+        xMax: 64
+        zMax: 290
+      driveway:
+        xMin: 41
+        zMin: 255
+        xMax: 44
+        zMax: 275
+      garageFrontAnchor:
+        x: 42.5
+        z: 287.5
+      shedPosition:
+        x: 62
+        z: 297
+    - id: 20
+      kind: 1
+      streetIndex: 2
+      indexOnStreet: -1
+      bounds:
+        xMin: 0
+        zMin: 230
+        xMax: 40
+        zMax: 270
+      facing: 1
+      origin:
+        x: 40
+        z: 230
+      uAxis:
+        x: 0
+        z: 1
+      vAxis:
+        x: -1
+        z: 0
+      width: 40
+      depth: 40
+      houseVariant: 5
+      drivewayOnLowU: 1
+      hasShed: 1
+      houseFrontAnchor:
+        x: 32.5
+        z: 259.5
+      houseZone:
+        xMin: 10
+        zMin: 250
+        xMax: 32.5
+        zMax: 269
+      driveway:
+        xMin: 25
+        zMin: 246
+        xMax: 40
+        zMax: 249
+      garageFrontAnchor:
+        x: 12.5
+        z: 247.5
+      shedPosition:
+        x: 3
+        z: 267
+    fences:
+    - a:
+        x: 90
+        z: 0
+      b:
+        x: 115
+        z: 0
+    - a:
+        x: 90
+        z: 0
+      b:
+        x: 90
+        z: 32.5
+    - a:
+        x: 115
+        z: 0
+      b:
+        x: 115
+        z: 32.5
+    - a:
+        x: 65
+        z: 0
+      b:
+        x: 90
+        z: 0
+    - a:
+        x: 65
+        z: 0
+      b:
+        x: 65
+        z: 32.5
+    - a:
+        x: 40
+        z: 0
+      b:
+        x: 65
+        z: 0
+    - a:
+        x: 40
+        z: 0
+      b:
+        x: 40
+        z: 32.5
+    - a:
+        x: 90
+        z: 100
+      b:
+        x: 115
+        z: 100
+    - a:
+        x: 90
+        z: 67.5
+      b:
+        x: 90
+        z: 100
+    - a:
+        x: 115
+        z: 67.5
+      b:
+        x: 115
+        z: 100
+    - a:
+        x: 65
+        z: 100
+      b:
+        x: 90
+        z: 100
+    - a:
+        x: 65
+        z: 67.5
+      b:
+        x: 65
+        z: 100
+    - a:
+        x: 40
+        z: 100
+      b:
+        x: 65
+        z: 100
+    - a:
+        x: 40
+        z: 67.5
+      b:
+        x: 40
+        z: 100
+    - a:
+        x: 0
+        z: 30
+      b:
+        x: 0
+        z: 70
+    - a:
+        x: 0
+        z: 30
+      b:
+        x: 32.5
+        z: 30
+    - a:
+        x: 0
+        z: 70
+      b:
+        x: 32.5
+        z: 70
+    - a:
+        x: 90
+        z: 100
+      b:
+        x: 90
+        z: 132.5
+    - a:
+        x: 115
+        z: 100
+      b:
+        x: 115
+        z: 132.5
+    - a:
+        x: 65
+        z: 100
+      b:
+        x: 65
+        z: 132.5
+    - a:
+        x: 40
+        z: 100
+      b:
+        x: 40
+        z: 132.5
+    - a:
+        x: 90
+        z: 200
+      b:
+        x: 115
+        z: 200
+    - a:
+        x: 90
+        z: 167.5
+      b:
+        x: 90
+        z: 200
+    - a:
+        x: 115
+        z: 167.5
+      b:
+        x: 115
+        z: 200
+    - a:
+        x: 65
+        z: 200
+      b:
+        x: 90
+        z: 200
+    - a:
+        x: 65
+        z: 167.5
+      b:
+        x: 65
+        z: 200
+    - a:
+        x: 40
+        z: 200
+      b:
+        x: 65
+        z: 200
+    - a:
+        x: 40
+        z: 167.5
+      b:
+        x: 40
+        z: 200
+    - a:
+        x: 0
+        z: 130
+      b:
+        x: 0
+        z: 170
+    - a:
+        x: 0
+        z: 130
+      b:
+        x: 32.5
+        z: 130
+    - a:
+        x: 0
+        z: 170
+      b:
+        x: 32.5
+        z: 170
+    - a:
+        x: 90
+        z: 200
+      b:
+        x: 90
+        z: 232.5
+    - a:
+        x: 115
+        z: 200
+      b:
+        x: 115
+        z: 232.5
+    - a:
+        x: 65
+        z: 200
+      b:
+        x: 65
+        z: 232.5
+    - a:
+        x: 40
+        z: 200
+      b:
+        x: 40
+        z: 232.5
+    - a:
+        x: 90
+        z: 300
+      b:
+        x: 115
+        z: 300
+    - a:
+        x: 90
+        z: 267.5
+      b:
+        x: 90
+        z: 300
+    - a:
+        x: 115
+        z: 267.5
+      b:
+        x: 115
+        z: 300
+    - a:
+        x: 65
+        z: 300
+      b:
+        x: 90
+        z: 300
+    - a:
+        x: 65
+        z: 267.5
+      b:
+        x: 65
+        z: 300
+    - a:
+        x: 40
+        z: 300
+      b:
+        x: 65
+        z: 300
+    - a:
+        x: 40
+        z: 267.5
+      b:
+        x: 40
+        z: 300
+    - a:
+        x: 0
+        z: 230
+      b:
+        x: 0
+        z: 270
+    - a:
+        x: 0
+        z: 230
+      b:
+        x: 32.5
+        z: 230
+    - a:
+        x: 0
+        z: 270
+      b:
+        x: 32.5
+        z: 270
+    warnings: []
