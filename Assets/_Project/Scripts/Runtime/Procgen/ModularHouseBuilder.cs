@@ -55,16 +55,19 @@ namespace SyntyGame.World
                 bool isDoor = plan.exteriorDoors.Contains(e);
                 bool isWindow = !isDoor && plan.windows.Contains(e);
                 var prefab = isDoor ? doorWall : isWindow ? windowWall : wall;
-                Place(prefab, walls, instantiate, pivot, yaw).name = $"{prefab.name}_{e}";
+                var wallGo = Place(prefab, walls, instantiate, pivot, yaw);
+                wallGo.name = $"{prefab.name}_{e}";
                 if (isWindow && windowInsert != null) Place(windowInsert, walls, instantiate, pivot, yaw);
                 if (isDoor)
                 {
+                    GameObject d = null;
                     if (doorLeaf != null)
                     {
-                        var d = Place(doorLeaf, walls, instantiate, pivot, yaw);
+                        d = Place(doorLeaf, walls, instantiate, pivot, yaw);
                         // Positive yaw swings a leaf towards the piece's +Z (outside); swing it in.
                         HingeDoor(d, -90f, kit.doorsStartOpen, warnings);
                     }
+                    ClearDoorway(wallGo, d);
                     if (e.Equals(plan.FrontDoor))
                         frontDoor = pivot + Quaternion.Euler(0, yaw, 0) * new Vector3(-kit.doorOpeningCentre, 0, 0.2f) - new Vector3(0, fh, 0);
                 }
@@ -164,6 +167,28 @@ namespace SyntyGame.World
                 case Side.South: pivot = new Vector3(x0, y, z0); yaw = 180f; break;
                 default: pivot = new Vector3(x0, y, z1); yaw = 270f; break;
             }
+        }
+
+        /// <summary>
+        /// Town's outside door pieces don't all leave the doorway clear: ExteriorWall_GroundFloor_Door_01 has one box
+        /// across the whole 2.5 m wall, and the Door_01 frame's convex colliders fill the bottom of the opening.
+        /// Swap the wall's and frame's own colliders for two jambs and a lintel; the leaf keeps its box.
+        /// </summary>
+        static void ClearDoorway(GameObject wall, GameObject frame)
+        {
+            foreach (var c in wall.GetComponents<Collider>()) c.enabled = false;
+            if (frame != null) foreach (var c in frame.GetComponents<Collider>()) c.enabled = false;
+            // Wall-local: opening x -1.77..-0.77 (inside the frame posts), up to 2.3 m; wall z 0..0.2, foundation to -1.04.
+            AddBox(wall, -2.5f, -1.77f, -1.05f, 2.9f);
+            AddBox(wall, -0.77f, 0f, -1.05f, 2.9f);
+            AddBox(wall, -1.77f, -0.77f, 2.3f, 2.9f);
+        }
+
+        static void AddBox(GameObject go, float x0, float x1, float y0, float y1)
+        {
+            var b = go.AddComponent<BoxCollider>();
+            b.center = new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0.1f);
+            b.size = new Vector3(x1 - x0, y1 - y0, 0.24f);
         }
 
         /// <summary>
