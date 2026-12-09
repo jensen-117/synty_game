@@ -57,6 +57,8 @@ Tuning:
   Town presets don't all face the same local direction, so the set has a per-house **House Yaw Offsets** list (Auto-fill sets it). For a new house pack, run **SyntyGame > Setup > Capture House Preset Views** and set each offset so the "front" image shows the door.
 - Houses are placed by their measured bounds (front face on the setback line), so prefab pivots don't matter. Fence sections are measured and laid end to end.
 
+**Looking around:** press Play (Ctrl+P). A debug walk camera spawns on the main street: click to capture the mouse, WASD to move, Shift to run, Space to jump, F to toggle fly mode (Q/E down/up), Esc to release the mouse.
+
 How it works: `NeighborhoodGenerator` (pure C#, seeded) > `NeighborhoodLayoutAsset` (stores the result) > `NeighborhoodSceneBuilder` (places prefabs). Tests: Window > General > Test Runner > EditMode.
 
 Command line (what was used to set this project up):
