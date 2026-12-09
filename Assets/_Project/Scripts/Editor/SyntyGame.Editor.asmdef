@@ -3,7 +3,9 @@
     "rootNamespace": "SyntyGame.Editor",
     "references": [
         "SyntyGame.Procgen",
-        "SyntyGame.Runtime"
+        "SyntyGame.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

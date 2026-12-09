@@ -115,7 +115,9 @@ namespace SyntyGame.Editor.Procgen
         // ---------------------------------------------------------------- One-click scene setup
 
         [MenuItem("SyntyGame/Neighborhood/Create Builder In Scene", priority = 0)]
-        public static void CreateBuilderInScene()
+        public static void CreateBuilderInSceneMenu() => CreateBuilderInScene();
+
+        public static NeighborhoodBuilder CreateBuilderInScene()
         {
             EnsureFolder(DataFolder);
 
@@ -131,7 +133,9 @@ namespace SyntyGame.Editor.Procgen
 
             if (!layout.HasLayout) Generate(layout, set, false);
             Selection.activeGameObject = go;
-            SceneView.lastActiveSceneView?.Frame(new Bounds(new Vector3(67.5f, 0, 150f), new Vector3(180, 10, 340)), false);
+            var sv = SceneView.lastActiveSceneView;
+            if (sv != null) sv.Frame(new Bounds(new Vector3(67.5f, 0, 150f), new Vector3(180, 10, 340)), false);
+            return builder;
         }
 
         static T LoadOrCreate<T>(string path) where T : ScriptableObject
@@ -144,7 +148,7 @@ namespace SyntyGame.Editor.Procgen
             return created;
         }
 
-        static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             var parent = Path.GetDirectoryName(path).Replace('\\', '/');
