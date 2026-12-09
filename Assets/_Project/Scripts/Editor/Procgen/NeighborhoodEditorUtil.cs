@@ -41,6 +41,8 @@ namespace SyntyGame.Editor.Procgen
             // Always regenerate from the seed so the stored layout matches the current generator code.
             Generate(asset, set, false);
 
+            if (set != null && set.modularKit == null) EnsureModularKit(set);
+
             Clear(builder);
             var root = NeighborhoodSceneBuilder.Build(asset.layout, set, builder.transform,
                 (prefab, parent) => (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent),
@@ -115,6 +117,8 @@ namespace SyntyGame.Editor.Procgen
             set.sidewalkRoadOverlap = 0.6f;
             set.streetLampYawOffset = 180f;
             set.frontStepsYawOffset = 0f;
+            found += EnsureModularKit(set) ? 1 : 0;
+
             // Houses are sunk so their doors are at ground level; kerbs, footpaths and driveways are generated.
             set.houseSinkDepth = 0.7f;
             set.placeFrontSteps = false;
@@ -159,6 +163,50 @@ namespace SyntyGame.Editor.Procgen
                 { "SM_Bld_House_Preset_04", 0.74f }, { "SM_Bld_House_Preset_05", 0.76f },
                 { "SM_Bld_House_Preset_08", 0.83f }, { "SM_Bld_House_Preset_11", 0.16f },
             };
+
+        /// <summary>
+        /// Creates (or refreshes) the modular house kit asset from the POLYGON Town SM_Bld_House_* pieces and
+        /// links it to the prefab set. Returns false if the pieces aren't imported.
+        /// </summary>
+        public static bool EnsureModularKit(NeighborhoodPrefabSet set)
+        {
+            if (FindPrefab("SM_Bld_House_ExteriorWall_GroundFloor_01") == null) return false;
+            EnsureFolder(DataFolder);
+            var kit = set.modularKit != null ? set.modularKit : LoadOrCreate<ModularHouseKit>($"{DataFolder}/ModularHouseKit_Town.asset");
+            Undo.RecordObject(kit, "Auto-fill Modular House Kit");
+            kit.exteriorWalls = Prefabs("SM_Bld_House_ExteriorWall_GroundFloor_01", "SM_Bld_House_ExteriorWall_GroundFloor_02", "SM_Bld_House_ExteriorWall_GroundFloor_03");
+            kit.exteriorWindowWalls = Prefabs("SM_Bld_House_ExteriorWall_GroundFloor_Window_01", "SM_Bld_House_ExteriorWall_GroundFloor_Window_02", "SM_Bld_House_ExteriorWall_GroundFloor_Window_03");
+            kit.exteriorDoorWalls = Prefabs("SM_Bld_House_ExteriorWall_GroundFloor_Door_01", "SM_Bld_House_ExteriorWall_GroundFloor_Door_02", "SM_Bld_House_ExteriorWall_GroundFloor_Door_03");
+            kit.exteriorCorner = FindPrefab("SM_Bld_House_ExteriorWall_GroundFloor_Corner_01");
+            kit.windows = Prefabs("SM_Bld_House_Window_01", "SM_Bld_House_Window_02", "SM_Bld_House_Window_03", "SM_Bld_House_Window_04", "SM_Bld_House_Window_05");
+            kit.doors = Prefabs("SM_Bld_House_Door_01", "SM_Bld_House_Door_02", "SM_Bld_House_Door_03");
+            kit.floor = FindPrefab("SM_Bld_House_Interior_Floor_01");
+            kit.ceiling = FindPrefab("SM_Bld_House_Interior_Ceiling_01");
+            kit.interiorWalls = Prefabs("SM_Bld_House_InteriorWall_01", "SM_Bld_House_InteriorWall_02", "SM_Bld_House_InteriorWall_03");
+            kit.interiorDoorWall = FindPrefab("SM_Bld_House_InteriorWall_Door_01");
+            kit.interiorCorner = FindPrefab("SM_Bld_House_InteriorWall_Corner_01");
+            kit.roofGutter = FindPrefab("SM_Bld_House_Roof_Angled_Gutter_01");
+            kit.roofHipCorner = FindPrefab("SM_Bld_House_Roof_End_03");
+            kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
+            kit.roofRidgeMiddle = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_01");
+            // First test build used 5-6 cells, which only fits 4 rooms; 6-7 fits 4-6 (still clamped to the lot).
+            if (kit.minWidthCells == 5 && kit.maxWidthCells == 6) { kit.minWidthCells = 6; kit.maxWidthCells = 7; }
+            EditorUtility.SetDirty(kit);
+            AssetDatabase.SaveAssetIfDirty(kit);
+
+            if (set.modularKit != kit)
+            {
+                Undo.RecordObject(set, "Link Modular House Kit");
+                set.modularKit = kit;
+                EditorUtility.SetDirty(set);
+                AssetDatabase.SaveAssetIfDirty(set);
+            }
+            if (!kit.IsUsable) Debug.LogWarning("[Neighborhood] Modular house kit is missing pieces; modular houses are skipped.", kit);
+            return kit.IsUsable;
+        }
+
+        static GameObject[] Prefabs(params string[] names) =>
+            names.Select(FindPrefab).Where(p => p != null).ToArray();
 
         static int Assign(ref GameObject field, string name)
         {

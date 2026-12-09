@@ -21,10 +21,10 @@ namespace SyntyGame.World
 
         public class Report
         {
-            public int houses, sheds, garages, attachedGarages, fencePieces, surfaces, sidewalkTiles, drivewayTiles, steps, pavers, lamps;
+            public int houses, modularHouses, sheds, garages, attachedGarages, fencePieces, surfaces, sidewalkTiles, drivewayTiles, steps, pavers, lamps;
             public readonly List<string> warnings = new List<string>();
             public override string ToString() =>
-                $"{houses} houses ({attachedGarages} with attached garages), {sheds} sheds, {garages} detached garages, {fencePieces} fence pieces, {surfaces} surfaces, " +
+                $"{houses} houses ({modularHouses} enterable, {attachedGarages} with attached garages), {sheds} sheds, {garages} detached garages, {fencePieces} fence pieces, {surfaces} surfaces, " +
                 $"{sidewalkTiles} sidewalk tiles, {drivewayTiles} driveway tiles, {steps} steps, {pavers} pavers, {lamps} lamps";
         }
 
@@ -78,8 +78,11 @@ namespace SyntyGame.World
 
                 if (set == null) continue;
 
-                var housePrefab = set.GetHouse(lot.houseVariant, out float houseYaw, out float doorOffset, out float garageDoorOffset);
-                if (housePrefab != null)
+                if (set.UsesModularHouse(lot.id))
+                {
+                    BuildModularHouse(layout, lot, set, houses, instantiate, doors, report);
+                }
+                else if (set.GetHouse(lot.houseVariant, out float houseYaw, out float doorOffset, out float garageDoorOffset) is GameObject housePrefab)
                 {
                     var go = PlaceFacing(housePrefab, houses, instantiate, lot.facing, houseYaw,
                                          lot.houseFrontAnchor, lot.houseZone, lot, report);
@@ -154,9 +157,12 @@ namespace SyntyGame.World
         /// <paramref name="frontAnchor"/>, then nudges it sideways to stay inside <paramref name="zone"/>.
         /// </summary>
         static GameObject PlaceFacing(GameObject prefab, Transform parent, InstantiateFn instantiate, Facing facing,
-                                      float yawOffset, Vec2 frontAnchor, Rect2 zone, LotData lot, Report report)
+                                      float yawOffset, Vec2 frontAnchor, Rect2 zone, LotData lot, Report report) =>
+            PlaceFacing(instantiate(prefab, parent), facing, yawOffset, frontAnchor, zone, lot, report, prefab.name);
+
+        static GameObject PlaceFacing(GameObject go, Facing facing, float yawOffset, Vec2 frontAnchor, Rect2 zone,
+                                      LotData lot, Report report, string label)
         {
-            var go = instantiate(prefab, parent);
             var t = go.transform;
             t.localRotation = Quaternion.Euler(0f, FacingUtil.Yaw(facing) + yawOffset, 0f);
             t.localPosition = V3(frontAnchor);
@@ -184,9 +190,41 @@ namespace SyntyGame.World
             if (bounds.min.x < lotRect.xMin - 0.05f || bounds.max.x > lotRect.xMax + 0.05f ||
                 bounds.min.z < lotRect.zMin - 0.05f || bounds.max.z > lotRect.zMax + 0.05f)
             {
-                report.warnings.Add($"{prefab.name} on lot {lot.id} is bigger than its lot ({bounds.size.x:0.#} x {bounds.size.z:0.#} m).");
+                report.warnings.Add($"{label} on lot {lot.id} is bigger than its lot ({bounds.size.x:0.#} x {bounds.size.z:0.#} m).");
             }
             return go;
+        }
+
+        /// <summary>
+        /// Builds an enterable modular house for a lot: the floor plan is seeded from the layout seed and lot id,
+        /// and as wide (in 2.5 m cells) as the kit allows and the house zone fits.
+        /// </summary>
+        static void BuildModularHouse(NeighborhoodLayout layout, LotData lot, NeighborhoodPrefabSet set, Transform parent,
+                                      InstantiateFn instantiate, Dictionary<int, DoorInfo> doors, Report report)
+        {
+            var kit = set.modularKit;
+            int seed = unchecked(layout.seed * 7919 + lot.id * 104729 + 17);
+            var rng = new System.Random(seed);
+            // House zone width along the frontage; leave room for the roof overhang (about 0.9 m a side).
+            var f2 = FacingUtil.Forward(lot.facing);
+            float zoneWidth = Mathf.Abs(f2.x) > 0.5f ? lot.houseZone.Depth : lot.houseZone.Width;
+            int fit = Mathf.FloorToInt((zoneWidth - 2f) / ModularHouseBuilder.Cell);
+            int minW = Mathf.Max(4, kit.minWidthCells), maxW = Mathf.Max(minW, kit.maxWidthCells);
+            int width = Mathf.Clamp(minW + rng.Next(maxW - minW + 1), 4, Mathf.Max(4, fit));
+            var plan = FloorPlanGenerator.Generate(width, kit.depthCells, seed, kit.minRooms, kit.maxRooms);
+
+            var go = ModularHouseBuilder.Build(plan, kit, seed, instantiate, report.warnings);
+            go.transform.SetParent(parent, false);
+            PlaceFacing(go, lot.facing, 0f, lot.houseFrontAnchor, lot.houseZone, lot, report, go.name);
+            go.name = $"Lot{lot.id:00}_ModularHouse_{plan.rooms.Count}Rooms";
+            report.houses++;
+            report.modularHouses++;
+
+            var house = go.GetComponent<ModularHouse>();
+            var fwd = new Vector3(f2.x, 0, f2.z);
+            var p = go.transform.TransformPoint(house.frontDoorLocal);
+            doors[lot.id] = new DoorInfo { point = new Vector3(p.x, 0, p.z), forward = fwd, right = new Vector3(fwd.z, 0, -fwd.x) };
+            report.warnings.Add($"(info) Lot {lot.id}: modular house {plan.width}x{plan.depth} cells, rooms {string.Join(", ", plan.rooms)}.");
         }
 
         /// <summary>Rotates to face <paramref name="facing"/>, centres the footprint on a point, keeps it inside a rect.</summary>
