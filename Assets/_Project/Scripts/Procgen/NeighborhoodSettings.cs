@@ -35,14 +35,21 @@ namespace SyntyGame.Procgen
         public int culDeSacStreet = -1;
         public float courtSize = 30f;
 
-        public float drivewayWidth = 3f;
-        public float drivewayInset = 1f;  // gap between the lot side line and the driveway
+        public float drivewayWidth = 5f;  // POLYGON Town driveway/sidewalk tiles are 5 m
+        public float drivewayInset = 0f;  // gap between the lot side line and the driveway
         public float drivewayDepthPastSetback = 7.5f; // how far the driveway runs alongside the house
 
         public bool fenceFrontYards = false;
         public float shedChance = 0.6f;
         public float backYardMargin = 10f; // the house zone stops this far from the back lot line
-        public float garageDepthFromBack = 12.5f; // detached garage front line, measured from the back lot line
+        public float garageDepthFromBack = 9.5f; // detached garage front line, measured from the back lot line
+        public float garageChance = 0.5f;  // lots with a detached garage get a driveway running to it
+        public float houseSideClearance = 0.5f; // gap between the house zone and the driveway / lot side
+
+        public float sidewalkTileSize = 5f;
+        public bool lampsOnMainStreet = true;
+        public float mainStreetLampSpacing = 30f;
+        public float lampKerbOffset = 0.6f; // lamp distance back from the road edge
 
         public float StreetPitch => sideCorridorWidth + 2f * lotDepth;
         public float QuadrantWidth => endLotSize + lotsPerSide * lotWidth + mainCorridorWidth;

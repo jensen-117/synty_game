@@ -13,7 +13,7 @@ namespace SyntyGame.World
     /// third-party prefab keeps its pivot: houses get their front face on the setback line,
     /// centred in the house zone; fence sections are measured and laid end to end.
     /// </summary>
-    public static class NeighborhoodSceneBuilder
+    public static partial class NeighborhoodSceneBuilder
     {
         public const string RootName = "Generated_Neighborhood";
 
@@ -21,10 +21,11 @@ namespace SyntyGame.World
 
         public class Report
         {
-            public int houses, sheds, garages, fencePieces, surfaces;
+            public int houses, sheds, garages, fencePieces, surfaces, sidewalkTiles, drivewayTiles, steps, pavers, lamps;
             public readonly List<string> warnings = new List<string>();
             public override string ToString() =>
-                $"{houses} houses, {sheds} sheds, {garages} garages, {fencePieces} fence pieces, {surfaces} surfaces";
+                $"{houses} houses, {sheds} sheds, {garages} garages, {fencePieces} fence pieces, {surfaces} surfaces, " +
+                $"{sidewalkTiles} sidewalk tiles, {drivewayTiles} driveway tiles, {steps} steps, {pavers} pavers, {lamps} lamps";
         }
 
         public static GameObject Build(NeighborhoodLayout layout, NeighborhoodPrefabSet set, Transform parent,
@@ -41,13 +42,15 @@ namespace SyntyGame.World
             var houses = Group(root, "Houses");
             var outbuildings = Group(root, "Outbuildings");
             var fences = Group(root, "Fences");
+            var street = Group(root, "Streetscape");
+            var doors = new Dictionary<int, DoorInfo>();
 
             var mats = new MaterialCache(set);
 
             // Ground
             var b = layout.bounds;
             float m = set != null ? set.groundMargin : 20f;
-            CreateSurface(surfaces, "Ground", new Rect2(b.xMin - m, b.zMin - m, b.xMax + m, b.zMax + m), 0f, mats.Ground, 0.5f);
+            CreateSurface(surfaces, "Ground", new Rect2(b.xMin - m, b.zMin - m, b.xMax + m, b.zMax + m), -0.05f, mats.Ground, 0.5f);
             report.surfaces++;
 
             // Roads
@@ -55,19 +58,26 @@ namespace SyntyGame.World
             {
                 var mat = r.kind == RoadKind.Court ? mats.Court : mats.Road;
                 string name = r.kind == RoadKind.Main ? "Road_Main" : $"Road_{r.kind}_{r.streetIndex}";
-                CreateSurface(surfaces, name, r.rect, 0.05f, mat, 0.1f);
+                CreateSurface(surfaces, name, r.rect, 0.01f, mat, 0.1f);
                 report.surfaces++;
             }
 
             // Lots
             foreach (var lot in layout.lots)
             {
-                CreateSurface(surfaces, $"Driveway_{lot.id}", lot.driveway, 0.1f, mats.Driveway, 0.1f);
-                report.surfaces++;
+                bool tiledDriveway = set != null && set.drivewayTilePrefab != null;
+                bool sidewalks = set != null && set.sidewalkPrefab != null;
+                if (!tiledDriveway)
+                {
+                    // With sidewalk tiles in the verge, only pave the part inside the lot.
+                    var rect = sidewalks ? lot.drivewayInLot : lot.driveway;
+                    CreateSurface(surfaces, $"Driveway_{lot.id}", rect, 0.03f, mats.Driveway, 0.1f);
+                    report.surfaces++;
+                }
 
                 if (set == null) continue;
 
-                var housePrefab = set.GetHouse(lot.houseVariant, out float houseYaw);
+                var housePrefab = set.GetHouse(lot.houseVariant, out float houseYaw, out float doorOffset);
                 if (housePrefab != null)
                 {
                     var go = PlaceFacing(housePrefab, houses, instantiate, lot.facing, houseYaw,
@@ -75,6 +85,7 @@ namespace SyntyGame.World
                     if (set.groundByBounds) Ground(go);
                     go.name = $"Lot{lot.id:00}_{housePrefab.name}";
                     report.houses++;
+                    if (TryGetBounds(go, out var hb)) doors[lot.id] = DoorFromBounds(hb, lot.facing, doorOffset);
                 }
 
                 if (lot.hasShed && set.shedPrefab != null)
@@ -86,15 +97,20 @@ namespace SyntyGame.World
                     report.sheds++;
                 }
 
-                if (set.placeGarages && set.garagePrefab != null)
+                if (lot.hasGarage && set.placeGarages && set.garagePrefab != null)
                 {
+                    var lb = lot.bounds;
+                    var inside = new Rect2(lb.xMin + 0.3f, lb.zMin + 0.3f, lb.xMax - 0.3f, lb.zMax - 0.3f);
                     var go = PlaceFacing(set.garagePrefab, outbuildings, instantiate, lot.facing, set.garageYawOffset,
-                                         lot.garageFrontAnchor, lot.bounds, lot, report);
+                                         lot.garageFrontAnchor, inside, lot, report);
                     if (set.groundByBounds) Ground(go);
                     go.name = $"Lot{lot.id:00}_Garage";
                     report.garages++;
                 }
             }
+
+            if (set != null)
+                BuildStreetscape(layout, set, street, instantiate, doors, report);
 
             if (set != null && set.fencePrefab != null)
                 BuildFences(layout, set, fences, instantiate, report);

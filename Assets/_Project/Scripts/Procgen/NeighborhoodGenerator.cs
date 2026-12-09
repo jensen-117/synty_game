@@ -99,7 +99,11 @@ namespace SyntyGame.Procgen
                             depth = s.lotDepth,
                         };
                         lot.bounds = lot.LocalRectToWorld(0, 0, lot.width, lot.depth);
-                        FillLot(lot, s, rng, variants, ref prevVariant, sideFrontGap, null);
+                        // The court cuts into these front yards; leave room for a sidewalk ring and push the house back.
+                        float lawn = 0f;
+                        if (isCourt && xWest < lotsWestX + s.courtSize)
+                            lawn = (s.courtSize - s.sideCorridorWidth) * 0.5f + s.sidewalkTileSize;
+                        FillLot(lot, s, rng, variants, ref prevVariant, sideFrontGap, null, lawn);
                         layout.lots.Add(lot);
                     }
                 }
@@ -124,18 +128,22 @@ namespace SyntyGame.Procgen
                     int prev = -1;
                     // The driveway must meet the road/court mouth, which is centred on the lot frontage.
                     float mouth = isCourt ? s.courtSize : s.sideRoadWidth;
-                    FillLot(lot, s, rng, variants, ref prev, 0f, mouth);
+                    FillLot(lot, s, rng, variants, ref prev, 0f, mouth, isCourt ? s.sidewalkTileSize : 0f);
                     layout.lots.Add(lot);
                 }
             }
 
             BuildFences(layout, s);
+            BuildSidewalks(layout, s, mainRoadWestX, mainCenterX + s.mainRoadWidth * 0.5f, W, D, lotsWestX, lotsEastX);
+            BuildLamps(layout, s, mainRoadWestX, D);
             return layout;
         }
 
         static void FillLot(LotData lot, NeighborhoodSettings s, Random rng, int variants,
-                            ref int prevVariant, float frontGap, float? centredMouthWidth)
+                            ref int prevVariant, float frontGap, float? centredMouthWidth, float lawnStart)
         {
+            lot.lawnStart = lawnStart;
+            lot.setback = Math.Max(s.setback, lawnStart > 0 ? lawnStart + 2.5f : 0f);
             // Variant: avoid repeating the neighbour's house when we have a choice.
             int v = rng.Next(variants);
             if (variants > 1 && v == prevVariant) v = (v + 1 + rng.Next(variants - 1)) % variants;
@@ -144,6 +152,7 @@ namespace SyntyGame.Procgen
 
             lot.drivewayOnLowU = rng.NextDouble() < 0.5;
             lot.hasShed = rng.NextDouble() < s.shedChance;
+            lot.hasGarage = rng.NextDouble() < s.garageChance;
 
             // Driveway strip along U
             float du0, du1;
@@ -158,11 +167,14 @@ namespace SyntyGame.Procgen
                 du0 = lot.drivewayOnLowU ? s.drivewayInset : lot.width - s.drivewayInset - s.drivewayWidth;
             }
             du1 = du0 + s.drivewayWidth;
-            float dvEnd = s.setback + s.drivewayDepthPastSetback;
+            float dvEnd = lot.hasGarage
+                ? lot.depth - s.garageDepthFromBack
+                : lot.setback + s.drivewayDepthPastSetback;
             lot.driveway = lot.LocalRectToWorld(du0, -frontGap, du1, dvEnd);
+            lot.drivewayInLot = lot.LocalRectToWorld(du0, lawnStart, du1, dvEnd);
 
             // House zone: the side of the lot away from the driveway, from the setback line back.
-            const float sideClearance = 1f;
+            float sideClearance = s.houseSideClearance;
             float hu0, hu1;
             if (lot.drivewayOnLowU)
             {
@@ -174,9 +186,9 @@ namespace SyntyGame.Procgen
                 hu0 = sideClearance;
                 hu1 = du0 - sideClearance;
             }
-            float hv1 = Math.Max(s.setback + 1f, lot.depth - s.backYardMargin);
-            lot.houseZone = lot.LocalRectToWorld(hu0, s.setback, hu1, hv1);
-            lot.houseFrontAnchor = lot.ToWorld((hu0 + hu1) * 0.5f, s.setback);
+            float hv1 = Math.Max(lot.setback + 1f, lot.depth - s.backYardMargin);
+            lot.houseZone = lot.LocalRectToWorld(hu0, lot.setback, hu1, hv1);
+            lot.houseFrontAnchor = lot.ToWorld((hu0 + hu1) * 0.5f, lot.setback);
 
             // Detached garage at the back of the driveway; shed in the opposite back corner.
             lot.garageFrontAnchor = lot.ToWorld((du0 + du1) * 0.5f, lot.depth - s.garageDepthFromBack);
@@ -184,12 +196,117 @@ namespace SyntyGame.Procgen
             lot.shedPosition = lot.ToWorld(shedU, lot.depth - 3f);
         }
 
+        // ------------------------------------------------------------------ Sidewalks & lamps
+
+        static void BuildSidewalks(NeighborhoodLayout layout, NeighborhoodSettings s,
+                                   float mainRoadWestX, float mainRoadEastX, float W, float D,
+                                   float lotsWestX, float lotsEastX)
+        {
+            float t = s.sidewalkTileSize;
+            if (t <= 0) return;
+
+            // Side streets: a verge strip each side, from the end lots to the main street verge.
+            foreach (var road in layout.roads)
+            {
+                if (road.kind != RoadKind.Side) continue;
+                float cz = road.rect.Center.z;
+                float roadHalf = s.sideRoadWidth * 0.5f, corrHalf = s.sideCorridorWidth * 0.5f;
+                AddStripX(layout, s, lotsWestX, lotsEastX, cz + roadHalf, cz + corrHalf, Facing.South);
+                AddStripX(layout, s, lotsWestX, lotsEastX, cz - corrHalf, cz - roadHalf, Facing.North);
+            }
+
+            // Cul-de-sac court: a ring of sidewalk round its three closed sides.
+            foreach (var road in layout.roads)
+            {
+                if (road.kind != RoadKind.Court) continue;
+                var c = road.rect;
+                AddStripX(layout, s, c.xMin, c.xMax, c.zMax, c.zMax + t, Facing.South);
+                AddStripX(layout, s, c.xMin, c.xMax, c.zMin - t, c.zMin, Facing.North);
+                AddStripZ(layout, s, c.xMin - t, c.xMin, c.zMin, c.zMax, Facing.East);
+            }
+
+            // Main street: both verges, full length.
+            float corrWest = W - s.mainCorridorWidth;
+            AddStripZ(layout, s, corrWest, mainRoadWestX, 0, D, Facing.East);
+            AddStripZ(layout, s, mainRoadEastX, W, 0, D, Facing.West);
+        }
+
+        static void AddStripX(NeighborhoodLayout layout, NeighborhoodSettings s, float x0, float x1, float z0, float z1, Facing roadSide)
+        {
+            float t = s.sidewalkTileSize;
+            for (float x = x0; x + t <= x1 + 0.001f; x += t)
+                AddTile(layout, new Rect2(x, z0, x + t, z1), roadSide);
+        }
+
+        static void AddStripZ(NeighborhoodLayout layout, NeighborhoodSettings s, float x0, float x1, float z0, float z1, Facing roadSide)
+        {
+            float t = s.sidewalkTileSize;
+            for (float z = z0; z + t <= z1 + 0.001f; z += t)
+                AddTile(layout, new Rect2(x0, z, x1, z + t), roadSide);
+        }
+
+        static void AddTile(NeighborhoodLayout layout, Rect2 r, Facing roadSide)
+        {
+            foreach (var road in layout.roads)
+                if (r.Overlaps(road.rect)) return; // road mouths and the cul-de-sac court
+            var kind = SidewalkTileKind.Plain;
+            foreach (var lot in layout.lots)
+                if (r.Overlaps(lot.driveway)) { kind = SidewalkTileKind.Driveway; break; }
+            layout.sidewalks.Add(new SidewalkTile { center = r.Center, size = Math.Max(r.Width, r.Depth), roadSide = roadSide, kind = kind });
+        }
+
+        static void BuildLamps(NeighborhoodLayout layout, NeighborhoodSettings s, float mainRoadWestX, float D)
+        {
+            float frontGap = (s.sideCorridorWidth - s.sideRoadWidth) * 0.5f;
+            foreach (var lot in layout.lots)
+            {
+                if (lot.kind != LotKind.Side) continue;
+                // Stagger: north-side rows (facing south) on even lots, south-side rows on odd lots.
+                bool northRow = lot.facing == Facing.South;
+                if ((lot.indexOnStreet % 2 == 0) != northRow) continue;
+                // Away from the driveway, roughly mid-lot.
+                float u = lot.drivewayOnLowU ? lot.width * 0.5f + 2.5f : lot.width * 0.5f - 2.5f;
+                var p = lot.ToWorld(u, -frontGap + s.lampKerbOffset);
+                if (InsideAnyRoad(layout, p)) continue;
+                layout.lamps.Add(new LampData { position = p, roadSide = lot.facing, lotId = lot.id });
+            }
+
+            if (s.lampsOnMainStreet && s.mainStreetLampSpacing > 0)
+            {
+                for (float z = s.mainStreetLampSpacing * 0.5f; z < D; z += s.mainStreetLampSpacing)
+                {
+                    var p = new Vec2(mainRoadWestX - s.lampKerbOffset, z);
+                    if (NearAnyRoad(layout, p, 3f)) continue;
+                    layout.lamps.Add(new LampData { position = p, roadSide = Facing.East });
+                }
+            }
+        }
+
+        static bool InsideAnyRoad(NeighborhoodLayout layout, Vec2 p)
+        {
+            foreach (var r in layout.roads)
+                if (p.x > r.rect.xMin && p.x < r.rect.xMax && p.z > r.rect.zMin && p.z < r.rect.zMax) return true;
+            return false;
+        }
+
+        // Near a road other than the one the lamp stands beside (i.e. a side-road mouth).
+        static bool NearAnyRoad(NeighborhoodLayout layout, Vec2 p, float margin)
+        {
+            foreach (var r in layout.roads)
+            {
+                if (r.kind == RoadKind.Main) continue;
+                if (p.x > r.rect.xMin - margin && p.x < r.rect.xMax + margin &&
+                    p.z > r.rect.zMin - margin && p.z < r.rect.zMax + margin) return true;
+            }
+            return false;
+        }
+
         static void BuildFences(NeighborhoodLayout layout, NeighborhoodSettings s)
         {
             var seen = new HashSet<string>();
             foreach (var lot in layout.lots)
             {
-                float vStart = s.fenceFrontYards ? 0f : s.setback;
+                float vStart = s.fenceFrontYards ? lot.lawnStart : lot.setback;
                 AddFence(layout, seen, lot, 0, lot.depth, lot.width, lot.depth);        // back
                 AddFence(layout, seen, lot, 0, vStart, 0, lot.depth);                   // low-U side
                 AddFence(layout, seen, lot, lot.width, vStart, lot.width, lot.depth);   // high-U side

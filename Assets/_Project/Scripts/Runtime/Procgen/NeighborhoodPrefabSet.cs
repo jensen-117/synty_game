@@ -17,6 +17,8 @@ namespace SyntyGame.World
         public float houseYawOffset = 0f;
         [Tooltip("Optional per-house extra yaw, same order as House Presets (added to House Yaw Offset). Use when presets don't all face the same local direction.")]
         public float[] houseYawOffsets = new float[0];
+        [Tooltip("Optional per-house front door position, same order as House Presets: 0 = left edge, 1 = right edge of the front wall as seen from the street. Default 0.5.")]
+        public float[] houseDoorOffsets = new float[0];
 
         [Tooltip("Move houses/sheds/garages so the bottom of their mesh sits at ground level. Off by default: Synty pivots are already at ground level and foundations dip slightly below it on purpose.")]
         public bool groundByBounds = false;
@@ -25,8 +27,8 @@ namespace SyntyGame.World
         [Tooltip("e.g. SM_Bld_GardenShed_01. Placed in a back corner on lots the layout marks as having a shed.")]
         public GameObject shedPrefab;
         public float shedYawOffset = 0f;
-        [Tooltip("Detached garage at the end of the driveway. Off by default: Town's 'Preset_Garage_01' is a whole house with a garage, not a detached one.")]
-        public bool placeGarages = false;
+        [Tooltip("Detached garage at the back of the driveway on lots the layout marks as having one, e.g. SM_Bld_House_Preset_Garage_01.")]
+        public bool placeGarages = true;
         public GameObject garagePrefab;
         public float garageYawOffset = 0f;
 
@@ -35,6 +37,30 @@ namespace SyntyGame.World
         public GameObject fencePrefab;
         [Tooltip("Optional post placed at each fence run's ends, e.g. SM_Env_Fence_Wood_Post_01.")]
         public GameObject fencePostPrefab;
+
+        [Header("Streetscape (orientation is detected from each piece's shape)")]
+        [Tooltip("5 m verge tile with kerb, e.g. SM_Env_Sidewalk_Straight_01. Empty = no sidewalks.")]
+        public GameObject sidewalkPrefab;
+        [Tooltip("Extra Y rotation for sidewalk tiles after automatic orientation (Town: 180).")]
+        public float sidewalkYawOffset = 0f;
+        [Tooltip("Slide sidewalk tiles this far onto the road so the tile's gutter strip sits under the road surface and the kerb lip meets the asphalt (Town: 0.6).")]
+        public float sidewalkRoadOverlap = 0f;
+        [Tooltip("Verge tile where a driveway crosses, e.g. SM_Env_Sidewalk_Driveway_01. Empty = use the plain tile.")]
+        public GameObject sidewalkDrivewayPrefab;
+        [Tooltip("5 m driveway tile, e.g. SM_Env_Driveway_01. Empty = flat generated driveway.")]
+        public GameObject drivewayTilePrefab;
+        [Tooltip("Steps placed at each front door, e.g. SM_Bld_House_Concrete_Steps_01.")]
+        public GameObject frontStepsPrefab;
+        [Tooltip("Paver laid from the steps to the sidewalk, e.g. SM_Env_PathBlock_01.")]
+        public GameObject pathBlockPrefab;
+        [Tooltip("How far the top of each paver sits above the ground.")]
+        public float pathBlockTopHeight = 0.08f;
+        [Tooltip("Extra Y rotation for front steps after automatic orientation.")]
+        public float frontStepsYawOffset = 0f;
+        [Tooltip("Street lamp, e.g. SM_Prop_Streetlamp_01. The arm is turned to face the road.")]
+        public GameObject streetLampPrefab;
+        [Tooltip("Extra Y rotation for lamps after automatic orientation (Town: 180).")]
+        public float streetLampYawOffset = 0f;
 
         [Header("Surfaces (generated meshes)")]
         public Material groundMaterial;
@@ -58,9 +84,13 @@ namespace SyntyGame.World
         public GameObject GetHouse(int variant) => GetHouse(variant, out _);
 
         /// <summary>Picks the house for a variant index and returns its total yaw offset.</summary>
-        public GameObject GetHouse(int variant, out float yawOffset)
+        public GameObject GetHouse(int variant, out float yawOffset) => GetHouse(variant, out yawOffset, out _);
+
+        /// <summary>Picks the house for a variant index; returns its yaw offset and door position (0..1 across the front).</summary>
+        public GameObject GetHouse(int variant, out float yawOffset, out float doorOffset)
         {
             yawOffset = houseYawOffset;
+            doorOffset = 0.5f;
             if (housePresets == null || housePresets.Length == 0) return null;
             int valid = ValidHouseCount;
             if (valid == 0) return null;
@@ -71,6 +101,7 @@ namespace SyntyGame.World
                 if (target-- == 0)
                 {
                     if (houseYawOffsets != null && i < houseYawOffsets.Length) yawOffset += houseYawOffsets[i];
+                    if (houseDoorOffsets != null && i < houseDoorOffsets.Length) doorOffset = houseDoorOffsets[i];
                     return housePresets[i];
                 }
             }

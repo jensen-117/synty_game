@@ -38,13 +38,8 @@ namespace SyntyGame.Editor.Procgen
 
             var asset = builder.layoutAsset;
             var set = builder.prefabSet;
-            bool countChanged = set != null && set.ValidHouseCount > 0 && set.ValidHouseCount != asset.houseVariantCount;
-            if (!asset.HasLayout || countChanged)
-            {
-                if (countChanged)
-                    Debug.Log($"[Neighborhood] Prefab set has {set.ValidHouseCount} houses (layout was made for {asset.houseVariantCount}); regenerating with the same seed.", asset);
-                Generate(asset, set, false);
-            }
+            // Always regenerate from the seed so the stored layout matches the current generator code.
+            Generate(asset, set, false);
 
             Clear(builder);
             var root = NeighborhoodSceneBuilder.Build(asset.layout, set, builder.transform,
@@ -53,7 +48,11 @@ namespace SyntyGame.Editor.Procgen
             Undo.RegisterCreatedObjectUndo(root, "Build Neighborhood");
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
 
-            foreach (var w in report.warnings) Debug.LogWarning($"[Neighborhood] {w}", builder);
+            foreach (var w in report.warnings)
+            {
+                if (w.StartsWith("(info)")) Debug.Log($"[Neighborhood] {w}", builder);
+                else Debug.LogWarning($"[Neighborhood] {w}", builder);
+            }
             Debug.Log($"[Neighborhood] Built seed {asset.seed}: {report}.", root);
         }
 
@@ -78,25 +77,43 @@ namespace SyntyGame.Editor.Procgen
             int found = 0;
 
             var houses = FindPrefabs("SM_Bld_House_Preset_")
-                .Where(p => System.Text.RegularExpressions.Regex.IsMatch(p.name, @"^SM_Bld_House_Preset_(\d+|Garage_\d+)$"))
-                .OrderBy(p => p.name.Contains("Garage") ? 1 : 0).ThenBy(p => p.name)
+                .Where(p => System.Text.RegularExpressions.Regex.IsMatch(p.name, @"^SM_Bld_House_Preset_\d+$"))
+                .OrderBy(p => p.name)
                 .ToArray();
             if (houses.Length > 0)
             {
                 set.housePresets = houses;
                 set.houseYawOffset = 0f;
                 set.houseYawOffsets = houses.Select(h => TownHouseYaw.TryGetValue(h.name, out var y) ? y : 0f).ToArray();
+                set.houseDoorOffsets = houses.Select(h => TownHouseDoor.TryGetValue(h.name, out var d) ? d : 0.5f).ToArray();
                 found += houses.Length;
             }
 
-            var shed = FindPrefab("SM_Bld_GardenShed_01");
-            if (shed != null) { set.shedPrefab = shed; found++; }
+            // Preset_Garage_01 is a detached single garage (roller door), not a house.
+            var garage = FindPrefab("SM_Bld_House_Preset_Garage_01");
+            if (garage != null)
+            {
+                set.garagePrefab = garage;
+                set.garageYawOffset = TownHouseYaw["SM_Bld_House_Preset_Garage_01"];
+                set.placeGarages = true;
+                found++;
+            }
 
-            var fence = FindPrefab("SM_Env_Fence_Wood_Straight_01");
-            if (fence != null) { set.fencePrefab = fence; found++; }
-
-            var post = FindPrefab("SM_Env_Fence_Wood_Post_01");
-            if (post != null) { set.fencePostPrefab = post; found++; }
+            found += Assign(ref set.shedPrefab, "SM_Bld_GardenShed_01");
+            found += Assign(ref set.fencePrefab, "SM_Env_Fence_Wood_Straight_01");
+            found += Assign(ref set.fencePostPrefab, "SM_Env_Fence_Wood_Post_01");
+            found += Assign(ref set.sidewalkPrefab, "SM_Env_Sidewalk_Straight_01");
+            found += Assign(ref set.sidewalkDrivewayPrefab, "SM_Env_Sidewalk_Driveway_01");
+            found += Assign(ref set.drivewayTilePrefab, "SM_Env_Driveway_01");
+            found += Assign(ref set.frontStepsPrefab, "SM_Bld_House_Concrete_Steps_01");
+            found += Assign(ref set.pathBlockPrefab, "SM_Env_PathBlock_01");
+            found += Assign(ref set.streetLampPrefab, "SM_Prop_Streetlamp_01");
+            // Checked in Unity 6000.6 on Town v1.9.3: the lamp's highest point is the pole cap, so its
+            // detected "high side" is opposite the arm. The sidewalk tile's kerb lip is detected correctly.
+            set.sidewalkYawOffset = 0f;
+            set.sidewalkRoadOverlap = 0.6f;
+            set.streetLampYawOffset = 180f;
+            set.frontStepsYawOffset = 0f;
 
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssetIfDirty(set);
@@ -117,6 +134,25 @@ namespace SyntyGame.Editor.Procgen
                 { "SM_Bld_House_Preset_07", 180f }, { "SM_Bld_House_Preset_08", -90f }, { "SM_Bld_House_Preset_09", -90f },
                 { "SM_Bld_House_Preset_10", 180f }, { "SM_Bld_House_Preset_11", 180f }, { "SM_Bld_House_Preset_Garage_01", 180f },
             };
+
+        // Front door position across each preset's front wall (0 = left, 1 = right, seen from the street),
+        // estimated from the preset captures, then corrected from per-lot street shots. Steps and front walks are placed here.
+        static readonly System.Collections.Generic.Dictionary<string, float> TownHouseDoor =
+            new System.Collections.Generic.Dictionary<string, float>
+            {
+                { "SM_Bld_House_Preset_01", 0.50f }, { "SM_Bld_House_Preset_02", 0.72f }, { "SM_Bld_House_Preset_03", 0.33f },
+                { "SM_Bld_House_Preset_04", 0.36f }, { "SM_Bld_House_Preset_05", 0.33f }, { "SM_Bld_House_Preset_06", 0.67f },
+                { "SM_Bld_House_Preset_07", 0.68f }, { "SM_Bld_House_Preset_08", 0.24f }, { "SM_Bld_House_Preset_09", 0.40f },
+                { "SM_Bld_House_Preset_10", 0.33f }, { "SM_Bld_House_Preset_11", 0.50f },
+            };
+
+        static int Assign(ref GameObject field, string name)
+        {
+            var p = FindPrefab(name);
+            if (p == null) return 0;
+            field = p;
+            return 1;
+        }
 
         static GameObject[] FindPrefabs(string nameStartsWith) =>
             AssetDatabase.FindAssets($"{nameStartsWith} t:Prefab")

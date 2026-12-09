@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using SyntyGame.Procgen;
@@ -132,6 +133,82 @@ namespace SyntyGame.Tests
                                   grown.zMax > court.zMin + 0.01f && grown.zMin < court.zMax - 0.01f;
                     Assert.IsFalse(inside, $"seed {seed}: fence {f.a}-{f.b} crosses the court {court}");
                 }
+            }
+        }
+    
+        [Test]
+        public void Sidewalks_FillVerges_AndAvoidRoads()
+        {
+            var l = Make();
+            Assert.Greater(l.sidewalks.Count, 100);
+            foreach (var t in l.sidewalks)
+            {
+                var h = t.size * 0.5f;
+                var r = new Rect2(t.center.x - h, t.center.z - h, t.center.x + h, t.center.z + h);
+                foreach (var road in l.roads)
+                    Assert.IsFalse(r.Overlaps(road.rect), $"sidewalk at {t.center} overlaps {road.kind} road");
+                foreach (var lot in l.lots)
+                {
+                    if (!r.Overlaps(lot.bounds)) continue;
+                    // Only the court ring may sit inside a lot, and only in front of its lawn line.
+                    var lawnLine = lot.LocalRectToWorld(0, 0, lot.width, lot.lawnStart);
+                    Assert.IsTrue(lot.lawnStart > 0 && lawnLine.Contains(new Rect2(r.xMin, r.zMin, r.xMax, r.zMax).Clip(lot.bounds)),
+                        $"sidewalk at {t.center} intrudes into lot {lot.id}");
+                }
+            }
+            // Every side lot's driveway crosses exactly one driveway-kind sidewalk tile (except where it meets the court).
+            var court = l.roads.First(r => r.kind == RoadKind.Court).rect;
+            foreach (var lot in l.lots.Where(x => x.kind == LotKind.Side && !x.driveway.Overlaps(court)))
+            {
+                int n = l.sidewalks.Count(t => t.kind == SidewalkTileKind.Driveway &&
+                    new Rect2(t.center.x - 2.5f, t.center.z - 2.5f, t.center.x + 2.5f, t.center.z + 2.5f).Overlaps(lot.driveway));
+                Assert.AreEqual(1, n, $"lot {lot.id}");
+            }
+        }
+
+        [Test]
+        public void Court_HasSidewalkRing_AndHousesClearOfIt()
+        {
+            var l = Make();
+            var court = l.roads.First(r => r.kind == RoadKind.Court).rect;
+            var ring = new Rect2(court.xMin - 5, court.zMin - 5, court.xMax, court.zMax + 5);
+            var ringTiles = l.sidewalks.Where(t => ring.Contains(new Rect2(t.center.x - 2.5f, t.center.z - 2.5f, t.center.x + 2.5f, t.center.z + 2.5f))
+                                                   && !court.Contains(new Rect2(t.center.x, t.center.z, t.center.x, t.center.z))).ToList();
+            Assert.GreaterOrEqual(ringTiles.Count, 18);
+            foreach (var t in ringTiles)
+            {
+                var r = new Rect2(t.center.x - 2.5f, t.center.z - 2.5f, t.center.x + 2.5f, t.center.z + 2.5f);
+                foreach (var lot in l.lots) Assert.IsFalse(r.Overlaps(lot.houseZone), $"ring tile {t.center} hits house zone of lot {lot.id}");
+            }
+        }
+
+        [Test]
+        public void Lamps_StayOffRoadsAndDriveways()
+        {
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var l = Make(seed);
+                Assert.Greater(l.lamps.Count, 10);
+                foreach (var lamp in l.lamps)
+                {
+                    var p = lamp.position;
+                    var r = new Rect2(p.x - 0.3f, p.z - 0.3f, p.x + 0.3f, p.z + 0.3f);
+                    foreach (var road in l.roads) Assert.IsFalse(r.Overlaps(road.rect), $"seed {seed} lamp {p} on {road.kind}");
+                    foreach (var lot in l.lots) Assert.IsFalse(r.Overlaps(lot.driveway), $"seed {seed} lamp {p} on driveway {lot.id}");
+                }
+            }
+        }
+
+        [Test]
+        public void GarageLots_HaveDrivewayToTheBack()
+        {
+            var l = Make(5);
+            Assert.IsTrue(l.lots.Any(x => x.hasGarage) && l.lots.Any(x => !x.hasGarage));
+            foreach (var lot in l.lots.Where(x => x.hasGarage))
+            {
+                float len = Math.Max(lot.drivewayInLot.Width, lot.drivewayInLot.Depth);
+                Assert.AreEqual(lot.depth - 9.5f - lot.lawnStart, len, 0.01f, $"lot {lot.id}");
+                Assert.IsFalse(lot.houseZone.Overlaps(lot.drivewayInLot));
             }
         }
     }
