@@ -81,7 +81,13 @@ namespace SyntyGame.Editor.Procgen
                 .Where(p => System.Text.RegularExpressions.Regex.IsMatch(p.name, @"^SM_Bld_House_Preset_(\d+|Garage_\d+)$"))
                 .OrderBy(p => p.name.Contains("Garage") ? 1 : 0).ThenBy(p => p.name)
                 .ToArray();
-            if (houses.Length > 0) { set.housePresets = houses; found += houses.Length; }
+            if (houses.Length > 0)
+            {
+                set.housePresets = houses;
+                set.houseYawOffset = 0f;
+                set.houseYawOffsets = houses.Select(h => TownHouseYaw.TryGetValue(h.name, out var y) ? y : 0f).ToArray();
+                found += houses.Length;
+            }
 
             var shed = FindPrefab("SM_Bld_GardenShed_01");
             if (shed != null) { set.shedPrefab = shed; found++; }
@@ -100,6 +106,17 @@ namespace SyntyGame.Editor.Procgen
                 Debug.Log($"[Neighborhood] Auto-filled {found} prefabs ({houses.Length} houses).", set);
             return found;
         }
+
+        // Extra yaw so each POLYGON Town preset's front entrance faces the street. Worked out from
+        // four-side captures (SyntyGame > Setup > Capture House Preset Views) on Town v1.9.3.
+        static readonly System.Collections.Generic.Dictionary<string, float> TownHouseYaw =
+            new System.Collections.Generic.Dictionary<string, float>
+            {
+                { "SM_Bld_House_Preset_01", -90f }, { "SM_Bld_House_Preset_02", 180f }, { "SM_Bld_House_Preset_03", -90f },
+                { "SM_Bld_House_Preset_04", -90f }, { "SM_Bld_House_Preset_05", -90f }, { "SM_Bld_House_Preset_06", -90f },
+                { "SM_Bld_House_Preset_07", 180f }, { "SM_Bld_House_Preset_08", -90f }, { "SM_Bld_House_Preset_09", -90f },
+                { "SM_Bld_House_Preset_10", 180f }, { "SM_Bld_House_Preset_11", 180f }, { "SM_Bld_House_Preset_Garage_01", 180f },
+            };
 
         static GameObject[] FindPrefabs(string nameStartsWith) =>
             AssetDatabase.FindAssets($"{nameStartsWith} t:Prefab")

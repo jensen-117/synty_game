@@ -28,14 +28,14 @@ Binary files we *do* author (textures, audio, models) go through Git LFS, see `.
 
 ## First-time setup (Windows)
 
-1. **Install** Unity Hub and **Unity 6.3 LTS** (any 6000.3.x). Install [Git LFS](https://git-lfs.com/) and run `git lfs install` once.
+1. **Install** Unity Hub and **Unity 6000.6.3f1** (the version the project is on). Install [Git LFS](https://git-lfs.com/) and run `git lfs install` once.
 2. **Clone to a short path** (Synty folder names are long and Windows has a 260-character path limit):
    ```
    git clone https://github.com/jensen-117/synty_game.git C:\Dev\synty_game
    ```
    Keep the pack downloads where they are (`Documents\SyntyGame`); don't clone into that folder.
-3. **Open it**: Unity Hub > Add > Add project from disk > `C:\Dev\synty_game`. If Hub asks about the editor version, pick your installed 6000.3.x. The first open takes a while.
-4. **Turn on URP** (one time, then commit the result):
+3. **Open it**: Unity Hub > Add > Add project from disk > `C:\Dev\synty_game`. If Hub asks about the editor version, pick 6000.6.3f1. The first open takes a while.
+4. **URP** is already set up and committed (`Assets/_Project/Settings/URP_Default.asset`). If you ever need to redo it: **SyntyGame > Setup > Configure URP**, or manually:
    - Project window: right-click `Assets/_Project/Settings` (create the folder if needed) > Create > Rendering > **URP Asset (with Universal Renderer)**.
    - Edit > Project Settings > Graphics > **Default Render Pipeline**: pick that asset.
    - Edit > Project Settings > Quality: set **Render Pipeline Asset** to the same asset for each quality level.
@@ -54,9 +54,16 @@ Builds one suburb quadrant on a flat map: an N-S main street on the east edge, 3
 Tuning:
 - **Layout asset**: seed, lot sizes, setback, road widths, cul-de-sac street (-1 = random), shed chance, front-yard fences.
 - **Prefab set**: which houses/shed/fence to use, road/driveway/ground materials (blank = plain generated colours).
-  If houses face **away** from the street, set **House Yaw Offset** to 180 (Synty front direction not yet confirmed in-editor).
+  Town presets don't all face the same local direction, so the set has a per-house **House Yaw Offsets** list (Auto-fill sets it). For a new house pack, run **SyntyGame > Setup > Capture House Preset Views** and set each offset so the "front" image shows the door.
 - Houses are placed by their measured bounds (front face on the setback line), so prefab pivots don't matter. Fence sections are measured and laid end to end.
 
 How it works: `NeighborhoodGenerator` (pure C#, seeded) > `NeighborhoodLayoutAsset` (stores the result) > `NeighborhoodSceneBuilder` (places prefabs). Tests: Window > General > Test Runner > EditMode.
+
+Command line (what was used to set this project up):
+```
+Unity.exe -batchmode -projectPath C:\Dev\synty_game -importPackage <POLYGON_Town .unitypackage> -logFile import.log -quit
+Unity.exe -batchmode -projectPath C:\Dev\synty_game -executeMethod SyntyGame.Editor.Setup.ProjectSetup.BatchSetupAndBuild -logFile setup.log
+```
+Screenshots land in `Screenshots/` (git-ignored).
 
 Next steps (not in Milestone 1): Synty road/sidewalk tiles instead of flat surfaces, mirroring Q1 into Q2-Q4 by rotation, enterable modular houses (Storm), loot.
