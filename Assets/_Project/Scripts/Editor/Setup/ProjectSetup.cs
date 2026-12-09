@@ -208,7 +208,7 @@ namespace SyntyGame.Editor.Setup
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
 
-        static void Shot(string file, Vector3 pos, Quaternion rot, bool ortho, float orthoSize)
+        internal static void Shot(string file, Vector3 pos, Quaternion rot, bool ortho, float orthoSize)
         {
             const int w = 1600, h = 1200;
             var go = new GameObject("ScreenshotCamera") { hideFlags = HideFlags.HideAndDontSave };
