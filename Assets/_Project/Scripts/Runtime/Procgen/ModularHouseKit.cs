@@ -77,8 +77,9 @@ namespace SyntyGame.World
         [Tooltip("Front door opening centre, measured from the wall pivot along -X (opening is x -1.91..-0.63).")]
         public float doorOpeningCentre = 1.27f;
 
+        /// <summary>All the pieces a house needs, door openings included (without them it would be sealed).</summary>
         public bool IsUsable =>
-            Has(exteriorWalls) && exteriorCorner != null && floor != null && interiorWalls != null && interiorWalls.Length > 0 &&
+            Has(exteriorWalls) && Has(exteriorDoorWalls) && interiorDoorWall != null && exteriorCorner != null && floor != null && interiorWalls != null && interiorWalls.Length > 0 &&
             roofGutter != null && roofHipCorner != null && roofRidgeEnd != null && roofRidgeMiddle != null;
 
         static bool Has(GameObject[] list)

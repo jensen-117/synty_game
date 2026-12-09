@@ -42,6 +42,8 @@ namespace SyntyGame.Editor.Setup
         [MenuItem("SyntyGame/Setup/Survey Town House Kit")]
         public static void Run()
         {
+            // The survey replaces the open scene; let the user save edits first (or cancel).
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Directory.CreateDirectory(Path.Combine(Out, "pieces"));
             Directory.CreateDirectory(Path.Combine(Out, "demo"));
             EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
