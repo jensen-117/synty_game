@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb081f9be37d413eb6408b015e3cb7f8, type: 3}
+  m_Name: NeighborhoodPrefabSet_Town
+  m_EditorClassIdentifier: SyntyGame.Runtime::SyntyGame.World.NeighborhoodPrefabSet
+  housePresets:
+  - {fileID: 1185575685447016, guid: aba168a0966599544980000f122159b4, type: 3}
+  - {fileID: 1922134787388308, guid: 47e0f159436d2f441b0a69d9ee6ac4a8, type: 3}
+  - {fileID: 1933834177033934, guid: 8827f18f735314641b9b79ea00ef74dd, type: 3}
+  - {fileID: 1232602454522168, guid: a325f5ef4df48994282b0920185e0fe5, type: 3}
+  - {fileID: 1048238969174676, guid: facb89cf187493649838350bdbfaccb5, type: 3}
+  - {fileID: 1665570885006862, guid: 83a989ead8e61174a90801df6b22af13, type: 3}
+  - {fileID: 1251575762479560, guid: 3ea5b278084e09e47bc10735ddca40c5, type: 3}
+  - {fileID: 1458835821858182, guid: 8106e035aeeb3c54f878a7ec6bd83cb5, type: 3}
+  - {fileID: 1239824965422734, guid: eac406a61aaed8d448c9491a41fc4c32, type: 3}
+  - {fileID: 1812981227390338, guid: c155efb4b01f559438ae63e1747ad7df, type: 3}
+  - {fileID: 1585394738632644, guid: d775689da273908438209f498f155bc4, type: 3}
+  - {fileID: 1453203562746868, guid: c967b3d3b3d988144acf28f592fdb2fe, type: 3}
+  houseYawOffset: 0
+  shedPrefab: {fileID: 1429945603137650, guid: 0a8f55cd7b76a0445a9d1482e6cfed9f, type: 3}
+  shedYawOffset: 0
+  placeGarages: 0
+  garagePrefab: {fileID: 0}
+  garageYawOffset: 0
+  fencePrefab: {fileID: 1719411279065754, guid: ffe16f9903d0b604aab93d16dfb3281d, type: 3}
+  fencePostPrefab: {fileID: 1330766047959420, guid: 957c0d3270bfd844aba900730d2fbad9, type: 3}
+  groundMaterial: {fileID: 0}
+  roadMaterial: {fileID: 0}
+  courtMaterial: {fileID: 0}
+  drivewayMaterial: {fileID: 0}
+  groundMargin: 20
