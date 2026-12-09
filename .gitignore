@@ -72,3 +72,6 @@ Desktop.ini
 
 # Local screenshots from SyntyGame > Setup > Capture
 /Screenshots/
+
+# Unity batch-mode logs
+*.log
