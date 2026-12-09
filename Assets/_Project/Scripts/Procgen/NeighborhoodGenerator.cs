@@ -212,7 +212,38 @@ namespace SyntyGame.Procgen
             // Normalise direction so a shared boundary from either lot produces the same key.
             if (a.x > b.x || (a.x == b.x && a.z > b.z)) { var t = a; a = b; b = t; }
             string key = $"{Round(a.x)},{Round(a.z)}|{Round(b.x)},{Round(b.z)}";
-            if (seen.Add(key)) layout.fences.Add(new FenceData { a = a, b = b });
+            if (!seen.Add(key)) return;
+
+            // Cut out any stretch that runs across paving (e.g. the cul-de-sac court eats into front yards).
+            var pieces = new List<(Vec2 a, Vec2 b)> { (a, b) };
+            foreach (var road in layout.roads)
+            {
+                var next = new List<(Vec2 a, Vec2 b)>();
+                foreach (var seg in pieces) ClipOutside(seg.a, seg.b, road.rect, next);
+                pieces = next;
+            }
+            foreach (var seg in pieces)
+                if (Dist(seg.a, seg.b) > 0.05f) layout.fences.Add(new FenceData { a = seg.a, b = seg.b });
+        }
+
+        static float Dist(Vec2 a, Vec2 b) => (float)Math.Sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z));
+
+        static Vec2 At(bool horizontal, float fixedC, float t) => horizontal ? new Vec2(t, fixedC) : new Vec2(fixedC, t);
+
+        // Adds the parts of segment a-b (axis-aligned) that lie outside the interior of r.
+        static void ClipOutside(Vec2 a, Vec2 b, Rect2 r, List<(Vec2, Vec2)> output)
+        {
+            const float e = 0.001f;
+            bool horizontal = Math.Abs(a.z - b.z) < e;
+            float fixedC = horizontal ? a.z : a.x;
+            float lo = horizontal ? r.zMin : r.xMin, hi = horizontal ? r.zMax : r.xMax;
+            if (fixedC <= lo + e || fixedC >= hi - e) { output.Add((a, b)); return; } // runs outside or along the edge
+
+            float s0 = horizontal ? a.x : a.z, s1 = horizontal ? b.x : b.z; // a/b are normalised so s0 <= s1
+            float c0 = horizontal ? r.xMin : r.zMin, c1 = horizontal ? r.xMax : r.zMax;
+            if (c1 <= s0 + e || c0 >= s1 - e) { output.Add((a, b)); return; }
+            if (c0 > s0 + e) output.Add((At(horizontal, fixedC, s0), At(horizontal, fixedC, c0)));
+            if (c1 < s1 - e) output.Add((At(horizontal, fixedC, c1), At(horizontal, fixedC, s1)));
         }
 
         // Recover the driveway's U range from its world rect.

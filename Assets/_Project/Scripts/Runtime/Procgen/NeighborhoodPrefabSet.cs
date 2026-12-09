@@ -16,6 +16,9 @@ namespace SyntyGame.World
         [Tooltip("Extra Y rotation so the prefab's FRONT DOOR faces local +Z. Try 180 if houses face away from the street.")]
         public float houseYawOffset = 0f;
 
+        [Tooltip("Move houses/sheds/garages so the bottom of their mesh sits at ground level. Off by default: Synty pivots are already at ground level and foundations dip slightly below it on purpose.")]
+        public bool groundByBounds = false;
+
         [Header("Outbuildings")]
         [Tooltip("e.g. SM_Bld_GardenShed_01. Placed in a back corner on lots the layout marks as having a shed.")]
         public GameObject shedPrefab;

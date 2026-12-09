@@ -115,5 +115,24 @@ namespace SyntyGame.Tests
                     Assert.AreNotEqual(row[i - 1].houseVariant, row[i].houseVariant);
             }
         }
+    
+        [Test]
+        public void FrontYardFences_DoNotCrossTheCourt()
+        {
+            var settings = new NeighborhoodSettings { fenceFrontYards = true };
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var l = NeighborhoodGenerator.Generate(settings, seed, 11);
+                var court = l.roads.First(r => r.kind == RoadKind.Court).rect;
+                foreach (var f in l.fences)
+                {
+                    var seg = new Rect2(f.a.x, f.a.z, f.b.x, f.b.z);
+                    var grown = new Rect2(seg.xMin - 0.001f, seg.zMin - 0.001f, seg.xMax + 0.001f, seg.zMax + 0.001f);
+                    bool inside = grown.xMax > court.xMin + 0.01f && grown.xMin < court.xMax - 0.01f &&
+                                  grown.zMax > court.zMin + 0.01f && grown.zMin < court.zMax - 0.01f;
+                    Assert.IsFalse(inside, $"seed {seed}: fence {f.a}-{f.b} crosses the court {court}");
+                }
+            }
+        }
     }
 }
