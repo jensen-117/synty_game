@@ -66,8 +66,21 @@ namespace SyntyGame.World
         [Range(2, 8)] public int maxRooms = 6;
         [Tooltip("Floor level above the ground. Walls' foundations hang 1 m below their base, so the grey base sits in the ground.")]
         public float floorHeight = 0.2f;
-        [Tooltip("Swing doors open when the house is built, so it can be walked through.")]
-        public bool doorsStartOpen = true;
+        [Tooltip("Build with doors open. Off: doors start shut and E (walk camera) opens them.")]
+        public bool doorsStartOpen = false;
+
+        [SerializeField, HideInInspector] int settingsVersion;
+
+        /// <summary>Moves assets made by older code to the current defaults. Returns true if anything changed.</summary>
+        public bool UpgradeSettings()
+        {
+            if (settingsVersion >= 2) return false;
+            // v1 (first test build): 5-6 cells only fit 4 rooms; doors started open.
+            if (minWidthCells == 5 && maxWidthCells == 6) { minWidthCells = 6; maxWidthCells = 7; }
+            doorsStartOpen = false;
+            settingsVersion = 2;
+            return true;
+        }
 
         [Header("Measured piece offsets")]
         [Tooltip("Interior walls are 0.2 m thick on their +Z side; shift them back by half so they straddle the grid line.")]
