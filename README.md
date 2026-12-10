@@ -79,7 +79,7 @@ On Play in the neighbourhood a seeded crowd (`ZombieCrowd`, placed by the pure-C
 
 ```
 Unity.exe -batchmode -projectPath C:\Dev\synty_game -importPackage "<each zombie .unitypackage>" -quit   (once per pack)
-Unity.exe -batchmode -projectPath C:\Dev\synty_game -executeMethod SyntyGame.Editor.Setup.ZombieSetup.BatchBuild -skipImport -logFile zombies.log [-crowdSeed 12345] [-crowdCount 80] [-skipImport] [-skipMocapList]
+Unity.exe -batchmode -projectPath C:\Dev\synty_game -executeMethod SyntyGame.Editor.Setup.ZombieSetup.BatchBuild -skipImport -logFile zombies.log [-crowdSeed 12345] [-crowdCount 80] [-skipMocapList]
 ```
 
 Next steps (not in Milestone 1): Synty road/sidewalk tiles instead of flat surfaces, mirroring Q1 into Q2-Q4 by rotation, enterable modular houses (Storm), loot.
