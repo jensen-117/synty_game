@@ -64,6 +64,7 @@ and compare.
   well keep their full width; otherwise it goes to +X or +Z. An L whose two walls put their thickness on
   opposite sides would leave a 0.2 m notch on its outer corner, and `InteriorWall_Corner_01` fills it.
 - The stair, back wall, rails and fillers follow the demo house as above, applied to our two-cell stair well.
+  The back wall stops in the open beside the stair, so its end gets `InteriorWall_Cap_01`, as in the demo.
 - Kitchens use the `kitchenFloor` material and bathrooms use `bathroomFloor`. Both are on the kit and default
   to the demo's choices.
 
@@ -83,14 +84,15 @@ the wall, and +Z is outside.
 | Hole in `ExteriorWall_*_Window_0x` (both storeys) | -1.781..-0.719 | 0.587..2.279 | 0..0.2 |
 | Insert frame `Window_01..05` | -1.861..-0.639 | 0.31 or 0.40..2.31 | -0.136..0.352 |
 | Glass child `Window_Glass_0x` (one flat pane) | -1.685..-0.794 | 0.709..2.193 | 0.07 |
-| Sash bars, baked into the frame mesh | inside the glass rectangle | | 0.011..0.139 |
+| Sash (frame, bars, Window_01's mullion), baked into the frame mesh | -1.744..-0.757 | 0.639..2.243 | 0..0.15 |
 
 - **Colliders as shipped:** the wall's single box covers the whole wall, and the insert has a convex hull. Together
   they seal the opening. `ModularWindow.Setup` replaces them with four boxes round the hole, plus a `PaneBlocker`
   box that is on whenever the window can't be climbed through.
-- **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles inside the glass rectangle
-  as bars, then cuts the bars and the glass at mid-height. The lower half slides 0.13 m inside and lifts by half
-  the glass height. The FBXs aren't Read/Write, so this only runs in the Editor. A player build falls back to
+- **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles within 0.1 m of the glass
+  and in the 0..0.15 m depth band as the sash, then cuts the sash and the glass at the sash's mid-height. The lower
+  half slides 0.155 m inside and lifts by half the sash height. A broken window loses both sashes, leaving the
+  casing, so no cut sash ends are left hanging. The FBXs aren't Read/Write, so this only runs in the Editor. A player build falls back to
   sliding the glass pane alone.
 - **Boards:** `SM_Gen_Prop_Plank_01` (1.7 x 0.12 x 0.28 m), turned on edge across the inside face at z -0.2.
   Slots are at y 0.98, 1.45 and 1.92, and fill middle, top, then bottom.

@@ -114,21 +114,28 @@ namespace SyntyGame.Tests
             t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
         }
 
+        const float GlassZ = 0.07f;
+
         [Test]
-        public void SplitFrame_KeepsTheSurround_AndCutsBarsAtTheMeetingRail()
+        public void SplitFrame_KeepsTheCasing_AndCutsTheWholeSashAtItsMiddle()
         {
             var v = new List<MeshVert>(); var t = new List<int>();
-            Quad(v, t, -1.861f, -1.685f, 0.4f, 2.31f, 0.2f);   // left stile of the outer frame
-            Quad(v, t, -1.27f, -1.23f, 0.709f, 2.193f, 0.139f); // vertical bar, full glass height
-            Quad(v, t, -1.685f, -0.794f, 1.40f, 1.44f, 0.139f); // horizontal bar just below the middle
-            var surround = new SplitMesh(); var upper = new SplitMesh(); var lower = new SplitMesh();
-            SashSplitter.SplitFrame(v, t, Glass, Glass.MidY, surround, upper, lower);
+            Quad(v, t, -1.861f, -1.80f, 0.4f, 2.31f, 0.2f);     // casing side, outside the sash margin
+            Quad(v, t, -1.744f, -1.685f, 0.639f, 2.243f, 0.139f); // sash stile, between casing and glass
+            Quad(v, t, -1.27f, -1.23f, 0.709f, 2.193f, 0.139f);  // vertical bar, full glass height
+            Quad(v, t, -1.685f, -0.794f, 1.40f, 1.44f, 0.139f);  // horizontal bar just below the middle
+            var sash = SashSplitter.SashBounds(v, t, Glass, GlassZ);
+            Assert.AreEqual(0.639f, sash.y0, 1e-4f);
+            Assert.AreEqual(2.243f, sash.y1, 1e-4f);
 
-            Assert.AreEqual(2, surround.TriangleCount, "outer frame untouched");
-            float mid = Glass.MidY;
+            var surround = new SplitMesh(); var upper = new SplitMesh(); var lower = new SplitMesh();
+            SashSplitter.SplitFrame(v, t, Glass, GlassZ, sash.MidY, surround, upper, lower);
+            Assert.AreEqual(2, surround.TriangleCount, "casing untouched");
+            float mid = sash.MidY;
             foreach (var p in upper.verts) Assert.GreaterOrEqual(p.y, mid - 1e-4f);
             foreach (var p in lower.verts) Assert.LessOrEqual(p.y, mid + 1e-4f);
-            Assert.AreEqual(Area(upper) + Area(lower), 0.04f * (2.193f - 0.709f) + 0.891f * 0.04f, 1e-4f, "nothing lost in the cut");
+            float expected = 0.059f * (2.243f - 0.639f) + 0.04f * (2.193f - 0.709f) + 0.891f * 0.04f;
+            Assert.AreEqual(expected, Area(upper) + Area(lower), 1e-4f, "nothing lost in the cut");
         }
 
         [Test]
@@ -144,10 +151,13 @@ namespace SyntyGame.Tests
         }
 
         [Test]
-        public void RevealFacesOnTheGlassEdge_StayInTheSurround()
+        public void CasingRevealAndTrim_StayInTheSurround()
         {
-            var a = new MeshVert(-1.685f, 0.709f, 0f); var b = new MeshVert(-1.685f, 2.193f, 0f); var c = new MeshVert(-1.685f, 2.193f, 0.2f);
-            Assert.IsFalse(SashSplitter.IsBar(a, b, c, Glass));
+            // Reveal face running through the wall depth, and the inside trim in front of the sash band.
+            var a = new MeshVert(-1.75f, 0.7f, -0.136f); var b = new MeshVert(-1.75f, 2.2f, -0.136f); var c = new MeshVert(-1.75f, 2.2f, 0.2f);
+            Assert.IsFalse(SashSplitter.IsSash(a, b, c, Glass, GlassZ));
+            var d = new MeshVert(-1.70f, 0.7f, -0.136f); var e = new MeshVert(-1.60f, 0.7f, -0.136f); var f = new MeshVert(-1.60f, 0.8f, -0.136f);
+            Assert.IsFalse(SashSplitter.IsSash(d, e, f, Glass, GlassZ));
         }
 
         static float Area(SplitMesh m)

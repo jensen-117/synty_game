@@ -25,7 +25,7 @@ namespace SyntyGame.Procgen
         RoofGutter, RoofHip, RoofRidgeEnd, RoofRidgeMiddle, RoofValley,
         Deck, DeckEnd, DeckPost, DeckRail, DeckRailEnd, DeckRoof, DeckRoofEnd,
         UpperWall, UpperWindowWall, UpperCorner, Stairs, StairRailLeft, StairRailRight, LandingRail,
-        FloorFiller, LandingRailShort, LandingRailEnd, RailPost,
+        FloorFiller, LandingRailShort, LandingRailEnd, RailPost, InteriorWallCap,
     }
 
     [Serializable]
@@ -289,6 +289,16 @@ namespace SyntyGame.Procgen
             {
                 float cx0 = X0 + s.x * Cell;
                 Add(PieceKind.InteriorWall, cx0, fh, topZ, 180f, new CellEdge(s.x, s.wellZ0 - 1, Side.North));
+                // Where it stops in the open (no wall carries on along the same line in the next column), its end gets
+                // InteriorWall_Cap_01, as in the demo. The cap runs 0.26 m on from its pivot along local +X with its
+                // 0.2 m thickness on local +Z, so it continues the wall past the end.
+                int nx = s.eastSide ? s.x - 1 : s.x + 1;
+                int behind = two.ground.RoomAt(nx, s.wellZ0 - 1), front = two.ground.RoomAt(nx, s.wellZ0);
+                if (behind >= 0 && behind == front)
+                {
+                    if (s.eastSide) Add(PieceKind.InteriorWallCap, openX, fh, topZ, 180f);
+                    else Add(PieceKind.InteriorWallCap, openX, fh, topZ - 0.2f, 0f);
+                }
             }
 
             // Upstairs walls start 10 cm above the top of the ground-floor walls and the floor tiles are thin, so every

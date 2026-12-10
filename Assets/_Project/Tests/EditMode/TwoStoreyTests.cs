@@ -65,6 +65,9 @@ namespace SyntyGame.Tests
                 Assert.AreEqual(2, pieces.Count(q => q.kind == PieceKind.LandingRail));
                 Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.LandingRailShort), "rail across the open floor at the stair top");
                 Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.RailPost));
+                int nx = t.stair.eastSide ? t.stair.x - 1 : t.stair.x + 1;
+                bool openEnd = t.ground.RoomAt(nx, t.stair.wellZ0 - 1) >= 0 && t.ground.RoomAt(nx, t.stair.wellZ0 - 1) == t.ground.RoomAt(nx, t.stair.wellZ0);
+                Assert.AreEqual(openEnd ? 1 : 0, pieces.Count(q => q.kind == PieceKind.InteriorWallCap), "cap on the stair's back wall where it stops in the open");
                 var fillers = pieces.Where(q => q.kind == PieceKind.FloorFiller).ToList();
                 Assert.AreEqual(12, fillers.Count, "all six edges of the two-cell well, both facings");
                 Assert.IsTrue(fillers.All(q => q.y == up));

@@ -151,6 +151,28 @@ namespace SyntyGame.Editor.Setup
                 Snap("inside_boarded.png", inEye);
             }
             finally { Reset(w); }
+
+            // One ground-floor window of each insert kind, open and broken, from inside.
+            foreach (var g in windows.Where(x => x.windowId != null && x.windowId.Contains("/G/"))
+                                     .GroupBy(x => x.name.Length >= 22 ? x.name.Substring(0, 22) : x.name))
+            {
+                var k = g.First();
+                var kt = k.transform;
+                var aim = kt.TransformPoint(new Vector3(ModularWindow.CentreX, 1.4f, 0.1f));
+                var eye = kt.TransformPoint(new Vector3(ModularWindow.CentreX - 0.5f, 1.5f, -1.6f));
+                string kind = g.Key.Replace("SM_Bld_House_", "");
+                try
+                {
+                    Reset(k);
+                    k.Open();
+                    Physics.SyncTransforms();
+                    ProjectSetup.Shot(System.IO.Path.Combine("windows", $"{kind}_open.png"), eye, Quaternion.LookRotation(aim - eye), false, 0);
+                    k.Close();
+                    k.TakeHit(5, kt.TransformPoint(new Vector3(0, 1, 2)));
+                    ProjectSetup.Shot(System.IO.Path.Combine("windows", $"{kind}_broken.png"), eye, Quaternion.LookRotation(aim - eye), false, 0);
+                }
+                finally { Reset(k); }
+            }
         }
 
         static string Path(Transform t)
