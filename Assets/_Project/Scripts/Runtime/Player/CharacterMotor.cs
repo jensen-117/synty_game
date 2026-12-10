@@ -155,6 +155,7 @@ namespace SyntyGame.Player
         /// <summary>Teleports the body (no sweep), e.g. when swapping back from the debug camera.</summary>
         public void Teleport(Vector3 feet, Quaternion rotation)
         {
+            climbPath = null; // a teleport ends any climb in progress
             controller.enabled = false;
             transform.SetPositionAndRotation(feet, rotation);
             controller.enabled = true;

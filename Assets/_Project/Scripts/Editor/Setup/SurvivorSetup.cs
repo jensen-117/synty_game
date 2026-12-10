@@ -400,6 +400,7 @@ namespace SyntyGame.Editor.Setup
         /// </summary>
         static void FixMaterials(GameObject model)
         {
+            var made = new Dictionary<Material, Material>(); // source -> fallback, so shared materials share one
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
@@ -408,6 +409,7 @@ namespace SyntyGame.Editor.Setup
                 {
                     var m = mats[i];
                     if (m == null || (m.shader != null && m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader")) continue;
+                    if (made.TryGetValue(m, out var done)) { mats[i] = done; changed = true; continue; }
                     string path = $"{CharacterFolder}/{m.name}_URP.mat";
                     AssetDatabase.DeleteAsset(path);
                     var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
@@ -417,6 +419,7 @@ namespace SyntyGame.Editor.Setup
                     lit.SetFloat("_Smoothness", 0.15f);
                     AssetDatabase.CreateAsset(lit, path);
                     Debug.Log($"[Survivor] {m.name}: Sidekick shader not installed, using URP Lit fallback {path} with colour map {(tex != null ? tex.name : "MISSING")}");
+                    made[m] = lit;
                     mats[i] = lit;
                     changed = true;
                 }
