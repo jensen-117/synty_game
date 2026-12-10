@@ -24,6 +24,7 @@ namespace SyntyGame.Zombies
         public static readonly int ClimbTrigger = Animator.StringToHash("Climb");
         public static readonly int ClimbingParam = Animator.StringToHash("Climbing");
         public static readonly int ClimbSpeedParam = Animator.StringToHash("ClimbSpeed");
+        public static readonly int FallTimeParam = Animator.StringToHash("FallTime");
 
         [Tooltip("Seconds the speed input takes to settle.")]
         public float speedDamping = 0.12f;
@@ -59,6 +60,8 @@ namespace SyntyGame.Zombies
             animator.SetBool(DownParam, body.Down);
             animator.SetBool(CrawlParam, body.Crawling);
             if (a == ZombieAction.None) return;
+            // Get-ups play inside the fall's Down state through FallTime, so they need no trigger.
+            if (IsFallDriven(a)) return;
             animator.SetInteger(ActionIdParam, (int)a);
             animator.SetTrigger(ActionTrigger);
         }
@@ -94,6 +97,46 @@ namespace SyntyGame.Zombies
             animator.SetBool(DownParam, body.Down);
             animator.SetBool(DeadParam, body.Dead);
             animator.SetBool(ClimbingParam, motor.Climbing);
+            UpdateFall();
+        }
+
+        /// <summary>
+        /// Drives the landing-and-get-up clip: after the stagger it plays on to the moment the body lies flat and
+        /// holds there while down, then plays the rest as the get-up.
+        /// </summary>
+        bool IsFallDriven(ZombieAction a)
+        {
+            var set = body.anims;
+            if (set == null) return false;
+            if (a == ZombieAction.GetUp) return set.onBackEndLength > 0.05f;
+            if (a == ZombieAction.GetUpFromFront) return set.onFaceEndLength > 0.05f;
+            return false;
+        }
+
+        bool falling;
+
+        void UpdateFall()
+        {
+            var set = body.anims;
+            bool gettingUp = body.Current == ZombieAction.GetUp || body.Current == ZombieAction.GetUpFromFront;
+            if (set == null || (!body.Down && !gettingUp))
+            {
+                // The get-up just finished: let the Down state hand over to locomotion.
+                if (falling) animator.SetFloat(FallTimeParam, 1f);
+                falling = false;
+                return;
+            }
+            falling = true;
+            float endLen = Mathf.Max(0.05f, body.OnBack ? set.onBackEndLength : set.onFaceEndLength);
+            float tDown = body.OnBack ? set.onBackDownTime : set.onFaceDownTime;
+            float ft;
+            if (body.Down)
+            {
+                float stagger = set.Length(body.OnBack ? ZombieAction.KnockDownFront : ZombieAction.KnockDownBack) - tDown * endLen;
+                ft = Mathf.Clamp((body.DownElapsed - stagger) / endLen, 0f, tDown);
+            }
+            else ft = tDown + (1f - tDown) * Mathf.Clamp01(body.ActionTime / Mathf.Max(0.05f, body.ActionLength));
+            animator.SetFloat(FallTimeParam, ft);
         }
 
         void OnAnimatorMove()

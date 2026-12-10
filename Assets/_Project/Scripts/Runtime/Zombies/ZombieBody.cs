@@ -39,6 +39,13 @@ namespace SyntyGame.Zombies
         public bool Down { get; private set; }
         public bool Crawling { get; private set; }
         public ZombieAction Current { get; private set; }
+        /// <summary>Seconds into the current action, and how long it lasts.</summary>
+        public float ActionTime => actionT;
+        public float ActionLength => actionLength;
+        /// <summary>Fell (or is falling) onto its back rather than its face.</summary>
+        public bool OnBack => onBack;
+        /// <summary>Seconds since it was knocked down (falling included).</summary>
+        public float DownElapsed { get; private set; }
         public CharacterMotor Motor { get; private set; }
         public ZombieAnimSet.Style Style => anims != null && anims.styles.Length > 0 ? anims.styles[Mathf.Clamp(style, 0, anims.styles.Length - 1)] : null;
 
@@ -83,6 +90,7 @@ namespace SyntyGame.Zombies
                 }
                 if (actionT >= actionLength) Current = ZombieAction.None;
             }
+            if (Down) DownElapsed += Time.deltaTime;
             if (Down && !Dead && Current == ZombieAction.None && autoGetUpSeconds > 0f)
             {
                 downTimer += Time.deltaTime;
@@ -170,6 +178,7 @@ namespace SyntyGame.Zombies
             Down = true;
             Crawling = false;
             downTimer = 0f;
+            DownElapsed = 0f;
             onBack = fromFront; // a hit from the front puts it on its back
             Play(fromFront ? ZombieAction.KnockDownFront : ZombieAction.KnockDownBack);
         }
