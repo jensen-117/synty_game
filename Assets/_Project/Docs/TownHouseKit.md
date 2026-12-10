@@ -92,7 +92,7 @@ the wall, and +Z is outside.
   box that is on whenever the window can't be climbed through.
 - **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles within 0.1 m of the glass (0.5 m below it, for Window_05's panel)
   and in the 0..0.15 m depth band as the sash, then cuts the sash and the glass at the sash's mid-height. The lower
-  half slides 0.155 m inside and lifts by half the sash height. A broken window loses both sashes, leaving the
+  half moves 2 cm inside (so it shows in front of the upper glass from both sides) and lifts by half the sash height. A broken window loses both sashes, leaving the
   casing, so no cut sash ends are left hanging.
 - **Sash channel:** the frame has no faces where the sash sits: the outer reveal stops at the sash's front
   (z 0.139) and the inner reveal starts at its back (z 0.011). With the sash moved, that slot is see-through and
