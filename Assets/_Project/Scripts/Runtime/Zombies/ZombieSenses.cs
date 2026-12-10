@@ -203,8 +203,13 @@ namespace SyntyGame.Zombies
                 if (t == null) continue;
                 var head = t.Head;
                 if (!Senses.InView(eye, transform.forward, head, range, halfViewAngle, closeRange, maxPitch)) continue;
+                // Chest first, then head (over a fence, a sill); note the window or hole of whichever line got through.
                 seenThrough = null;
-                if (Blocked(eye, t.Chest, t.transform) && Blocked(eye, head, t.transform)) continue;
+                if (Blocked(eye, t.Chest, t.transform))
+                {
+                    seenThrough = null;
+                    if (Blocked(eye, head, t.transform)) continue;
+                }
                 var through = seenThrough;
                 var to = head - eye;
                 float angle = Vector3.Angle(new Vector3(transform.forward.x, 0f, transform.forward.z), new Vector3(to.x, 0f, to.z));
