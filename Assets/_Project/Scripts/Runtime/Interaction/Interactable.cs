@@ -52,5 +52,12 @@ namespace SyntyGame.Interaction
     {
         public static event Action<Vector3, float> Emitted;
         public static void Emit(Vector3 position, float radius) => Emitted?.Invoke(position, radius);
+
+        // How far things carry for a zombie with hearing 1 (Joseph's numbers, 2026-12-10). Footsteps are in
+        // LocomotionTuning (crouch 5, walk 8, jog 9, sprint 10 m); windows in WindowTuningData.
+        public const float Gunshot = 100f;
+        public const float SuppressedGunshot = 20f;
+        /// <summary>A running engine; re-emit every half second or so while it runs.</summary>
+        public const float Engine = 20f;
     }
 }

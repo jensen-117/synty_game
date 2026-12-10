@@ -6,24 +6,29 @@ using UnityEngine;
 namespace SyntyGame.Zombies
 {
     /// <summary>
-    /// A seeded crowd of standing zombies spread over the neighbourhood's roads and yards: a few clusters plus
-    /// stragglers, every model from the <see cref="ZombieRoster"/>, each swaying in its own idle. No brain yet; this
-    /// is the gym and line-up for the zombie body and AI to come.
+    /// A seeded crowd of zombies spread over the neighbourhood's roads and yards: a few clusters plus stragglers,
+    /// every model from the <see cref="ZombieRoster"/>. Once the zombie body is built (<see cref="ZombieAnimSet"/>)
+    /// each one is a full zombie with a <see cref="ZombieBrain"/>, walking a NavMesh baked when Play starts;
+    /// before that they're idle-only stand-ins.
     ///
     /// On Play it adds itself to any scene with a NeighborhoodBuilder once the roster exists. Keys: F7 new seed,
-    /// F8 hide/show the crowd.
+    /// F8 hide/show the crowd, F9 state labels, N day/night.
     /// </summary>
     public class ZombieCrowd : MonoBehaviour
     {
         public ZombieRoster roster;
         public NeighborhoodBuilder neighborhood;
-        public CrowdSettings settings = new CrowdSettings();
+        public CrowdSettings settings = new CrowdSettings { count = 120 };
         [Tooltip("Chance per square metre of a road compared with a yard.")]
         public float roadWeight = 3f, yardWeight = 1f;
         [Tooltip("Spawn when Play starts.")]
         public bool spawnOnStart = true;
         [Tooltip("Log one line per zombie (variant, position).")]
         public bool verbose;
+        [Tooltip("Real zombies with brains (needs the zombie body built); off = idle stand-ins.")]
+        public bool withBrains = true;
+        [Tooltip("Show each zombie's state above its head (F9).")]
+        public bool labels = true;
 
         readonly List<GameObject> spawned = new List<GameObject>();
         public IReadOnlyList<GameObject> Spawned => spawned;
@@ -48,10 +53,19 @@ namespace SyntyGame.Zombies
             if (builder.layoutAsset != null && builder.layoutAsset.HasLayout) crowd.settings.seed = builder.layoutAsset.layout.seed;
         }
 
+        ZombieAnimSet anims;
+
         void Start()
         {
+            anims = ZombieAnimSet.Load();
+            if (withBrains && anims != null && anims.styles.Length > 0) BakeNav();
             if (spawnOnStart) Spawn();
         }
+
+        void OnDestroy() => ZombieNav.Clear();
+
+        void BakeNav() => ZombieNav.Build(ZombieNav.SceneBounds());
+
 
         void Update()
         {
@@ -62,6 +76,8 @@ namespace SyntyGame.Zombies
             }
             if (Input.GetKeyDown(KeyCode.F8))
                 foreach (var z in spawned) if (z != null) z.SetActive(!z.activeSelf);
+            if (Input.GetKeyDown(KeyCode.F9)) labels = !labels;
+            if (Input.GetKeyDown(KeyCode.N)) WorldClock.SetNight(!WorldClock.Night);
         }
 
         public struct Placement
@@ -108,7 +124,7 @@ namespace SyntyGame.Zombies
                 var v = roster.variants[Mathf.Clamp(m.variant, 0, roster.variants.Count - 1)];
                 if (v.prefab == null) { skipped++; continue; }
                 var world = t.TransformPoint(new Vector3(m.position.x, 0f, m.position.z));
-                if (Physics.Raycast(world + Vector3.up * 30f, Vector3.down, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore))
+                if (GroundBelow(world + Vector3.up * 30f, out var hit))
                 {
                     if (hit.point.y - groundY > 0.8f) { skipped++; continue; }
                     world.y = hit.point.y;
@@ -126,13 +142,51 @@ namespace SyntyGame.Zombies
             return result;
         }
 
+        static readonly RaycastHit[] downHits = new RaycastHit[16];
+
+        /// <summary>The highest solid thing below a point, ignoring people and zombies.</summary>
+        static bool GroundBelow(Vector3 from, out RaycastHit best)
+        {
+            best = default;
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, downHits, 60f, ~0, QueryTriggerInteraction.Ignore);
+            bool found = false;
+            for (int i = 0; i < n; i++)
+            {
+                if (downHits[i].collider is CharacterController) continue;
+                if (!found || downHits[i].distance < best.distance) { best = downHits[i]; found = true; }
+            }
+            return found;
+        }
+
         /// <summary>Removes the current crowd and places a new one from <see cref="settings"/>.</summary>
         public void Spawn()
         {
             Clear();
             var plan = Plan(out int skipped);
+            bool brains = withBrains && anims != null && anims.styles.Length > 0;
+            int i = 0;
             foreach (var p in plan)
             {
+                if (brains)
+                {
+                    int style = (settings.seed + i++ * 7) % anims.styles.Length;
+                    var body = ZombieFactory.Create(p.variant, anims, style, p.position, p.rotation);
+                    if (body == null) continue;
+                    body.transform.SetParent(transform, true);
+                    body.name = $"Z{spawned.Count:000}_{p.variant.id}";
+                    var a = body.GetComponentInChildren<Animator>();
+                    if (a != null)
+                    {
+                        a.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                        a.Play("Loco", 0, p.animOffset);
+                    }
+                    var senses = body.gameObject.AddComponent<ZombieSenses>();
+                    // Some sharp ears in every crowd (seeded, so a crowd is the same each time).
+                    senses.hearing = 0.85f + Mathf.Repeat(p.animOffset * 13.37f, 1f) * 0.35f;
+                    body.gameObject.AddComponent<ZombieBrain>();
+                    spawned.Add(body.gameObject);
+                    continue;
+                }
                 var go = Instantiate(p.variant.prefab, p.position, p.rotation, transform);
                 go.name = $"Z{spawned.Count:000}_{p.variant.id}";
                 go.transform.localScale *= p.scale;
@@ -142,7 +196,7 @@ namespace SyntyGame.Zombies
                 if (verbose) Debug.Log($"[Zombies] {go.name} at {p.position} cluster {p.cluster}");
             }
             if (roster != null)
-                Debug.Log($"[Zombies] Crowd seed {settings.seed}: {spawned.Count} zombies ({skipped} spots skipped), {roster.variants.Count} models. F7 new seed, F8 hide/show.");
+                Debug.Log($"[Zombies] Crowd seed {settings.seed}: {spawned.Count} {(brains ? "zombies with brains" : "idle stand-ins")} ({skipped} spots skipped), {roster.variants.Count} models. F7 new seed, F8 hide/show, F9 labels, N day/night.");
         }
 
         void Pose(GameObject go, float offset)
@@ -155,6 +209,39 @@ namespace SyntyGame.Zombies
             // Slightly different sway speeds as well as start points, so neighbours never fall into step.
             anim.speed = 0.85f + Mathf.Repeat(offset * 7.31f, 1f) * 0.3f;
             anim.Play("Idle", 0, offset);
+        }
+
+        void OnGUI()
+        {
+            if (ZombieBrain.All.Count == 0) return;
+            int idle = 0, wander = 0, investigate = 0, search = 0, hunt = 0;
+            foreach (var b in ZombieBrain.All)
+                switch (b.Current)
+                {
+                    case ZombieBrain.State.Idle: idle++; break;
+                    case ZombieBrain.State.Wander: wander++; break;
+                    case ZombieBrain.State.Investigate: investigate++; break;
+                    case ZombieBrain.State.Search: search++; break;
+                    case ZombieBrain.State.Hunt: hunt++; break;
+                }
+            GUI.Label(new Rect(10, Screen.height - 26, 1400, 22),
+                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}    N day/night, F9 labels, F7 new crowd, F8 hide");
+            if (!labels) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
+            foreach (var b in ZombieBrain.All)
+            {
+                var head = b.transform.position + Vector3.up * 2.1f;
+                if (Vector3.Distance(cam.transform.position, head) > 35f) continue;
+                var sp = cam.WorldToScreenPoint(head);
+                if (sp.z <= 0f) continue;
+                var s = b.GetComponent<ZombieSenses>();
+                string aware = s != null && s.Awareness > 0.01f ? $" {s.Awareness:P0}" : "";
+                style.normal.textColor = b.Current == ZombieBrain.State.Hunt ? Color.red
+                    : b.Current == ZombieBrain.State.Investigate || b.Current == ZombieBrain.State.Search ? Color.yellow : Color.white;
+                GUI.Label(new Rect(sp.x - 100, Screen.height - sp.y - 10, 200, 20), $"{b.Current}{aware}", style);
+            }
         }
 
         public void Clear()

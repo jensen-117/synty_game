@@ -90,4 +90,14 @@ The zombie is the survivor's `CharacterMotor` body plus `ZombieBody` (health, ac
 
 **Play as Zombie:** press **F2** as the survivor. WASD move, V shamble/chase, Shift sprint, C crawl, LMB swipe, RMB bite, F scream (a noise event), E at a window bashes it or climbs through if it's open/broken. Test keys: 1-4 hit from front/back/left/right, 5 heavy hit (stumble back), G/H knock down from front/back, Space get up, K kill/revive, J kill from behind, `[` `]` change model, `,` `.` change style. F2 again returns to the survivor and leaves the zombie standing as a dummy.
 
+### Zombie brains
+
+Once the zombie body is built, the crowd on Play is real zombies (`ZombieFactory` bodies) with a `ZombieBrain` and `ZombieSenses`, walking a NavMesh baked from the scene's colliders when Play starts (`ZombieNav`; no NavMeshAgent, the brain steers the motor).
+
+- **Senses:** sight is a view cone with line of sight, and awareness builds faster the closer and more centred you are, and movement gives you away (standing still 0.6x, jogging 1.25x, sprinting 1.5x, crouching halves it). Within 2.5 m they notice you from any angle. Hearing listens for `Noise.Emit`: footsteps (crouch 5, walk 8, jog 9, sprint 10 m), breaking glass (40 m), banging on a window (14 m), hammering a board on (18 m), screams (22 m), and for later gunshots (100 m), suppressed shots and engines (20 m, `Noise.Gunshot` etc.). Each zombie's hearing multiplies the radius (crowd zombies roll 0.85-1.2, minus 0.2 by day). Loud noises are placed exactly; in the quiet tail a zombie only heads for a rough guess (up to 15% of the distance off) and corrects as it hears more. One fence or wall in the way cuts how far a noise carries by a quarter, and two or more halve it.
+- **Brain:** idle and wander near home; investigate a noise or something half-seen; search the spot for a while; hunt what it's sure it saw, and swipe or bite in reach. It loses interest and drifts (where it gave up becomes home). It sometimes screams on spotting you, and the scream is a noise that pulls others in.
+- **Day/night** (`WorldClock`, **N** toggles for now): by day they shamble and see 25 m. At night they see 35 m, hear better, chase to investigate and sprint to hunt. They remember where they lost you for 6 s by day and 12 s at night, then search the spot for 8-15 s.
+- **Keys:** N day/night, F9 state labels over heads, F7 new crowd, F8 hide.
+- **Check without Play:** **SyntyGame > Zombies > Check Zombie Navigation** (or `-executeMethod SyntyGame.Editor.Setup.ZombieBrainCheck.BatchRun`) bakes the NavMesh, measures crowd spots on it and paths between them (`Screenshots/zombies/nav_check.txt`), and shoots the mesh (`nav_*.png`).
+
 Next steps (not in Milestone 1): Synty road/sidewalk tiles instead of flat surfaces, mirroring Q1 into Q2-Q4 by rotation, enterable modular houses (Storm), loot.
