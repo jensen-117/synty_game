@@ -653,12 +653,12 @@ namespace SyntyGame.Editor.Setup
 
                 var label = new GameObject("Label");
                 label.transform.SetParent(go.transform, false);
-                label.transform.SetPositionAndRotation(pos + new Vector3(0f, 0.05f, -0.55f), Quaternion.Euler(60f, 0f, 0f));
+                label.transform.SetPositionAndRotation(pos + new Vector3(0f, 0.05f, col % 2 == 0 ? -0.5f : -0.85f), Quaternion.Euler(60f, 0f, 0f)); // staggered so long names don't run together
                 var tm = label.AddComponent<TextMesh>();
-                tm.text = $"{i:00} {v.id}{(v.boss ? " (boss)" : "")}{(v.humanoid ? "" : " [generic]")}{(v.weight <= 0 ? " [no crowd]" : "")}";
+                tm.text = $"{i:00} {v.id.Replace("Zombie_", "").Replace("ZombieBoss_", "")}{(v.boss ? " (boss)" : "")}{(v.humanoid ? "" : " [generic]")}{(v.weight <= 0 ? " [no crowd]" : "")}";
                 tm.font = font;
                 tm.fontSize = 48;
-                tm.characterSize = 0.022f;
+                tm.characterSize = 0.013f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.color = v.boss ? new Color(1f, 0.55f, 0.4f) : Color.white;
                 label.GetComponent<MeshRenderer>().sharedMaterial = font.material;
@@ -684,10 +684,13 @@ namespace SyntyGame.Editor.Setup
                 float dist = width * 0.5f / Mathf.Tan(Mathf.Deg2Rad * 35f) + 1.2f;
                 for (int r = 0; r < rows.Count; r++)
                 {
+                    // Only this row showing, so the rows in front don't block the view.
+                    for (int o = 0; o < rows.Count; o++) foreach (var go in rows[o]) go.SetActive(o == r);
                     float z = r * RowGap;
                     var cam = new Vector3(0f, 1.3f, z - dist);
                     ProjectSetup.Shot($"{ShotDir}/gallery_row{r + 1:00}.png", cam, Quaternion.LookRotation(new Vector3(0f, 0.95f, z) - cam), false, 0f);
                 }
+                foreach (var row in rows) foreach (var go in row) go.SetActive(true);
                 // Whole line-up from above and behind the first row
                 var over = new Vector3(0f, rows.Count * 2.2f + 4f, -rows.Count * 2.5f - 4f);
                 ProjectSetup.Shot($"{ShotDir}/gallery_all.png", over, Quaternion.LookRotation(new Vector3(0f, 0f, (rows.Count - 1) * RowGap * 0.5f) - over), false, 0f);
