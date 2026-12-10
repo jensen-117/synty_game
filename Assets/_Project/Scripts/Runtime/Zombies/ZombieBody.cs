@@ -128,6 +128,32 @@ namespace SyntyGame.Zombies
             return true;
         }
 
+        [Tooltip("Tallest fence or wall (m) it can clamber over; taller ones are walls to it.")]
+        public float maxClimbOver = 1.3f;
+
+        /// <summary>
+        /// Clambers over a low fence or wall right in front, in direction <paramref name="dir"/>: slow and
+        /// clumsy, with the window-climb animation. False if there's nothing low and thin enough there.
+        /// </summary>
+        public bool ClimbOver(Vector3 dir)
+        {
+            if (Busy || Crawling) return false;
+            var feet = Motor.FeetPosition;
+            if (!Traversal.Find(feet, dir, Motor.traversal, transform, out var o)) return false;
+            if (o.thick || o.height > maxClimbOver) return false;
+            float top = o.height + 0.15f;
+            var path = new[]
+            {
+                feet,
+                o.facePoint - o.dir * 0.25f + Vector3.up * top,
+                o.facePoint + o.dir * (o.thickness * 0.5f) + Vector3.up * top,
+                o.landing,
+            };
+            // The window-climb clip lifts the legs about 0.6 m; raise the body for the rest.
+            Motor.Climb(path, 1.4f + o.height, o.height - 0.6f);
+            return true;
+        }
+
         /// <summary>Climbs through an open or smashed, unboarded window it's standing at.</summary>
         public bool ClimbThrough(ModularWindow w)
         {

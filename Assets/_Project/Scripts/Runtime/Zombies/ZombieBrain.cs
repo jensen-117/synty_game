@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SyntyGame.Player;
+using SyntyGame.Buildings;
 using SyntyGame.World;
 using UnityEngine;
 
@@ -16,7 +17,7 @@ namespace SyntyGame.Zombies
     [RequireComponent(typeof(ZombieBody))]
     public class ZombieBrain : MonoBehaviour
     {
-        public enum State { Idle, Wander, Investigate, Search, Hunt }
+        public enum State { Idle, Wander, Investigate, Search, Hunt, Breach }
 
         [Header("Drifting about")]
         public float wanderRadius = 7f, nightWanderRadius = 14f;
@@ -34,6 +35,14 @@ namespace SyntyGame.Zombies
         public float suspicious = 0.3f, certain = 1f;
         [Tooltip("Seconds it keeps going after losing sight of what it hunted (day / night).")]
         public float memory = 6f, nightMemory = 12f;
+        [Tooltip("Once a noise draws it, it stays interested at least this long (going there plus searching).")]
+        public float minInterest = 10f;
+
+        [Header("Breaking in")]
+        [Tooltip("Hits on a window or its boards before it gives up (unless more noise from inside keeps it going).")]
+        public int breachPatience = 120;
+        [Tooltip("Furthest (m) it will go round to a window: zombie to window plus window to the noise.")]
+        public float breachSearch = 45f;
 
         [Header("Attacking")]
         public float attackRange = 1.25f;
@@ -52,7 +61,15 @@ namespace SyntyGame.Zombies
         ZombieSenses senses;
         System.Random rng;
         Vector3 home;
-        float stateTimer, repathTimer, attackTimer, screamTimer, stuckTimer, lastLoudness;
+        float stateTimer, repathTimer, attackTimer, screamTimer, stuckTimer, lastLoudness, interestUntil;
+        bool pathComplete = true, repathWhenFree;
+        Vector3? faceTo;
+        ModularWindow breachWindow;
+        Vector3 breachTarget;
+        int breachHits;
+        /// <summary>The window it's trying to get through, if it's breaking in.</summary>
+        public ModularWindow BreachWindow => breachWindow;
+        public int BreachHits => breachHits;
         readonly List<Vector3> path = new List<Vector3>();
         int corner;
         bool fast;
@@ -81,6 +98,8 @@ namespace SyntyGame.Zombies
             attackTimer -= dt; screamTimer -= dt; repathTimer -= dt; stateTimer -= dt;
             if (body.Dead) { Current = State.Idle; senses.Forget(); body.Move(new MotorCommand()); return; }
 
+            faceTo = null;
+            if (repathWhenFree && !body.Busy) { repathWhenFree = false; Repath(Goal, 0f); }
             Think();
             Steer(dt);
         }
@@ -92,7 +111,10 @@ namespace SyntyGame.Zombies
             // Sight beats sound: a sure sighting means a hunt.
             if (senses.Target != null && senses.Awareness >= certain)
             {
-                if (Current != State.Hunt)
+                if (Current == State.Breach && breachWindow != null && senses.CanSee
+                    && breachWindow.SideOf(senses.Target.Feet) != breachWindow.SideOf(transform.position))
+                    breachTarget = senses.Target.Feet; // it's in there: keep breaking in
+                else if (Current != State.Hunt)
                 {
                     Current = State.Hunt;
                     Why = "saw someone";
@@ -105,9 +127,21 @@ namespace SyntyGame.Zombies
             {
                 // A louder noise (or any noise while it isn't busy with one) draws it; hunting it keeps its prey.
                 bool idleish = Current == State.Idle || Current == State.Wander || Current == State.Search;
-                if (Current != State.Hunt && (idleish || loud > lastLoudness))
+                if (Current == State.Breach)
+                {
+                    // More noise from in there keeps it at it; something much louder elsewhere pulls it away.
+                    if (Flat(at - breachTarget) < 8f) { breachHits = 0; lastLoudness = Mathf.Max(lastLoudness, loud); }
+                    else if (loud > lastLoudness * 1.5f)
+                    {
+                        lastLoudness = loud;
+                        Interested();
+                        GoTo(State.Investigate, Senses.GuessSpot(at, senses.HeardDistance, loud, rng.NextDouble(), rng.NextDouble()), Night || loud > 0.6f, "distracted by a noise");
+                    }
+                }
+                else if (Current != State.Hunt && (idleish || loud > lastLoudness))
                 {
                     lastLoudness = loud;
+                    Interested();
                     var guess = Senses.GuessSpot(at, senses.HeardDistance, loud, rng.NextDouble(), rng.NextDouble());
                     GoTo(State.Investigate, guess, Night || loud > 0.6f, $"heard a noise ({loud:F2})");
                 }
@@ -122,6 +156,7 @@ namespace SyntyGame.Zombies
                         fast = true;
                         if (repathTimer <= 0f) Repath(Goal, 0.4f);
                         TryAttack();
+                        if (Blocked() && !GetPast(Goal)) stuckTimer = 0f;
                     }
                     else if (Time.time - senses.LastSeenTime > (Night ? nightMemory : memory) || Arrived(senses.LastSeen, 1.2f))
                     {
@@ -136,13 +171,19 @@ namespace SyntyGame.Zombies
                 case State.Investigate:
                     if (senses.Target != null && senses.Awareness >= suspicious && senses.CanSee)
                         Goal = senses.LastSeen; // something's there: head for it
-                    if (Arrived(Goal, 1.5f) || Stuck())
+                    if (body.Busy || repathWhenFree) break; // climbing, or just landed
+                    if (Blocked() && GetPast(Goal)) break; // breaking in, or over a fence
+                    if (Arrived(Goal, 1.5f) || Stuck() || (!pathComplete && corner >= path.Count))
                     {
                         Current = State.Search;
                         Why = "looking around";
-                        stateTimer = R(searchSeconds.x, searchSeconds.y);
+                        stateTimer = R(searchSeconds.x, searchSeconds.y) + Mathf.Max(0f, interestUntil - Time.time);
                         path.Clear();
                     }
+                    break;
+
+                case State.Breach:
+                    Breach();
                     break;
 
                 case State.Search:
@@ -184,6 +225,120 @@ namespace SyntyGame.Zombies
             }
         }
 
+        void Interested() => interestUntil = Mathf.Max(interestUntil, Time.time + minInterest);
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        /// <summary>Its path can't reach the goal and it has gone as far as it can (or stopped moving).</summary>
+        bool Blocked() => !pathComplete && !body.Busy && (corner >= path.Count || stuckTimer > 1f);
+
+        /// <summary>
+        /// The way to <paramref name="target"/> is blocked: vault a low fence in the way, or go and break in
+        /// through the nearest window on the far side. False if neither is possible.
+        /// </summary>
+        float nextGetPast;
+
+        bool GetPast(Vector3 target)
+        {
+            if (Time.time < nextGetPast) return false;
+            nextGetPast = Time.time + 1f;
+            var to = target - transform.position;
+            to.y = 0f;
+            var ahead = corner < path.Count ? path[corner] - transform.position : to;
+            ahead.y = 0f;
+            if (body.ClimbOver(ahead.sqrMagnitude > 0.01f ? ahead : to) || body.ClimbOver(to))
+            {
+                Why = "climbing over";
+                repathWhenFree = true;
+                stuckTimer = 0f;
+                return true;
+            }
+            return StartBreach(target);
+        }
+
+        static readonly List<ModularWindow> windows = new List<ModularWindow>();
+
+        bool StartBreach(Vector3 target)
+        {
+            if (windows.Count == 0 || windows[0] == null)
+            {
+                windows.Clear();
+                windows.AddRange(FindObjectsByType<ModularWindow>(FindObjectsSortMode.None));
+            }
+            var me = transform.position;
+            ModularWindow best = null;
+            float bestCost = breachSearch;
+            foreach (var w in windows)
+            {
+                if (w == null) continue;
+                var c = w.Centre;
+                if (c.y - me.y > 2.6f || c.y - me.y < -1f) continue;      // not upstairs windows, not from a roof
+                if (w.SideOf(me) == w.SideOf(target)) continue;           // has to lead from here to there
+                float cost = Flat(c - me) + Flat(target - c);
+                if (cost < bestCost) { bestCost = cost; best = w; }
+            }
+            if (best == null) return false;
+            float side = best.SideOf(me) == WindowSide.Outside ? 1f : -1f;
+            var stand = best.Centre + best.transform.forward * (0.75f * side);
+            stand.y = me.y;
+            if (ZombieNav.Snap(stand, 1.5f, out var on)) stand = on;
+            breachWindow = best;
+            breachTarget = target;
+            breachHits = 0;
+            Current = State.Breach;
+            Goal = stand;
+            Why = "going to break in";
+            stuckTimer = 0f;
+            Repath(stand, 0f);
+            return true;
+        }
+
+        void Breach()
+        {
+            var w = breachWindow;
+            if (w == null) { GoTo(State.Search, Goal, false, "lost the window"); stateTimer = R(searchSeconds.x, searchSeconds.y); return; }
+            if (!Arrived(Goal, 0.8f))
+            {
+                if (Stuck()) GiveUpBreach("couldn't reach the window");
+                return;
+            }
+            path.Clear();
+            faceTo = w.Centre;
+            if (body.Busy) return;
+            if (w.logic.Passable)
+            {
+                if (body.ClimbThrough(w))
+                {
+                    breachWindow = null;
+                    Interested();
+                    Current = State.Investigate;
+                    Goal = breachTarget;
+                    Why = "climbed in";
+                    repathWhenFree = true;
+                }
+                return;
+            }
+            var to = w.Centre - transform.position;
+            to.y = 0f;
+            if (Vector3.Angle(transform.forward, to) > 30f || attackTimer > 0f) return;
+            if (body.Attack())
+            {
+                attackTimer = attackCooldown;
+                breachHits++;
+                Why = $"breaking in ({breachHits})";
+                if (breachHits >= breachPatience) GiveUpBreach("gave up on the window");
+            }
+        }
+
+        void GiveUpBreach(string why)
+        {
+            breachWindow = null;
+            Current = State.Search;
+            Why = why;
+            stateTimer = R(searchSeconds.x, searchSeconds.y);
+            path.Clear();
+        }
+
         void Rest(string why)
         {
             Current = State.Idle;
@@ -194,6 +349,7 @@ namespace SyntyGame.Zombies
 
         void GoTo(State s, Vector3 goal, bool hurry, string why)
         {
+            breachWindow = null;
             Current = s;
             Goal = goal;
             fast = hurry;
@@ -224,7 +380,7 @@ namespace SyntyGame.Zombies
 
         void Repath(Vector3 goal, float every)
         {
-            ZombieNav.Path(transform.position, goal, path);
+            pathComplete = ZombieNav.Path(transform.position, goal, path);
             corner = 0;
             repathTimer = every > 0f ? every : 2f;
         }
@@ -235,6 +391,14 @@ namespace SyntyGame.Zombies
         {
             var cmd = new MotorCommand();
             bool moving = Current != State.Idle && corner < path.Count;
+            if (faceTo.HasValue)
+            {
+                moving = false;
+                var f = faceTo.Value - transform.position;
+                f.y = 0f;
+                if (f.sqrMagnitude > 1e-4f && Vector3.Angle(transform.forward, f) > 20f)
+                    cmd.move = f.normalized * 0.35f; // a shuffle step: the motor turns toward its move
+            }
             if (Current == State.Hunt && senses.CanSee && senses.Target != null && Arrived(senses.Target.Feet, attackRange * 0.8f))
             {
                 moving = false; // close enough: stand and swing, but turn to face it first
@@ -259,7 +423,7 @@ namespace SyntyGame.Zombies
             }
 
             // Pace: shamble about by day; hurry means chase by day and sprint at night (hunting at night = sprint).
-            bool hurry = fast && (Current == State.Hunt || Current == State.Investigate);
+            bool hurry = fast && (Current == State.Hunt || Current == State.Investigate || Current == State.Breach);
             cmd.walk = !hurry;
             cmd.sprint = hurry && Night && Current == State.Hunt;
 

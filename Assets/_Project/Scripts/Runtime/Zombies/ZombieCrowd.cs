@@ -214,7 +214,7 @@ namespace SyntyGame.Zombies
         void OnGUI()
         {
             if (ZombieBrain.All.Count == 0) return;
-            int idle = 0, wander = 0, investigate = 0, search = 0, hunt = 0;
+            int idle = 0, wander = 0, investigate = 0, search = 0, hunt = 0, breach = 0;
             foreach (var b in ZombieBrain.All)
                 switch (b.Current)
                 {
@@ -223,9 +223,10 @@ namespace SyntyGame.Zombies
                     case ZombieBrain.State.Investigate: investigate++; break;
                     case ZombieBrain.State.Search: search++; break;
                     case ZombieBrain.State.Hunt: hunt++; break;
+                    case ZombieBrain.State.Breach: breach++; break;
                 }
             GUI.Label(new Rect(10, Screen.height - 26, 1400, 22),
-                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}    N day/night, F9 labels, F7 new crowd, F8 hide");
+                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}, breaking in {breach}    N day/night, F9 labels, F7 new crowd, F8 hide");
             if (!labels) return;
             var cam = Camera.main;
             if (cam == null) return;
@@ -239,8 +240,10 @@ namespace SyntyGame.Zombies
                 var s = b.GetComponent<ZombieSenses>();
                 string aware = s != null && s.Awareness > 0.01f ? $" {s.Awareness:P0}" : "";
                 style.normal.textColor = b.Current == ZombieBrain.State.Hunt ? Color.red
+                    : b.Current == ZombieBrain.State.Breach ? new Color(1f, 0.5f, 0f)
                     : b.Current == ZombieBrain.State.Investigate || b.Current == ZombieBrain.State.Search ? Color.yellow : Color.white;
-                GUI.Label(new Rect(sp.x - 100, Screen.height - sp.y - 10, 200, 20), $"{b.Current}{aware}", style);
+                string extra = b.Current == ZombieBrain.State.Breach ? $" {b.BreachHits}/{b.breachPatience}" : "";
+                GUI.Label(new Rect(sp.x - 100, Screen.height - sp.y - 10, 200, 20), $"{b.Current}{extra}{aware}", style);
             }
         }
 
