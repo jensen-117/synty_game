@@ -132,6 +132,7 @@ namespace SyntyGame.Editor.Procgen
 
             // Houses are sunk so their doors are at ground level; kerbs, footpaths and driveways are generated.
             set.houseSinkDepth = 0.7f;
+            set.garageSinkDepth = 0.92f;
             set.placeFrontSteps = false;
             set.generatedStreetscape = true;
 

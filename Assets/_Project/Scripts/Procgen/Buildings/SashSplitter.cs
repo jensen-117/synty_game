@@ -110,15 +110,87 @@ namespace SyntyGame.Buildings
         public static void LineChannel(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ, Rect sash,
                                        float z0, float z1, SplitMesh surround)
         {
+            // Town's jambs are drafted: the reveals sit 1.1 cm further in at the sill than higher up (right jamb x -0.768
+            // at y 0.639, -0.757 from y ~1.4). A flat lining at the sash edge left a tapering slit, so follow the reveal
+            // edges on both faces of the channel.
+            var leftBack = Profile(verts, tris, glass, glassZ, sash.x0, z0, sash);
+            var leftFront = Profile(verts, tris, glass, glassZ, sash.x0, z1, sash);
+            var rightBack = Profile(verts, tris, glass, glassZ, sash.x1, z0, sash);
+            var rightFront = Profile(verts, tris, glass, glassZ, sash.x1, z1, sash);
             float midY = sash.MidY, midX = (sash.x0 + sash.x1) * 0.5f, midZ = (z0 + z1) * 0.5f;
-            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, sash.x0, midY, midZ), 1, 0, 0,
-                    P(sash.x0, sash.y0, z0), P(sash.x0, sash.y1, z0), P(sash.x0, sash.y1, z1), P(sash.x0, sash.y0, z1));
-            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, sash.x1, midY, midZ), -1, 0, 0,
-                    P(sash.x1, sash.y0, z0), P(sash.x1, sash.y1, z0), P(sash.x1, sash.y1, z1), P(sash.x1, sash.y0, z1));
-            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, midX, sash.y0, midZ), 0, 1, 0,
-                    P(sash.x0, sash.y0, z0), P(sash.x1, sash.y0, z0), P(sash.x1, sash.y0, z1), P(sash.x0, sash.y0, z1));
-            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, midX, sash.y1, midZ), 0, -1, 0,
-                    P(sash.x0, sash.y1, z0), P(sash.x1, sash.y1, z0), P(sash.x1, sash.y1, z1), P(sash.x0, sash.y1, z1));
+            Jamb(surround, Uv(verts, tris, glass, glassZ, false, sash.x0, midY, midZ), 1f, leftBack, leftFront, sash, z0, z1);
+            Jamb(surround, Uv(verts, tris, glass, glassZ, false, sash.x1, midY, midZ), -1f, rightBack, rightFront, sash, z0, z1);
+            foreach (var (y, ny) in new[] { (sash.y0, 1f), (sash.y1, -1f) })
+                AddQuad(surround, Uv(verts, tris, glass, glassZ, false, midX, y, midZ), 0, ny, 0,
+                        P(At(leftBack, y, sash.x0), y, z0), P(At(rightBack, y, sash.x1), y, z0),
+                        P(At(rightFront, y, sash.x1), y, z1), P(At(leftFront, y, sash.x0), y, z1));
+        }
+
+        /// <summary>A jamb lining strip from the sill to the head, one quad per change in the reveal profile.</summary>
+        static void Jamb(SplitMesh dst, (float, float) uv, float nx, List<(float y, float x)> back, List<(float y, float x)> front,
+                         Rect sash, float z0, float z1)
+        {
+            float edge = nx > 0f ? sash.x0 : sash.x1;
+            var ys = new List<float> { sash.y0, sash.y1 };
+            foreach (var p in back) ys.Add(p.y);
+            foreach (var p in front) ys.Add(p.y);
+            ys.Sort();
+            float prev = float.NaN;
+            foreach (var y in ys)
+            {
+                if (y < sash.y0 || y > sash.y1) continue;
+                if (!float.IsNaN(prev) && y - prev > 1e-4f)
+                    AddQuad(dst, uv, nx, 0, 0,
+                            P(At(back, prev, edge), prev, z0), P(At(back, y, edge), y, z0),
+                            P(At(front, y, edge), y, z1), P(At(front, prev, edge), prev, z1));
+                if (float.IsNaN(prev) || y - prev > 1e-4f) prev = y;
+            }
+        }
+
+        /// <summary>
+        /// The reveal edge next to a jamb on the plane z = <paramref name="z"/>: surround vertices on that plane within
+        /// 2 cm of <paramref name="edgeX"/>, as (y, x) sorted by y. Empty if the frame has none there.
+        /// </summary>
+        public static List<(float y, float x)> Profile(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ,
+                                                       float edgeX, float z, Rect sash)
+        {
+            var pts = new List<(float y, float x)>();
+            for (int i = 0; i + 2 < tris.Count; i += 3)
+            {
+                var a = verts[tris[i]]; var b = verts[tris[i + 1]]; var c = verts[tris[i + 2]];
+                if (IsSash(a, b, c, glass, glassZ)) continue;
+                foreach (var p in new[] { a, b, c })
+                    if (Math.Abs(p.z - z) < 0.002f && Math.Abs(p.x - edgeX) < 0.02f && p.y >= sash.y0 - 0.01f && p.y <= sash.y1 + 0.01f)
+                        pts.Add((p.y, p.x));
+            }
+            pts.Sort((u, v) => u.y.CompareTo(v.y));
+            // One x per height (the frame's polygons share their edge vertices).
+            var merged = new List<(float y, float x)>();
+            foreach (var p in pts)
+            {
+                if (merged.Count > 0 && p.y - merged[merged.Count - 1].y < 1e-3f)
+                {
+                    var last = merged[merged.Count - 1];
+                    if (Math.Abs(p.x - edgeX) < Math.Abs(last.x - edgeX)) merged[merged.Count - 1] = (last.y, p.x);
+                }
+                else merged.Add(p);
+            }
+            return merged;
+        }
+
+        /// <summary>x of a profile at height y (linear between points, flat past the ends), or the fallback if it is empty.</summary>
+        public static float At(List<(float y, float x)> profile, float y, float fallback)
+        {
+            if (profile.Count == 0) return fallback;
+            if (y <= profile[0].y) return profile[0].x;
+            for (int i = 1; i < profile.Count; i++)
+                if (y <= profile[i].y)
+                {
+                    var a = profile[i - 1]; var b = profile[i];
+                    float t = b.y - a.y < 1e-6f ? 1f : (y - a.y) / (b.y - a.y);
+                    return a.x + (b.x - a.x) * t;
+                }
+            return profile[profile.Count - 1].x;
         }
 
         /// <summary>Closes the underside of the lower sash's bottom rail, which shows from below once the sash is raised.</summary>
