@@ -221,6 +221,7 @@ namespace SyntyGame.Editor.Procgen
             kit.deckRailEnd = FindPrefab("SM_Bld_House_Deck_Rail_End_01");
             kit.deckRoof = FindPrefab("SM_Bld_House_Deck_Roof_01");
             kit.deckRoofEnd = FindPrefab("SM_Bld_House_Deck_Roof_End_01");
+            kit.windowBoard = FindPrefab("SM_Gen_Prop_Plank_01");
             kit.UpgradeSettings();
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
@@ -269,6 +270,7 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.landingRailEnd, "SM_Bld_House_Interior_Rail_02");
             Fill(ref kit.railPost, "SM_Bld_House_Interior_StairsRail_Post_01");
             Fill(ref kit.floorFiller, "SM_Bld_House_InteriorWall_UpperFloorFiller_01");
+            Fill(ref kit.windowBoard, "SM_Gen_Prop_Plank_01");
             // Floor materials: Town's own atlas variants. Replaces the overlay tiles an earlier version generated.
             bool Generated(Material m) => m != null && AssetDatabase.GetAssetPath(m).StartsWith("Assets/_Project/Materials/Floors");
             if (kit.bathroomFloor == null || kit.kitchenFloor == null || Generated(kit.bathroomFloor) || Generated(kit.kitchenFloor))

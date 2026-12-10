@@ -138,6 +138,12 @@ namespace SyntyGame.World
             return true;
         }
 
+        [Header("Windows")]
+        [Tooltip("SM_Gen_Prop_Plank_01: the board nailed across a window from inside (placeholder until a barricade kit).")]
+        public GameObject windowBoard;
+        [Tooltip("Hit points, board slots and hold times for every window.")]
+        public SyntyGame.Buildings.WindowTuningData windowTuning = new SyntyGame.Buildings.WindowTuningData();
+
         [Header("Measured piece offsets")]
         [Tooltip("Front door opening centre, measured from the wall pivot along -X (opening is x -1.91..-0.63).")]
         public float doorOpeningCentre = 1.27f;
@@ -146,7 +152,7 @@ namespace SyntyGame.World
 
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
         public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
-                                          railPost == null || floorFiller == null || bathroomFloor == null;
+                                          railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

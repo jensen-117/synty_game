@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SyntyGame.Interaction;
 using SyntyGame.Procgen;
 using SyntyGame.World;
 using UnityEngine;
@@ -10,13 +11,14 @@ namespace SyntyGame
     /// Spawns itself automatically when the scene has a NeighborhoodBuilder and no DebugWalkCamera.
     ///
     /// Controls: click to capture the mouse (Esc releases), WASD move, Shift run, Space jump,
-    /// E opens/closes the door you're looking at (within 2.5 m),
+    /// E uses the door or window you're looking at (tap or hold, as the prompt says), B boards a window up,
+    /// P pries a board off, H hits what you're looking at (Shift+H hits 25 times),
     /// F toggles fly mode (Q/E down/up while flying), T starts/stops an automatic fly-through
     /// (1-3 change tour speed).
     /// Uses the legacy Input Manager (the project's Active Input Handling is "Input Manager (Old)").
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class DebugWalkCamera : MonoBehaviour
+    public class DebugWalkCamera : MonoBehaviour, IInteractor
     {
         public float walkSpeed = 4f;
         public float runSpeed = 9f;
@@ -30,6 +32,22 @@ namespace SyntyGame
         Transform cam;
         float pitch, verticalVelocity;
         bool flying;
+
+        // Interaction
+        public float reach = 2.5f;
+        [Tooltip("Placeholder inventory: planks for boarding windows.")]
+        public int planks = 12;
+        const float TapWindow = 0.25f;
+        readonly List<InteractAction> actions = new List<InteractAction>();
+        Component target;
+        KeyCode heldKey = KeyCode.None;
+        float heldTime;
+        bool heldDone;
+        Component heldTarget;
+
+        // Climbing through a window
+        Vector3[] climbPath;
+        float climbT, climbSeconds;
 
         // Fly-through
         public float tourSpeed = 10f;
@@ -106,8 +124,10 @@ namespace SyntyGame
                 cam.localRotation = Quaternion.Euler(pitch, 0, 0);
             }
 
+            if (climbPath != null) { UpdateClimb(); return; }
+
             if (Input.GetKeyDown(KeyCode.F)) { flying = !flying; verticalVelocity = 0; }
-            if (!flying && Input.GetKeyDown(KeyCode.E)) UseDoor();
+            if (!flying) UpdateInteraction(); else { target = null; actions.Clear(); }
 
             var input = new Vector3(
                 (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), 0,
@@ -138,29 +158,118 @@ namespace SyntyGame
             if (transform.position.y < -50f) transform.position += Vector3.up * 60f;
         }
 
-        /// <summary>Opens or closes the door in front of the camera: the one hit by a short ray, else the nearest within reach.</summary>
-        void UseDoor()
+        // ------------------------------------------------------------------ IInteractor
+
+        public Vector3 FeetPosition => transform.position;
+        public Vector3 EyePosition => cam.position;
+        public int Planks { get => planks; set => planks = Mathf.Max(0, value); }
+
+        public void Climb(Vector3[] feetPath, float seconds)
         {
-            const float reach = 2.5f;
-            ModularDoor door = null;
-            if (Physics.Raycast(cam.position, cam.forward, out var hit, reach, ~0, QueryTriggerInteraction.Ignore))
+            if (feetPath == null || feetPath.Length < 2) return;
+            climbPath = feetPath;
+            climbT = 0f;
+            climbSeconds = Mathf.Max(0.2f, seconds);
+            controller.enabled = false;
+            verticalVelocity = 0f;
+        }
+
+        /// <summary>Follows the climb path, ducking the camera through the opening.</summary>
+        void UpdateClimb()
+        {
+            climbT = Mathf.Min(1f, climbT + Time.deltaTime / climbSeconds);
+            transform.position = AlongPath(climbPath, climbT);
+            float duck = Mathf.Sin(climbT * Mathf.PI);
+            cam.localPosition = new Vector3(0f, Mathf.Lerp(eyeHeight, 0.45f, duck), 0f);
+            if (climbT < 1f) return;
+            climbPath = null;
+            cam.localPosition = new Vector3(0f, eyeHeight, 0f);
+            controller.enabled = true;
+        }
+
+        static Vector3 AlongPath(Vector3[] path, float t)
+        {
+            float total = 0f;
+            for (int i = 0; i < path.Length - 1; i++) total += Vector3.Distance(path[i], path[i + 1]);
+            float d = t * total;
+            for (int i = 0; i < path.Length - 1; i++)
             {
-                door = hit.collider.GetComponentInParent<ModularDoor>();
-                if (door == null) door = hit.collider.GetComponentInChildren<ModularDoor>();
+                float seg = Vector3.Distance(path[i], path[i + 1]);
+                if (d <= seg) return Vector3.Lerp(path[i], path[i + 1], seg > 0f ? d / seg : 1f);
+                d -= seg;
             }
-            if (door == null)
+            return path[path.Length - 1];
+        }
+
+        /// <summary>Finds what the camera is aimed at and runs tap / hold actions on it.</summary>
+        void UpdateInteraction()
+        {
+            target = FindTarget();
+            actions.Clear();
+            if (target is IInteractable it) it.GetActions(this, actions);
+
+            if (target is IHittable hittable && Input.GetKeyDown(KeyCode.H))
             {
-                float best = float.MaxValue;
-                foreach (var c in Physics.OverlapSphere(cam.position + cam.forward * 1f, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+                int times = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 25 : 1;
+                for (int i = 0; i < times; i++) hittable.TakeHit(1, cam.position);
+            }
+
+            foreach (var key in new[] { KeyCode.E, KeyCode.B, KeyCode.P })
+            {
+                InteractAction? tap = null, hold = null;
+                foreach (var a in actions)
                 {
-                    var d = c.GetComponentInParent<ModularDoor>();
-                    if (d == null) d = c.GetComponentInChildren<ModularDoor>();
-                    if (d == null) continue;
-                    float dist = (d.transform.position - cam.position).sqrMagnitude;
-                    if (dist < best) { best = dist; door = d; }
+                    if (a.key != key || a.blockedReason != null) continue;
+                    if (a.holdSeconds > 0f) { if (hold == null) hold = a; }
+                    else if (tap == null) tap = a;
+                }
+                if (Input.GetKeyDown(key))
+                {
+                    heldKey = key; heldTime = 0f; heldDone = false; heldTarget = target;
+                    if (hold == null && tap != null) { tap.Value.run(this); heldDone = true; }
+                }
+                if (heldKey != key) continue;
+                if (Input.GetKey(key) && !heldDone)
+                {
+                    if (target != heldTarget || hold == null) { if (target != heldTarget) heldDone = true; }
+                    else
+                    {
+                        heldTime += Time.deltaTime;
+                        if (heldTime >= hold.Value.holdSeconds) { hold.Value.run(this); heldDone = true; }
+                    }
+                }
+                if (Input.GetKeyUp(key))
+                {
+                    if (!heldDone && tap != null && heldTime < TapWindow && target == heldTarget) tap.Value.run(this);
+                    heldKey = KeyCode.None;
                 }
             }
-            if (door != null) door.Toggle();
+        }
+
+        /// <summary>The interactable or hittable under the crosshair: the first one a short ray meets before a solid surface.</summary>
+        Component FindTarget()
+        {
+            var hits = Physics.RaycastAll(cam.position, cam.forward, reach, ~0, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var h in hits)
+            {
+                if (h.collider is CharacterController) continue;
+                var found = (Component)h.collider.GetComponentInParent<IInteractable>() ?? h.collider.GetComponentInParent<IHittable>() as Component;
+                if (found != null) return found;
+                if (!h.collider.isTrigger) break;
+            }
+            // Door frames have no colliders of their own: fall back to the nearest door just ahead.
+            ModularDoor best = null;
+            float bestDist = float.MaxValue;
+            foreach (var c in Physics.OverlapSphere(cam.position + cam.forward * 1f, 1.2f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                var d = c.GetComponentInParent<ModularDoor>();
+                if (d == null) d = c.GetComponentInChildren<ModularDoor>();
+                if (d == null) continue;
+                float dist = (d.transform.position - cam.position).sqrMagnitude;
+                if (dist < bestDist) { bestDist = dist; best = d; }
+            }
+            return best;
         }
 
         void ToggleTour()
@@ -193,7 +302,7 @@ namespace SyntyGame
 
         void LateUpdate()
         {
-            if (!touring && !controller.enabled) controller.enabled = true;
+            if (!touring && climbPath == null && !controller.enabled) controller.enabled = true;
         }
 
         Vector3 SampleTour(float distance, out bool ended)
@@ -256,11 +365,42 @@ namespace SyntyGame
 
         void OnGUI()
         {
+            if (!touring && Cursor.lockState == CursorLockMode.Locked) DrawPrompts();
             GUI.Label(new Rect(10, 10, 600, 22),
                 Cursor.lockState == CursorLockMode.Locked
                     ? (touring ? "FLY-THROUGH  |  T stop, 1/2/3 speed"
                                : $"{(flying ? "FLY" : "WALK")}  |  WASD move, Shift run, Space jump, F fly{(flying ? ", Q/E down/up" : "")}, T fly-through, Esc release mouse")
                     : (touring ? "FLY-THROUGH  |  T stop, 1/2/3 speed" : "Click to look around, T for a fly-through"));
+        }
+    
+        void DrawPrompts()
+        {
+            var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            GUI.Label(new Rect(centre.x - 4, centre.y - 10, 20, 20), "+");
+            GUI.Label(new Rect(10, 30, 300, 22), $"Planks: {planks}");
+            if (target == null) return;
+            float y = centre.y + 30;
+            if (target is IInteractable it && it.Status != null) { GUI.Label(new Rect(centre.x - 200, y, 400, 22), it.Status); y += 22; }
+            foreach (var a in actions)
+            {
+                string hold = a.holdSeconds > 0f ? " (hold)" : "";
+                string text = a.blockedReason != null ? $"[{a.key}] {a.label}: {a.blockedReason}" : $"[{a.key}] {a.label}{hold}";
+                GUI.Label(new Rect(centre.x - 200, y, 400, 22), text);
+                y += 20;
+            }
+            if (target is IHittable) { GUI.Label(new Rect(centre.x - 200, y, 400, 22), "[H] Hit (Shift+H: 25 hits)"); y += 20; }
+
+            // Hold progress
+            if (heldKey != KeyCode.None && !heldDone)
+                foreach (var a in actions)
+                {
+                    if (a.key != heldKey || a.holdSeconds <= 0f || a.blockedReason != null) continue;
+                    float k = Mathf.Clamp01(heldTime / a.holdSeconds);
+                    var bar = new Rect(centre.x - 100, centre.y + 14, 200, 8);
+                    GUI.Box(bar, GUIContent.none);
+                    GUI.Box(new Rect(bar.x, bar.y, bar.width * k, bar.height), GUIContent.none);
+                    break;
+                }
         }
     }
 }
