@@ -147,7 +147,8 @@ namespace SyntyGame.Player
                 want = Quaternion.Euler(0f, c.aimYaw, 0f);
                 turnRate = 900f;
             }
-            else if (planar.sqrMagnitude > 0.35f)
+            // Turn to face the way it's going once it's really moving (slow walkers, like shambling zombies, sooner).
+            else if (planar.sqrMagnitude > Mathf.Min(0.35f, 0.25f * tuning.walkSpeed * tuning.walkSpeed))
             {
                 faceTargetTimer = 0f;
                 want = Quaternion.LookRotation(planar);

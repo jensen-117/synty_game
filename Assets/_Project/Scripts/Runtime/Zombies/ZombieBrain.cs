@@ -79,7 +79,7 @@ namespace SyntyGame.Zombies
         {
             float dt = Time.deltaTime;
             attackTimer -= dt; screamTimer -= dt; repathTimer -= dt; stateTimer -= dt;
-            if (body.Dead) { Current = State.Idle; senses.Forget(); return; }
+            if (body.Dead) { Current = State.Idle; senses.Forget(); body.Move(new MotorCommand()); return; }
 
             Think();
             Steer(dt);
@@ -235,7 +235,13 @@ namespace SyntyGame.Zombies
             var cmd = new MotorCommand();
             bool moving = Current != State.Idle && corner < path.Count;
             if (Current == State.Hunt && senses.CanSee && senses.Target != null && Arrived(senses.Target.Feet, attackRange * 0.8f))
-                moving = false; // close enough: stand and swing
+            {
+                moving = false; // close enough: stand and swing, but turn to face it first
+                var to = senses.Target.Feet - transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > 1e-4f && Vector3.Angle(transform.forward, to) > 30f)
+                    cmd.move = to.normalized * 0.35f; // a shuffle step: the motor turns toward its move
+            }
 
             if (moving)
             {
