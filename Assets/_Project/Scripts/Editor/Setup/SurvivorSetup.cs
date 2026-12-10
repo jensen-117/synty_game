@@ -1,0 +1,475 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using SyntyGame.Player;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace SyntyGame.Editor.Setup
+{
+    /// <summary>
+    /// Builds the playable survivor from Synty files on this PC. Everything it makes goes in Assets/_Local, which git
+    /// ignores (the repo is public and must never hold Synty files):
+    ///
+    ///   1. Imports SIDEKICK_Apocalypse_Survivors (prebuilt Sidekick survivors) if it isn't in the project yet.
+    ///   2. Copies the Sidekick locomotion clips it needs out of ANIMATION_Base_Locomotion_SourceFiles_v3.zip, and
+    ///      Mixamo's "X Bot@Climbing(Through Window).fbx", into Assets/_Local/Animations (imported as Humanoid by
+    ///      <see cref="SurvivorClipImporter"/>).
+    ///   3. Generates Assets/_Local/Character/Survivor.controller: standing and crouching 2D blend trees laid out
+    ///      by each clip's measured root speed, a fall loop and the window climb.
+    ///   4. Saves Assets/_Local/Resources/SurvivorPlayer.prefab, which <see cref="PlayerSpawner"/> spawns on Play.
+    ///   5. Renders Screenshots/survivor/poses.png (one survivor per clip, sampled mid-clip) as a quick check.
+    ///
+    /// Menu: SyntyGame/Setup/Build Survivor Player. Command line:
+    ///   Unity.exe -batchmode -projectPath C:\Dev\synty_game
+    ///     -executeMethod SyntyGame.Editor.Setup.SurvivorSetup.BatchBuild -logFile survivor.log
+    ///     [-syntyGame "D:\Path\To\SyntyGame"] [-survivor 03] [-feminine]
+    /// </summary>
+    public static class SurvivorSetup
+    {
+        public const string LocalRoot = "Assets/_Local";
+        public const string ClipFolder = LocalRoot + "/Animations";
+        const string CharacterFolder = LocalRoot + "/Character";
+        const string ControllerPath = CharacterFolder + "/Survivor.controller";
+        const string PrefabPath = LocalRoot + "/Resources/" + PlayerSpawner.SurvivorResource + ".prefab";
+        const string SurvivorPackage = "SIDEKICK_Apocalypse_Survivors_Unity_2021_3_v1_0_4.unitypackage";
+        const string SurvivorFolder = "Assets/Synty/SidekickCharacters/Characters/ApocalypseSurvivors";
+        const string LocomotionZip = "ANIMATION_Base_Locomotion_SourceFiles_v3.zip";
+        const string ClimbFbx = "X Bot@Climbing(Through Window).fbx";
+
+        static readonly string[] Directions = { "FwdStrafeF", "FwdStrafeFL", "FwdStrafeFR", "FwdStrafeL", "FwdStrafeR", "BckStrafeB", "BckStrafeBL", "BckStrafeBR" };
+
+        /// <summary>Nominal clip directions, used only if a clip's measured root speed comes out as zero.</summary>
+        static readonly Dictionary<string, Vector2> NominalDir = new Dictionary<string, Vector2>
+        {
+            { "FwdStrafeF", new Vector2(0, 1) }, { "FwdStrafeFL", new Vector2(-0.707f, 0.707f) }, { "FwdStrafeFR", new Vector2(0.707f, 0.707f) },
+            { "FwdStrafeL", new Vector2(-1, 0) }, { "FwdStrafeR", new Vector2(1, 0) }, { "BckStrafeB", new Vector2(0, -1) },
+            { "BckStrafeBL", new Vector2(-0.707f, -0.707f) }, { "BckStrafeBR", new Vector2(0.707f, -0.707f) }, { "F", new Vector2(0, 1) },
+        };
+
+        [MenuItem("SyntyGame/Setup/Build Survivor Player")]
+        public static void BuildFromMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.GetActiveScene().path;
+            Build(Options.FromCommandLine());
+            if (!string.IsNullOrEmpty(scene)) EditorSceneManager.OpenScene(scene);
+        }
+
+        /// <summary>Entry point for -executeMethod. Exits 0 on success, 1 on failure.</summary>
+        public static void BatchBuild()
+        {
+            try
+            {
+                Build(Options.FromCommandLine());
+                Debug.Log("[Survivor] Done.");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        public class Options
+        {
+            public string syntyGame = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SyntyGame");
+            public string survivor = "01";
+            public bool feminine;
+
+            public static Options FromCommandLine()
+            {
+                var o = new Options();
+                var args = Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (args[i] == "-syntyGame" && i + 1 < args.Length) o.syntyGame = args[i + 1];
+                    if (args[i] == "-survivor" && i + 1 < args.Length) o.survivor = args[i + 1];
+                    if (args[i] == "-feminine") o.feminine = true;
+                }
+                return o;
+            }
+
+            public string Suffix => feminine ? "Femn" : "Masc";
+        }
+
+        public static void Build(Options o)
+        {
+            if (!Directory.Exists(o.syntyGame)) throw new DirectoryNotFoundException($"SyntyGame folder not found: {o.syntyGame} (pass -syntyGame <path>)");
+            EnsureFolder(CharacterFolder);
+            EnsureFolder(LocalRoot + "/Resources");
+            EnsureFolder(ClipFolder);
+
+            // 1. Survivor pack
+            string survivorPrefabPath = $"{SurvivorFolder}/ApocalypseSurvivor_{o.survivor}/ApocalypseSurvivor_{o.survivor}.prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(survivorPrefabPath) == null)
+            {
+                string pkg = Path.Combine(o.syntyGame, SurvivorPackage);
+                if (!File.Exists(pkg)) throw new FileNotFoundException("Sidekick survivors package not found", pkg);
+                Debug.Log($"[Survivor] Importing {SurvivorPackage}");
+                AssetDatabase.ImportPackage(pkg, false);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+            var survivorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(survivorPrefabPath);
+            if (survivorPrefab == null)
+                throw new Exception($"{survivorPrefabPath} is missing after the import. If the import was still running, run this again; " +
+                                    "or pass -importPackage \"<SyntyGame>\\" + SurvivorPackage + "\" on the command line.");
+
+            // 2. Clips
+            var clipPaths = CopyClips(o);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            // 3. Animator controller
+            var controller = BuildController(o, clipPaths, out float climbLength);
+
+            // 4. Prefab
+            BuildPrefab(survivorPrefab, controller, climbLength);
+
+            // 5. Pose check
+            CapturePoses(clipPaths);
+        }
+
+        // ------------------------------------------------------------------ 2. Clips
+
+        class ClipSet
+        {
+            public string idle, crouchIdle, fall, sprint, climb;
+            public readonly Dictionary<string, string> walk = new Dictionary<string, string>(), run = new Dictionary<string, string>(), crouch = new Dictionary<string, string>();
+        }
+
+        static ClipSet CopyClips(Options o)
+        {
+            string zipPath = Path.Combine(o.syntyGame, LocomotionZip);
+            if (!File.Exists(zipPath)) throw new FileNotFoundException("Synty Base Locomotion source zip not found", zipPath);
+            string sx = o.Suffix;
+            string src = $"SourceFiles/Animations/Sidekick/{(o.feminine ? "Feminine" : "Masculine")}/";
+            string dst = $"{ClipFolder}/BaseLocomotion/{sx}";
+            EnsureFolder(dst);
+
+            var set = new ClipSet();
+            var wanted = new Dictionary<string, string>(); // zip entry -> asset path
+            string Want(string entry)
+            {
+                string asset = $"{dst}/{Path.GetFileName(entry)}";
+                wanted[src + entry] = asset;
+                return asset;
+            }
+            set.idle = Want($"Idles/A_MOD_BL_Idle_Standing_{sx}.fbx");
+            set.crouchIdle = Want($"Idles/A_MOD_BL_Idle_Crouching_{sx}.fbx");
+            set.fall = Want($"InAir/A_MOD_BL_InAir_FallLarge_{sx}.fbx");
+            set.sprint = Want($"Locomotion/Sprint/A_MOD_BL_Sprint_F_RM_{sx}.fbx");
+            foreach (var d in Directions)
+            {
+                set.walk[d] = Want($"Locomotion/Walk/A_MOD_BL_Walk_{d}_RM_{sx}.fbx");
+                set.run[d] = Want($"Locomotion/Run/A_MOD_BL_Run_{d}_RM_{sx}.fbx");
+                set.crouch[d] = Want($"Locomotion/Crouch/A_MOD_BL_Crouch_{d}_RM_{sx}.fbx");
+            }
+
+            using (var zip = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var kv in wanted)
+                {
+                    if (File.Exists(kv.Value)) continue;
+                    var entry = zip.GetEntry(kv.Key) ?? zip.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/') == kv.Key);
+                    if (entry == null) throw new FileNotFoundException($"{kv.Key} is not in {LocomotionZip}");
+                    entry.ExtractToFile(kv.Value);
+                }
+            }
+
+            string climbSrc = Path.Combine(o.syntyGame, ClimbFbx);
+            string climbDst = $"{ClipFolder}/Mixamo/{ClimbFbx}";
+            EnsureFolder($"{ClipFolder}/Mixamo");
+            if (!File.Exists(climbDst))
+            {
+                if (File.Exists(climbSrc)) File.Copy(climbSrc, climbDst);
+                else Debug.LogWarning($"[Survivor] {ClimbFbx} not found in {o.syntyGame}: window climbs will play the standing idle.");
+            }
+            set.climb = File.Exists(climbDst) ? climbDst : null;
+            Debug.Log($"[Survivor] {wanted.Count} locomotion clips in {dst}");
+            return set;
+        }
+
+        public static AnimationClip LoadClip(string fbxPath)
+        {
+            if (fbxPath == null) return null;
+            return AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        }
+
+        // ------------------------------------------------------------------ 3. Controller
+
+        static AnimatorController BuildController(Options o, ClipSet set, out float climbLength)
+        {
+            AssetDatabase.DeleteAsset(ControllerPath);
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            ctrl.AddParameter("MoveX", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("MoveZ", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Crouched", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("AirTime", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Climb", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("ClimbSpeed", AnimatorControllerParameterType.Float);
+            var gp = ctrl.parameters;
+            foreach (var p in gp) if (p.name == "Grounded") p.defaultBool = true; else if (p.name == "ClimbSpeed") p.defaultFloat = 1f;
+            ctrl.parameters = gp;
+
+            var layers = ctrl.layers;
+            layers[0].iKPass = true;
+            ctrl.layers = layers;
+            var sm = ctrl.layers[0].stateMachine;
+
+            var stand = ctrl.CreateBlendTreeInController("Stand", out var standTree, 0);
+            SetupTree(standTree, LoadClip(set.idle));
+            AddDirectional(standTree, set.walk, 1.4f, "walk");
+            AddDirectional(standTree, set.run, 3.5f, "run");
+            AddClip(standTree, LoadClip(set.sprint), "F", 6f, "sprint");
+
+            var crouch = ctrl.CreateBlendTreeInController("Crouch", out var crouchTree, 0);
+            SetupTree(crouchTree, LoadClip(set.crouchIdle));
+            AddDirectional(crouchTree, set.crouch, 1.2f, "crouch");
+
+            var air = sm.AddState("Fall");
+            air.motion = LoadClip(set.fall);
+
+            var climb = sm.AddState("Climb");
+            var climbClip = LoadClip(set.climb);
+            climb.motion = climbClip != null ? climbClip : LoadClip(set.idle);
+            climb.speedParameterActive = true;
+            climb.speedParameter = "ClimbSpeed";
+            climbLength = climbClip != null ? climbClip.length : 1f;
+
+            sm.defaultState = stand;
+
+            // Stand <-> Crouch
+            Transition(stand, crouch, 0.2f).AddCondition(AnimatorConditionMode.If, 0, "Crouched");
+            Transition(crouch, stand, 0.2f).AddCondition(AnimatorConditionMode.IfNot, 0, "Crouched");
+            // Into the air only after a moment, so steps and kerbs don't flicker it
+            foreach (var from in new[] { stand, crouch })
+            {
+                var t = Transition(from, air, 0.25f);
+                t.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
+                t.AddCondition(AnimatorConditionMode.Greater, 0.3f, "AirTime");
+            }
+            var land = Transition(air, stand, 0.15f);
+            land.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
+            land.AddCondition(AnimatorConditionMode.IfNot, 0, "Crouched");
+            var landCrouch = Transition(air, crouch, 0.15f);
+            landCrouch.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
+            landCrouch.AddCondition(AnimatorConditionMode.If, 0, "Crouched");
+            // Window climb from anywhere, then back to standing when the clip ends
+            var toClimb = sm.AddAnyStateTransition(climb);
+            toClimb.duration = 0.15f;
+            toClimb.canTransitionToSelf = false;
+            toClimb.AddCondition(AnimatorConditionMode.If, 0, "Climb");
+            var outClimb = climb.AddTransition(stand);
+            outClimb.hasExitTime = true;
+            outClimb.exitTime = 0.92f;
+            outClimb.duration = 0.15f;
+
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Survivor] Controller: {ControllerPath} (climb clip {climbLength:F2}s)");
+            return ctrl;
+        }
+
+        static AnimatorStateTransition Transition(AnimatorState from, AnimatorState to, float duration)
+        {
+            var t = from.AddTransition(to);
+            t.hasExitTime = false;
+            t.duration = duration;
+            return t;
+        }
+
+        static void SetupTree(BlendTree tree, AnimationClip idle)
+        {
+            tree.blendType = BlendTreeType.FreeformDirectional2D;
+            tree.blendParameter = "MoveX";
+            tree.blendParameterY = "MoveZ";
+            if (idle != null) tree.AddChild(idle, Vector2.zero);
+        }
+
+        static void AddDirectional(BlendTree tree, Dictionary<string, string> clips, float nominalSpeed, string label)
+        {
+            foreach (var kv in clips) AddClip(tree, LoadClip(kv.Value), kv.Key, nominalSpeed, label);
+        }
+
+        /// <summary>
+        /// Places a clip at its own root velocity (x right, z forward, in the avatar's normalised units — the
+        /// runtime divides the body's velocity by Animator.humanScale to match), so feet don't slide.
+        /// </summary>
+        static void AddClip(BlendTree tree, AnimationClip clip, string dir, float nominalSpeed, string label)
+        {
+            if (clip == null) { Debug.LogWarning($"[Survivor] Missing {label} {dir} clip"); return; }
+            var v = clip.averageSpeed;
+            var pos = new Vector2(v.x, v.z);
+            if (pos.magnitude < 0.05f)
+            {
+                pos = NominalDir[dir] * nominalSpeed;
+                Debug.LogWarning($"[Survivor] {clip.name}: no root speed measured, placed at nominal {pos}");
+            }
+            else Debug.Log($"[Survivor] {label,-6} {dir,-12} at ({pos.x:F2}, {pos.y:F2})  {clip.name}");
+            tree.AddChild(clip, pos);
+        }
+
+        // ------------------------------------------------------------------ 4. Prefab
+
+        static void BuildPrefab(GameObject survivorPrefab, AnimatorController controller, float climbLength)
+        {
+            var root = new GameObject(PlayerSpawner.SurvivorResource);
+            try
+            {
+                root.AddComponent<CharacterController>();
+                root.AddComponent<SurvivorController>();
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(survivorPrefab, root.transform);
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                var animator = model.GetComponentInChildren<Animator>();
+                if (animator == null) throw new Exception($"{survivorPrefab.name} has no Animator");
+                animator.runtimeAnimatorController = controller;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                var sa = animator.gameObject.AddComponent<SurvivorAnimator>();
+                sa.climbClipLength = climbLength;
+                FixMaterials(model);
+                foreach (var c in model.GetComponentsInChildren<Collider>()) UnityEngine.Object.DestroyImmediate(c);
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+                Debug.Log($"[Survivor] Prefab: {PrefabPath} ({survivorPrefab.name})");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        /// <summary>
+        /// Sidekick materials use the shader that ships with the (separate, free) Sidekick Character Tool. Without
+        /// it they render magenta, so fall back to a URP Lit copy that keeps the colour map.
+        /// </summary>
+        static void FixMaterials(GameObject model)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null || (m.shader != null && m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader")) continue;
+                    string path = $"{CharacterFolder}/{m.name}_URP.mat";
+                    var lit = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    if (lit == null)
+                    {
+                        lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                        var tex = m.HasProperty("_ColorMap") ? m.GetTexture("_ColorMap") : null;
+                        if (tex == null && m.HasProperty("_MainTex")) tex = m.GetTexture("_MainTex");
+                        lit.SetTexture("_BaseMap", tex);
+                        lit.SetFloat("_Smoothness", 0.15f);
+                        AssetDatabase.CreateAsset(lit, path);
+                        Debug.Log($"[Survivor] {m.name}: Sidekick shader not installed, using URP Lit fallback {path}");
+                    }
+                    mats[i] = lit;
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        // ------------------------------------------------------------------ 5. Pose check
+
+        static void CapturePoses(ClipSet set)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.transform.localScale = Vector3.one * 3f;
+
+            var poses = new List<(string label, AnimationClip clip, float t)>
+            {
+                ("idle", LoadClip(set.idle), 0.3f),
+                ("walk", LoadClip(set.walk["FwdStrafeF"]), 0.25f),
+                ("run", LoadClip(set.run["FwdStrafeF"]), 0.25f),
+                ("sprint", LoadClip(set.sprint), 0.25f),
+                ("run left", LoadClip(set.run["FwdStrafeL"]), 0.25f),
+                ("crouch", LoadClip(set.crouch["FwdStrafeF"]), 0.25f),
+                ("fall", LoadClip(set.fall), 0.3f),
+                ("climb", LoadClip(set.climb), 0.45f),
+            };
+            var instances = new List<GameObject>();
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                AnimationMode.BeginSampling();
+                for (int i = 0; i < poses.Count; i++)
+                {
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    go.transform.position = new Vector3((i - (poses.Count - 1) * 0.5f) * 1.3f, 0f, 0f);
+                    go.transform.rotation = Quaternion.Euler(0f, 150f, 0f);
+                    instances.Add(go);
+                    var anim = go.GetComponentInChildren<Animator>();
+                    var clip = poses[i].clip;
+                    if (clip != null) AnimationMode.SampleAnimationClip(anim.gameObject, clip, clip.length * poses[i].t);
+                }
+                AnimationMode.EndSampling();
+                Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, "survivor"));
+                ProjectSetup.Shot("survivor/poses.png", new Vector3(0f, 1.4f, -9.5f), Quaternion.Euler(5f, 0f, 0f), false, 0f);
+                Debug.Log("[Survivor] Poses: " + string.Join(", ", poses.Select(p => p.label + (p.clip == null ? " (missing)" : ""))));
+            }
+            finally
+            {
+                AnimationMode.StopAnimationMode();
+                foreach (var go in instances) UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            var parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+    }
+
+    /// <summary>
+    /// Import settings for clips copied into Assets/_Local/Animations: Humanoid (avatar from the file), no
+    /// materials, looping locomotion with root rotation and height baked in (horizontal root motion is left out of
+    /// the pose so the blend tree can measure each clip's speed; the Animator ignores it at runtime). The Mixamo
+    /// window climb doesn't loop and leaves its height out too, since the code moves the body over the sill.
+    /// </summary>
+    public class SurvivorClipImporter : AssetPostprocessor
+    {
+        bool Ours => assetPath.StartsWith(SurvivorSetup.ClipFolder + "/");
+        bool IsClimb => assetPath.Contains("/Mixamo/");
+
+        void OnPreprocessModel()
+        {
+            if (!Ours) return;
+            var mi = (ModelImporter)assetImporter;
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.importAnimation = true;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            mi.importCameras = false;
+            mi.importLights = false;
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (!Ours) return;
+            var mi = (ModelImporter)assetImporter;
+            var clips = mi.defaultClipAnimations;
+            bool climb = IsClimb;
+            foreach (var c in clips)
+            {
+                c.loopTime = !climb && !assetPath.Contains("Land");
+                c.lockRootRotation = true;
+                c.keepOriginalOrientation = true;
+                c.lockRootHeightY = !climb;
+                c.keepOriginalPositionY = true;
+                c.lockRootPositionXZ = false;
+            }
+            mi.clipAnimations = clips;
+        }
+    }
+}
