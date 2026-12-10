@@ -33,6 +33,7 @@ namespace SyntyGame.Editor.Setup
     ///   Unity.exe -batchmode -projectPath C:\Dev\synty_game
     ///     -executeMethod SyntyGame.Editor.Setup.ZombieSetup.BatchBuild -logFile zombies.log
     ///     [-syntyGame "D:\Path\To\SyntyGame"] [-crowdSeed 12345] [-crowdCount 80] [-skipImport] [-skipMocapList]
+    /// In batch mode, import the zombie packs first with -importPackage (one Unity run each) and pass -skipImport.
     /// </summary>
     public static class ZombieSetup
     {
@@ -101,8 +102,12 @@ namespace SyntyGame.Editor.Setup
                 var pending = o.skipImport ? new Queue<string>() : PackagesToImport(o);
                 if (pending.Count > 0)
                 {
-                    // In batch mode an import only runs after this method returns, so chain them and carry on after.
-                    ImportChain(pending, () => BatchFinish(o), true);
+                    // AssetDatabase.ImportPackage hangs when started from -executeMethod in batch mode (seen
+                    // 2026-12-10), so import with Unity's own -importPackage first, one run per package.
+                    Debug.LogError("[Zombies] These zombie packages aren't imported yet. Import each one with\n" +
+                        string.Join("\n", pending.Select(p => $"  Unity.exe -batchmode -projectPath <project> -importPackage \"{p}\" -quit")) +
+                        "\nthen run this again with -skipImport.");
+                    EditorApplication.Exit(1);
                     return;
                 }
                 BatchFinish(o);
