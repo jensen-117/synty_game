@@ -310,7 +310,7 @@ namespace SyntyGame.Player
             Grounded = true;
             AirTime = 0f;
             peakAirTime = 0f;
-            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait.Run, tuning)); // climbing isn't quiet
+            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait.Run, tuning), this); // climbing isn't quiet
         }
 
         void LaunchJump(int kind)
@@ -354,7 +354,7 @@ namespace SyntyGame.Player
             noiseTimer -= Time.deltaTime;
             if (noiseTimer > 0f) return;
             noiseTimer = tuning.noiseInterval;
-            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait, tuning));
+            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait, tuning), this);
         }
 
         /// <summary>Teleports the body (no sweep), e.g. when swapping back from the debug camera.</summary>

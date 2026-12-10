@@ -116,7 +116,7 @@ namespace SyntyGame.Zombies
         {
             if (Busy || Crawling) return false;
             Play(ZombieAction.Scream);
-            Noise.Emit(transform.position, screamNoiseRadius);
+            Noise.Emit(transform.position, screamNoiseRadius, this);
             return true;
         }
 
@@ -177,7 +177,9 @@ namespace SyntyGame.Zombies
                 if (h == null || ReferenceEquals(h, this) || !struck.Add(h)) continue;
                 if (h is ZombieBody && GetComponent<ZombieBrain>() != null) continue; // AI zombies don't fight each other
                 bool building = h is IBreachable; // windows, boards, doors: one hit each
-                h.TakeHit(building ? 1 : a == ZombieAction.Bite ? biteDamage : attackDamage, transform.position);
+                Noise.Cause = this;
+                try { h.TakeHit(building ? 1 : a == ZombieAction.Bite ? biteDamage : attackDamage, transform.position); }
+                finally { Noise.Cause = null; }
                 Connected?.Invoke(a, h as Component);
             }
         }

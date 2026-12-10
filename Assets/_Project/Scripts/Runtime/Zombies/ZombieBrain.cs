@@ -37,6 +37,8 @@ namespace SyntyGame.Zombies
         public float memory = 6f, nightMemory = 12f;
         [Tooltip("Once a noise draws it, it stays interested at least this long (going there plus searching).")]
         public float minInterest = 10f;
+        [Tooltip("How fast (loudness per second) the noise it's following fades, so a newer, nearer one can take over.")]
+        public float loudnessFade = 0.1f;
 
         [Header("Breaking in")]
         [Tooltip("Hits on a window or its boards before it gives up (unless more noise from inside keeps it going).")]
@@ -85,6 +87,9 @@ namespace SyntyGame.Zombies
         static readonly List<ZombieBrain> all = new List<ZombieBrain>();
         public static IReadOnlyList<ZombieBrain> All => all;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { all.Clear(); windows.Clear(); spawnCount = 0; }
+
         void Awake()
         {
             body = GetComponent<ZombieBody>();
@@ -103,6 +108,7 @@ namespace SyntyGame.Zombies
         {
             float dt = Time.deltaTime;
             attackTimer -= dt; screamTimer -= dt; repathTimer -= dt; stateTimer -= dt;
+            if (Current != State.Breach) lastLoudness = Mathf.Max(0f, lastLoudness - loudnessFade * dt); // a stale far noise stops drowning out fresh near ones
             if (body.Dead) { Current = State.Idle; senses.Forget(); body.Move(new MotorCommand()); return; }
 
             faceTo = null;
@@ -141,7 +147,7 @@ namespace SyntyGame.Zombies
                 if (Current == State.Breach)
                 {
                     // More noise from in there keeps it at it; something much louder elsewhere pulls it away.
-                    if (Alive(breach) && Flat(at - breach.Centre) < 2.5f) { } // its own banging
+                    if (senses.HeardFrom is ZombieBody) { } // its own banging, or others' at the same job
                     else if (Flat(at - breachTarget) < 8f) { breachHits = 0; lastLoudness = Mathf.Max(lastLoudness, loud); }
                     else if (loud > lastLoudness * 1.5f)
                     {

@@ -50,8 +50,23 @@ namespace SyntyGame.Interaction
     /// <summary>Loud events (breaking glass, gunshots) that zombies will listen for.</summary>
     public static class Noise
     {
-        public static event Action<Vector3, float> Emitted;
-        public static void Emit(Vector3 position, float radius) => Emitted?.Invoke(position, radius);
+        /// <summary>A noise: where, how far it carries (m, for hearing 1), and who made it (may be null).</summary>
+        public static event Action<Vector3, float, Component> Emitted;
+
+        /// <summary>
+        /// Who is to blame for noises made while it's set, when Emit isn't told: e.g. a zombie's swipe sets it
+        /// round TakeHit, so the window's crash is known to be that zombie's doing.
+        /// </summary>
+        public static Component Cause;
+
+        public static void Emit(Vector3 position, float radius, Component source = null)
+        {
+            if (radius <= 0f) return; // silent (zombie footsteps): nobody needs to hear about it
+            Emitted?.Invoke(position, radius, source != null ? source : Cause);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { Emitted = null; Cause = null; }
 
         // How far things carry for a zombie with hearing 1 (Joseph's numbers, 2026-12-10). Footsteps are in
         // LocomotionTuning (crouch 5, walk 8, jog 9, sprint 10 m); windows in WindowTuningData.

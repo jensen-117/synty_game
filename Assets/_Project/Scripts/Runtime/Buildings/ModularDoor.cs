@@ -38,6 +38,9 @@ namespace SyntyGame.World
         static readonly List<ModularDoor> all = new List<ModularDoor>();
         public static IReadOnlyList<ModularDoor> All => all;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => all.Clear();
+
         /// <summary>Records the current rotation as "closed". Call once after the house is assembled.</summary>
         public void Init(float openYawDegrees, bool startOpen)
         {

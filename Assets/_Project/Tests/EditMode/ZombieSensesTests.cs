@@ -27,6 +27,16 @@ namespace SyntyGame.Tests
         }
 
         [Test]
+        public void InView_NoOwlNecks()
+        {
+            // On a balcony 4 m up and 1 m out: too steep. Upstairs window across the lawn (3 m up, 10 m away): fine.
+            Assert.IsFalse(Senses.InView(Eye, Vector3.forward, new Vector3(0f, 5.6f, 2.6f), 12f, 65f, 2f, 55f));
+            Assert.IsTrue(Senses.InView(Eye, Vector3.forward, new Vector3(0f, 4.6f, 10f), 12f, 65f, 2f, 55f));
+            // Close up it doesn't matter (they smell you).
+            Assert.IsTrue(Senses.InView(Eye, Vector3.forward, new Vector3(0f, 3.4f, 0.5f), 12f, 65f, 2f, 55f));
+        }
+
+        [Test]
         public void Awareness_BuildsFasterCloseAndCentred_AndWhenVisible()
         {
             float near = Senses.AwarenessRate(2f, 12f, 0f, 65f, 1f, 1f);
