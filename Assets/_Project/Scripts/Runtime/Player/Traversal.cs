@@ -19,14 +19,14 @@ namespace SyntyGame.Player
         [Tooltip("Highest obstacle (m) that can be climbed at all.")] public float maxClimbHeight = 2.4f;
         [Tooltip("Tops thinner than this (m) are gone over; thicker ones are climbed onto.")] public float maxThickness = 0.7f;
         [Tooltip("How far ahead (m) Space looks for something to climb.")] public float reach = 0.9f;
-        [Tooltip("Playback speed of the climb clips (1 = as authored).")] public float speed = 1.25f;
+        [Tooltip("Playback speed of the climb clips (1 = as authored).")] public float speed = 1.35f;
 
         [Header("Measured from the clips by the setup")]
-        public float vaultLength = 1.2f, jumpToHangLength = 1.2f, pullUpLength = 2.4f, dropLength = 1.3f;
-        [Tooltip("Hands above the feet transform at the end of Jump To Hang (hanging).")] public float hangHands = 2.05f;
-        [Tooltip("Hands above the feet transform at the start of the pull-up (hanging).")] public float pullUpHandsStart = 2.05f;
-        [Tooltip("Feet above the feet transform at the end of the pull-up (crouched on top).")] public float pullUpFeetEnd = 0f;
-        [Tooltip("Feet above the feet transform at the start / end of the drop.")] public float dropFeetStart = 0f, dropFeetEnd = 0f;
+        public float vaultLength = 1.2f, jumpToHangLength = 0.55f, pullUpLength = 1.0f, dropLength = 1.7f;
+        [Tooltip("Hands above the feet transform at the end of the hop-to-grab.")] public float hangHands = 1.95f;
+        [Tooltip("Hands above the feet transform at the start of the pull-up (braced on top edge).")] public float pullUpHandsStart = 1.43f;
+        [Tooltip("Feet above the feet transform at the end of the pull-up (crouched on top).")] public float pullUpFeetEnd = 1.58f;
+        [Tooltip("Feet above the feet transform at the start / end of the drop.")] public float dropFeetStart = 1.01f, dropFeetEnd = 0.02f;
     }
 
     /// <summary>One leg of an up-and-over: a clip played over <see cref="seconds"/> while the feet move from/to.</summary>
@@ -123,21 +123,22 @@ namespace SyntyGame.Player
                 return segs;
             }
 
-            // Jump up to hang from the top edge, hands on it.
-            var hangXZ = o.facePoint - o.dir * 0.3f;
-            var hang = new Vector3(hangXZ.x, o.top.y - t.hangHands, hangXZ.z);
-            segs.Add(new TraversalSegment { anim = TraversalAnim.JumpToHang, seconds = t.jumpToHangLength / sp, from = feet, to = hang });
-            // Pull up to crouch on the top.
-            var hangStart = new Vector3(hangXZ.x, o.top.y - t.pullUpHandsStart, hangXZ.z);
-            var onTop = o.top + o.dir * Mathf.Min(0.25f, o.thickness * 0.5f);
+            // 1. Hop up in front of the fence so hands meet the top edge cleanly at the pull-up's start height.
+            var hangXZ = o.facePoint - o.dir * 0.34f;
+            float grabRootY = Mathf.Max(feet.y, o.top.y - t.pullUpHandsStart);
+            var hangStart = new Vector3(hangXZ.x, grabRootY, hangXZ.z);
+            float hopSeconds = Mathf.Clamp(t.jumpToHangLength / sp, 0.22f, 0.48f);
+            segs.Add(new TraversalSegment { anim = TraversalAnim.JumpToHang, seconds = hopSeconds, from = feet, to = hangStart });
+            // 2. Pull up knee-first onto the top edge (clip carries the vertical climb via baked root Y).
+            var onTop = o.top + o.dir * Mathf.Min(0.22f, o.thickness * 0.5f);
             var crouchOnTop = new Vector3(onTop.x, o.top.y - t.pullUpFeetEnd, onTop.z);
             segs.Add(new TraversalSegment { anim = TraversalAnim.PullUp, seconds = t.pullUpLength / sp, from = hangStart, to = crouchOnTop });
             if (o.thick)
             {
-                segs.Add(new TraversalSegment { anim = TraversalAnim.None, seconds = 0.15f, from = crouchOnTop, to = o.landing });
+                segs.Add(new TraversalSegment { anim = TraversalAnim.None, seconds = 0.16f, from = crouchOnTop, to = o.landing });
                 return segs;
             }
-            // Drop down the far side.
+            // 3. Shift over the far edge and drop down to the far ground (baked root Y drops feet from dropFeetStart -> dropFeetEnd).
             var dropFrom = new Vector3(onTop.x, o.top.y - t.dropFeetStart, onTop.z);
             var dropTo = o.landing - Vector3.up * t.dropFeetEnd;
             segs.Add(new TraversalSegment { anim = TraversalAnim.DropDown, seconds = t.dropLength / sp, from = dropFrom, to = dropTo });

@@ -41,8 +41,8 @@ namespace SyntyGame.Editor.Setup
         const string LocomotionZip = "ANIMATION_Base_Locomotion_SourceFiles_v3.zip";
         const string ClimbFbx = "X Bot@Climbing(Through Window).fbx";
         const string VaultFbx = "X Bot@Vault Over Box.fbx";
-        // Up-and-over for tall fences and walls (Mixamo, In Place off, X Bot): jump up to hang, pull up, drop down.
-        const string HangFbx = "X Bot@Jump To Hang.fbx", PullUpFbx = "X Bot@Braced Hang To Crouch.fbx", DropFbx = "X Bot@Jumping Down (A).fbx";
+        // Up-and-over for tall fences and walls: crisp Sidekick hop-to-grab, Mixamo knee-first pull-up, and clean drop-down.
+        const string HopGrabFbx = "A_Trav_HopToGrab.fbx", PullUpFbx = "X Bot@Braced Hang To Crouch.fbx", DropFbx = "X Bot@Jumping Down (A).fbx";
 
         static readonly string[] Directions = { "FwdStrafeF", "FwdStrafeFL", "FwdStrafeFR", "FwdStrafeL", "FwdStrafeR", "BckStrafeB", "BckStrafeBL", "BckStrafeBR" };
 
@@ -195,12 +195,12 @@ namespace SyntyGame.Editor.Setup
             BuildPrefab(survivorPrefab, controller, climbLength, jumps, trav);
 
             // 5. Pose & diagnostic checks
-            CapturePoses(clipPaths);
+            CapturePoses(clipPaths, trav);
         }
 
         static void ReimportAllClips(ClipSet set)
         {
-            var all = new List<string> { set.idle, set.crouchIdle, set.fallShort, set.fallLarge, set.sprint, set.jumpIdle, set.jumpRun, set.jumpSprint, set.landSoft, set.landHard, set.climb, set.vault };
+            var all = new List<string> { set.idle, set.crouchIdle, set.fallShort, set.fallLarge, set.sprint, set.jumpIdle, set.jumpRun, set.jumpSprint, set.landSoft, set.landHard, set.climb, set.vault, set.hang, set.pullUp, set.drop };
             all.AddRange(set.walk.Values);
             all.AddRange(set.run.Values);
             all.AddRange(set.crouch.Values);
@@ -276,6 +276,11 @@ namespace SyntyGame.Editor.Setup
             set.climb = File.Exists(climbDst) ? climbDst : null;
             set.vault = File.Exists(vaultDst) ? vaultDst : null;
             EnsureFolder($"{ClipFolder}/Mixamo/Traversal");
+            // Hop-to-grab uses a trimmed copy of Synty's standing jump takeoff (clean knee-bend -> arms driving up to grab),
+            // avoiding Mixamo's Jump To Hang which is a rooftop leap that swings backwards.
+            string hopDst = $"{ClipFolder}/Mixamo/Traversal/{HopGrabFbx}";
+            if (!File.Exists(hopDst) && File.Exists(set.jumpIdle)) File.Copy(set.jumpIdle, hopDst);
+            set.hang = File.Exists(hopDst) ? hopDst : null;
             string Trav(string fbx)
             {
                 string src = Path.Combine(o.syntyGame, fbx), dstPath = $"{ClipFolder}/Mixamo/Traversal/{fbx}";
@@ -286,7 +291,6 @@ namespace SyntyGame.Editor.Setup
                 }
                 return dstPath;
             }
-            set.hang = Trav(HangFbx);
             set.pullUp = Trav(PullUpFbx);
             set.drop = Trav(DropFbx);
             Debug.Log($"[Survivor] {wanted.Count} locomotion clips in {dst}");
@@ -765,7 +769,7 @@ namespace SyntyGame.Editor.Setup
 
         // ------------------------------------------------------------------ 5. Pose check
 
-        static void CapturePoses(ClipSet set)
+        static void CapturePoses(ClipSet set, TraversalTuning trav)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -888,6 +892,74 @@ namespace SyntyGame.Editor.Setup
                     AnimationMode.EndSampling();
                     ProjectSetup.Shot("survivor/jump_frames.png", new Vector3(0f, 1.35f, -7.4f), Quaternion.Euler(6f, 0f, 0f), false, 0f);
                 }
+
+                // Full up-and-over composite against a real 1.8 m wooden fence using the exact Traversal.Plan positions!
+                foreach (var go in instances) UnityEngine.Object.DestroyImmediate(go);
+                instances.Clear();
+                var fenceMat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.68f, 0.52f, 0.34f) };
+                var fenceObstacle = new Traversal.Obstacle
+                {
+                    facePoint = new Vector3(0f, 0f, 0.35f),
+                    dir = Vector3.forward,
+                    height = 1.8f,
+                    thickness = 0.12f,
+                    thick = false,
+                    top = new Vector3(0f, 1.8f, 0.41f),
+                    landing = new Vector3(0f, 0f, 0.95f),
+                };
+                var plan = Traversal.Plan(Vector3.zero, fenceObstacle, trav);
+                var samples = new List<(int seg, float t)>
+                {
+                    (0, 0.25f), (0, 0.95f),
+                    (1, 0.05f), (1, 0.35f), (1, 0.65f), (1, 0.95f),
+                    (2, 0.05f), (2, 0.38f), (2, 0.72f), (2, 0.98f),
+                };
+                var clipByAnim = new Dictionary<TraversalAnim, AnimationClip>
+                {
+                    { TraversalAnim.JumpToHang, LoadClip(set.hang) },
+                    { TraversalAnim.PullUp, LoadClip(set.pullUp) },
+                    { TraversalAnim.DropDown, LoadClip(set.drop) },
+                };
+                AnimationMode.BeginSampling();
+                for (int i = 0; i < samples.Count; i++)
+                {
+                    var (si, st) = samples[i];
+                    if (si >= plan.Count) continue;
+                    var seg = plan[si];
+                    float slotX = (i - (samples.Count - 1) * 0.5f) * 1.45f;
+
+                    // Reference 1.8 m fence at each slot (oriented along world Z, so from side view at -Z, forward is +X)
+                    var fence = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    fence.transform.position = new Vector3(slotX + 0.41f, 0.9f, 0f);
+                    fence.transform.localScale = new Vector3(0.12f, 1.8f, 0.75f);
+                    fence.GetComponent<Renderer>().sharedMaterial = fenceMat;
+                    instances.Add(fence);
+
+                    float moveT = seg.anim == TraversalAnim.DropDown ? Mathf.Clamp01(st / 0.72f) : st;
+                    var p = Vector3.Lerp(seg.from, seg.to, moveT);
+                    p.y = Mathf.Lerp(seg.from.y, seg.to.y, Mathf.SmoothStep(0f, 1f, moveT));
+
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    // Map plan's +Z forward onto screen-right (+X) for a crisp side view
+                    go.transform.position = new Vector3(slotX + p.z, p.y, 0f);
+                    go.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    instances.Add(go);
+
+                    var anim = go.GetComponentInChildren<Animator>();
+                    if (clipByAnim.TryGetValue(seg.anim, out var c) && c != null)
+                    {
+                        AnimationMode.SampleAnimationClip(anim.gameObject, c, c.length * st);
+                        // Strip root XZ offset as applyRootMotion=false does at runtime, keeping baked Y intact
+                        var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                        if (hips != null)
+                        {
+                            float hipsShiftX = hips.position.x - go.transform.position.x;
+                            if (Mathf.Abs(hipsShiftX) > 0.35f) go.transform.position -= Vector3.right * (hipsShiftX * 0.6f);
+                        }
+                    }
+                }
+                AnimationMode.EndSampling();
+                ProjectSetup.Shot("survivor/fence_climb.png", new Vector3(0f, 1.45f, -13.5f), Quaternion.Euler(4f, 0f, 0f), false, 0f);
             }
             finally
             {
@@ -916,9 +988,12 @@ namespace SyntyGame.Editor.Setup
         public static Avatar SidekickAvatar;
 
         bool Ours => assetPath.StartsWith(SurvivorSetup.ClipFolder + "/");
+        bool IsMixamo => assetPath.Contains("/Mixamo/") && !assetPath.Contains("A_Trav_HopToGrab");
         bool IsClimb => assetPath.Contains("/Mixamo/");
         bool IsVault => assetPath.Contains("Vault Over Box");
-        bool IsTraversal => assetPath.Contains("/Traversal/");
+        bool IsHopGrab => assetPath.Contains("A_Trav_HopToGrab");
+        bool IsPullUp => assetPath.Contains("Braced Hang To Crouch");
+        bool IsDrop => assetPath.Contains("Jumping Down");
         bool IsOneShot => IsClimb || assetPath.Contains("_Jump_") || assetPath.Contains("_Land_");
 
         static Avatar ResolveSidekickAvatar()
@@ -934,7 +1009,7 @@ namespace SyntyGame.Editor.Setup
             if (!Ours) return;
             var mi = (ModelImporter)assetImporter;
             mi.animationType = ModelImporterAnimationType.Human;
-            var sidekickAvatar = !IsClimb ? ResolveSidekickAvatar() : null;
+            var sidekickAvatar = !IsMixamo ? ResolveSidekickAvatar() : null;
             if (sidekickAvatar != null)
             {
                 mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
@@ -960,19 +1035,37 @@ namespace SyntyGame.Editor.Setup
             bool oneShot = IsOneShot;
             foreach (var c in clips)
             {
+                float span = c.lastFrame - c.firstFrame;
+                float f0 = c.firstFrame;
                 if (vault)
                 {
                     // Trim Mixamo's Vault Over Box right after both feet land (skip the long crouch-hide tail).
-                    float span = c.lastFrame - c.firstFrame;
-                    c.lastFrame = c.firstFrame + Mathf.Round(span * 0.56f);
+                    c.lastFrame = f0 + Mathf.Round(span * 0.56f);
+                }
+                else if (IsHopGrab)
+                {
+                    // Trim Sidekick Jump_Idle to crisp knee-bend -> upward reach with hands raised to grab the fence top.
+                    c.firstFrame = f0 + Mathf.Round(span * 0.11f);
+                    c.lastFrame = f0 + Mathf.Round(span * 0.36f);
+                }
+                else if (IsPullUp)
+                {
+                    // Trim slight trailing hold so the knee-first pull-up hands straight off to the drop over the far side.
+                    c.lastFrame = f0 + Mathf.Round(span * 0.90f);
+                }
+                else if (IsDrop)
+                {
+                    // Trim Jumping Down (A): start crouched on top of the fence (0.16) and end right after standing upright (0.76).
+                    c.firstFrame = f0 + Mathf.Round(span * 0.16f);
+                    c.lastFrame = f0 + Mathf.Round(span * 0.76f);
                 }
                 // Jump clips stay whole: CharacterAnimator drives their time from the real jump.
                 c.loopTime = !oneShot;
                 c.lockRootRotation = true;
                 c.keepOriginalOrientation = true;
-                // Up-and-over clips leave their height out of the pose: the motor places the body (hands on the top
-                // edge, feet on the ground) from the measured anchors.
-                c.lockRootHeightY = !IsTraversal;
+                // Keep vertical motion baked into every clip (including Traversal!) so MeasureTraversal and
+                // runtime (applyRootMotion = false) agree to the millimetre on hands-on-top & feet-on-top heights.
+                c.lockRootHeightY = true;
                 c.keepOriginalPositionY = true;
                 c.heightFromFeet = !climb && !assetPath.Contains("_Jump_") && !assetPath.Contains("_InAir_");
                 c.lockRootPositionXZ = false;

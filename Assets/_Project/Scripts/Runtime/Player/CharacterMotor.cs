@@ -92,6 +92,9 @@ namespace SyntyGame.Player
         List<TraversalSegment> travSegs;
         int travIndex;
         float travT;
+        float travElapsed;
+        Vector3 travPrevEnd;
+        bool travHasPrev;
         float climbT, climbSeconds;
 
         void Awake()
@@ -234,6 +237,7 @@ namespace SyntyGame.Player
             if (!Traversal.Find(transform.position, dir, traversal, transform, out var o)) return false;
             travSegs = Traversal.Plan(transform.position, o, traversal);
             travIndex = -1;
+            travHasPrev = false;
             controller.enabled = false;
             Crouched = false;
             SetHeight(StandHeight);
@@ -250,8 +254,14 @@ namespace SyntyGame.Player
 
         void NextSegment()
         {
+            if (travIndex >= 0 && travIndex < travSegs.Count)
+            {
+                travPrevEnd = travSegs[travIndex].to;
+                travHasPrev = true;
+            }
             travIndex++;
             travT = 0f;
+            travElapsed = 0f;
             if (travIndex >= travSegs.Count) { EndTraversal(); return; }
             var s = travSegs[travIndex];
             TraversalSegmentStarted?.Invoke(s.anim, s.seconds);
@@ -260,9 +270,25 @@ namespace SyntyGame.Player
         void UpdateTraversal()
         {
             var s = travSegs[travIndex];
-            travT = Mathf.Min(1f, travT + Time.deltaTime / Mathf.Max(0.05f, s.seconds));
-            var p = Vector3.Lerp(s.from, s.to, travT);
-            p.y = Mathf.Lerp(s.from.y, s.to.y, Mathf.SmoothStep(0f, 1f, travT));
+            float dur = Mathf.Max(0.05f, s.seconds);
+            travElapsed += Time.deltaTime;
+            travT = Mathf.Min(1f, travElapsed / dur);
+
+            // DropDown lands on the ground around 72% of the trimmed clip and stands upright for the last 28%:
+            // finish horizontal/vertical travel by touchdown so feet stay planted while standing up.
+            float moveT = s.anim == TraversalAnim.DropDown ? Mathf.Clamp01(travT / 0.72f) : travT;
+            var p = Vector3.Lerp(s.from, s.to, moveT);
+            p.y = Mathf.Lerp(s.from.y, s.to.y, Mathf.SmoothStep(0f, 1f, moveT));
+
+            // Match the Animator's 0.10 s crossfade between clips whose baked root-Y offsets differ (e.g. PullUp end -> DropDown start),
+            // so the visible feet stay glued to the fence top instead of popping vertically for 0.1 s.
+            const float crossfade = 0.10f;
+            if (travHasPrev && travElapsed < crossfade)
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, travElapsed / crossfade);
+                p.y = Mathf.Lerp(travPrevEnd.y, p.y, blend);
+            }
+
             transform.position = p;
             if (travT >= 1f) NextSegment();
         }
