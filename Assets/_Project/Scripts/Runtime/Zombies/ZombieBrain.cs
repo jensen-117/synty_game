@@ -57,6 +57,7 @@ namespace SyntyGame.Zombies
         int corner;
         bool fast;
 
+        static int spawnCount;
         static readonly List<ZombieBrain> all = new List<ZombieBrain>();
         public static IReadOnlyList<ZombieBrain> All => all;
 
@@ -65,7 +66,7 @@ namespace SyntyGame.Zombies
             body = GetComponent<ZombieBody>();
             senses = GetComponent<ZombieSenses>();
             if (senses == null) senses = gameObject.AddComponent<ZombieSenses>();
-            rng = new System.Random(GetInstanceID() ^ (int)(transform.position.x * 73856093) ^ (int)(transform.position.z * 19349663));
+            rng = new System.Random(++spawnCount * 92821 ^ (int)(transform.position.x * 73856093) ^ (int)(transform.position.z * 19349663));
         }
 
         void OnEnable() { all.Add(this); home = transform.position; Rest("start"); }
