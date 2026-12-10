@@ -7,6 +7,7 @@ namespace SyntyGame.Player
     /// field of view (the "aim" view), Q swaps shoulders, and walls push the camera in so it never ends up inside
     /// one. Hand-rolled rather than Cinemachine so there's no extra package and every number is right here.
     /// </summary>
+    [DefaultExecutionOrder(-60)] // mouse look updates before the player brain reads Yaw
     [RequireComponent(typeof(Camera))]
     public class ShoulderCamera : MonoBehaviour
     {
@@ -114,7 +115,6 @@ namespace SyntyGame.Player
             float best = max;
             foreach (var h in Physics.SphereCastAll(from, collisionRadius, dir, max, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (h.collider is CharacterController) continue;
                 if (target != null && h.collider.transform.IsChildOf(target)) continue;
                 if (h.distance <= 0f) continue; // started inside: ignore rather than collapse onto the head
                 best = Mathf.Min(best, h.distance);
@@ -129,7 +129,6 @@ namespace SyntyGame.Player
             float best = maxDistance;
             foreach (var h in Physics.RaycastAll(ray, maxDistance, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (h.collider is CharacterController) continue;
                 if (target != null && h.collider.transform.IsChildOf(target)) continue;
                 if (h.distance < best) best = h.distance;
             }

@@ -85,9 +85,11 @@ namespace SyntyGame.Player
             if (c.crouch != Crouched) TryCrouch(c.crouch);
             Aiming = c.aim;
 
-            // Gait from the move in the body's aim frame (so "forwards" means towards where you're looking).
+            // Gait. Not aiming, the body turns to face where it's going, so every direction counts as "forwards"
+            // and you can sprint any way (State of Decay style). Aiming, the move is taken in the aim frame, so
+            // the no-sprint-backwards rule applies (aiming walks anyway).
             var flat = new Vector3(c.move.x, 0f, c.move.z);
-            var local = Quaternion.Inverse(Quaternion.Euler(0f, c.aim ? c.aimYaw : YawOf(flat, transform.eulerAngles.y), 0f)) * flat;
+            var local = c.aim ? Quaternion.Inverse(Quaternion.Euler(0f, c.aimYaw, 0f)) * flat : new Vector3(0f, 0f, flat.magnitude);
             Gait = Locomotion.ChooseGait(new Vector2(local.x, local.z), Crouched, Aiming, c.walk, c.sprint);
             if (Gait == Gait.Sprint && Crouched) Gait = Gait.Run;
             var wish = Vector3.ClampMagnitude(flat, 1f) * Locomotion.Speed(Gait, tuning);
@@ -114,11 +116,8 @@ namespace SyntyGame.Player
             AirTime = Grounded ? 0f : AirTime + Time.deltaTime;
 
             EmitFootstepNoise();
-            if (transform.position.y < -50f) transform.position += Vector3.up * 60f; // fell through the world
+            if (transform.position.y < -50f) Teleport(transform.position + Vector3.up * 60f, transform.rotation); // fell through the world
         }
-
-        static float YawOf(Vector3 dir, float fallback) =>
-            dir.sqrMagnitude > 0.0001f ? Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg : fallback;
 
         void SetHeight(float h)
         {
@@ -175,16 +174,19 @@ namespace SyntyGame.Player
         public void Climb(Vector3[] feetPath, float seconds)
         {
             if (feetPath == null || feetPath.Length < 2) return;
-            TryCrouch(false);
             climbPath = feetPath;
             climbT = 0f;
             climbSeconds = Mathf.Max(0.2f, seconds);
             controller.enabled = false;
+            // Stand up: the window already checked there's standing room where we land.
+            Crouched = false;
+            SetHeight(StandHeight);
             verticalVelocity = 0f;
             planar = Vector3.zero;
             Velocity = Vector3.zero;
             Aiming = false;
-            var across = feetPath[feetPath.Length - 1] - feetPath[0];
+            // Square up to the opening: face along the sill crossing, not from wherever we stood.
+            var across = feetPath.Length >= 3 ? feetPath[2] - feetPath[1] : feetPath[feetPath.Length - 1] - feetPath[0];
             across.y = 0f;
             if (across.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(across);
             ClimbStarted?.Invoke();

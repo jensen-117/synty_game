@@ -32,6 +32,7 @@ namespace SyntyGame.Player
         float lookWeight, bodyWeight;
         float reachT = -1f;
         Vector3 reachPoint;
+        bool reachRight;
 
         void Awake()
         {
@@ -66,6 +67,7 @@ namespace SyntyGame.Player
         {
             if (target == null) return;
             reachPoint = point == Vector3.zero ? target.transform.position + Vector3.up : point;
+            reachRight = Vector3.Dot(reachPoint - transform.position, transform.right) >= 0f; // pick the hand once
             reachT = 0f;
         }
 
@@ -103,7 +105,7 @@ namespace SyntyGame.Player
 
             // Hand reach towards the thing being used
             float w = reachT >= 0f && !climbing ? Mathf.Sin(reachT * Mathf.PI) * 0.85f : 0f;
-            bool right = Vector3.Dot(reachPoint - transform.position, transform.right) >= 0f;
+            bool right = reachRight;
             var goal = right ? AvatarIKGoal.RightHand : AvatarIKGoal.LeftHand;
             var other = right ? AvatarIKGoal.LeftHand : AvatarIKGoal.RightHand;
             animator.SetIKPositionWeight(other, 0f);

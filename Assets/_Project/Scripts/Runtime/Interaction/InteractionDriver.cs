@@ -116,7 +116,7 @@ namespace SyntyGame.Interaction
 
         /// <summary>
         /// The interactable or hittable along a ray: the first one it meets before a solid surface, ignoring
-        /// colliders under <paramref name="ignoreRoot"/>. Only counts hits within <paramref name="reach"/> of
+        /// colliders under <paramref name="ignoreRoot"/> (yourself; other characters block the ray). Only counts hits within <paramref name="reach"/> of
         /// <paramref name="reachFrom"/> (the player's chest, so a third-person camera can't use things far ahead).
         /// </summary>
         public static Component FindAlongRay(Ray ray, float maxDistance, Vector3 reachFrom, float reach, Transform ignoreRoot, out Vector3 point)
@@ -126,7 +126,6 @@ namespace SyntyGame.Interaction
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             foreach (var h in hits)
             {
-                if (h.collider is CharacterController) continue;
                 if (ignoreRoot != null && h.collider.transform.IsChildOf(ignoreRoot)) continue;
                 var found = (Component)h.collider.GetComponentInParent<IInteractable>() ?? h.collider.GetComponentInParent<IHittable>() as Component;
                 if (found != null)

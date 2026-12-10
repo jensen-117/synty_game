@@ -33,6 +33,7 @@ namespace SyntyGame.Player
         {
             motor = GetComponent<CharacterMotor>();
             interaction.ActionRunning += (c, p, a) => motor.NotifyUsed(c, p);
+            motor.ClimbStarted += () => wantCrouch = false; // the climb stands you up
 
             var main = Camera.main;
             if (main == null)
@@ -80,7 +81,7 @@ namespace SyntyGame.Player
                 hasLook = locked,
             });
 
-            shoulderCam.Aiming = motor.Aiming && !motor.Climbing;
+            shoulderCam.Aiming = aim; // this frame's input, not the motor's last frame
             shoulderCam.Crouched = motor.Crouched;
 
             if (!locked || motor.Climbing) { interaction.Clear(); return; }
