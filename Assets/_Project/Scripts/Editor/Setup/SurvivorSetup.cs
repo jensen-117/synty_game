@@ -449,6 +449,8 @@ namespace SyntyGame.Editor.Setup
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.transform.localScale = Vector3.one * 3f;
+            var groundMat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.45f, 0.47f, 0.45f) };
+            ground.GetComponent<Renderer>().sharedMaterial = groundMat;
 
             var poses = new List<(string label, AnimationClip clip, float t)>
             {
