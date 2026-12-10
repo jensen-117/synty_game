@@ -417,8 +417,16 @@ namespace SyntyGame.Editor.Setup
                 if (skins.Count == 0) { unrigged++; return; }
                 // Prefabs may share a mesh (colour variants); a bare FBX only counts if no prefab wraps it already.
                 if (model && skins.All(s => usedMeshes.Contains(s.sharedMesh))) return;
+                // A bare FBX only counts if it's already a Humanoid character: Sidekick ships loose body parts
+                // (torsos, back pieces) as rigged FBX, and their import settings are left alone.
+                if (model)
+                {
+                    var a = go.GetComponentInChildren<Animator>();
+                    if (a == null || a.avatar == null || !a.avatar.isHuman) { skipped.Add($"{path} (bare model without a Humanoid avatar: a part?)"); return; }
+                }
                 var size = MeasureBounds(go).size;
-                if (size.x > 2.5f || size.z > 2.5f) { skipped.Add($"{path} (too wide, {size.x:F1} x {size.z:F1} m: a line-up?)"); return; }
+                // T-posed bosses can be 3 m across; a line-up of several characters is wider than that.
+                if (size.x > 4.5f || size.z > 4.5f) { skipped.Add($"{path} (too wide, {size.x:F1} x {size.z:F1} m: a line-up?)"); return; }
                 if (size.y < 0.8f) { skipped.Add($"{path} (too short, {size.y:F2} m)"); return; }
                 foreach (var s in skins) usedMeshes.Add(s.sharedMesh);
                 result.Add(go);
@@ -573,13 +581,39 @@ namespace SyntyGame.Editor.Setup
             return null;
         }
 
+        /// <summary>
+        /// The real extent of what's visible, from the skinned meshes baked in their current pose (a skinned
+        /// renderer's own bounds are a loose box that said every City zombie was 2.21 m tall). Pass a prefab asset
+        /// and it measures a temporary instance.
+        /// </summary>
         static Bounds MeasureBounds(GameObject go)
         {
-            var rs = go.GetComponentsInChildren<Renderer>(true);
-            if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
-            var b = rs[0].bounds;
-            foreach (var r in rs) b.Encapsulate(r.bounds);
-            return b;
+            bool temp = PrefabUtility.IsPartOfPrefabAsset(go) || !go.scene.IsValid();
+            var inst = temp ? (GameObject)PrefabUtility.InstantiatePrefab(go) : go;
+            var baked = new Mesh();
+            try
+            {
+                bool any = false;
+                var b = new Bounds(inst.transform.position, Vector3.zero);
+                void Add(Vector3 p) { if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p); }
+                foreach (var r in inst.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (!r.enabled) continue;
+                    if (r is SkinnedMeshRenderer sk && sk.sharedMesh != null)
+                    {
+                        sk.BakeMesh(baked, true);
+                        var m = Matrix4x4.TRS(sk.transform.position, sk.transform.rotation, Vector3.one);
+                        foreach (var v in baked.vertices) Add(m.MultiplyPoint3x4(v));
+                    }
+                    else if (r is MeshRenderer) { Add(r.bounds.min); Add(r.bounds.max); }
+                }
+                return b;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(baked);
+                if (temp) UnityEngine.Object.DestroyImmediate(inst);
+            }
         }
 
         static void WriteRosterReport(ZombieRoster roster)
