@@ -11,6 +11,9 @@ namespace SyntyGame.Zombies
         static readonly List<SenseTarget> all = new List<SenseTarget>();
         public static IReadOnlyList<SenseTarget> All => all;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => all.Clear();
+
         [Tooltip("How easy it is to see: 1 standing, lower crouched (set by whoever owns it).")]
         public float visibility = 1f;
         IInteractor body;
@@ -32,13 +35,14 @@ namespace SyntyGame.Zombies
         /// Whether a point is where the eyes could see it (ignoring walls): inside the range and the view cone, or
         /// close enough to be noticed whatever the angle.
         /// </summary>
-        public static bool InView(Vector3 eye, Vector3 forward, Vector3 point, float range, float halfAngle, float closeRange)
+        public static bool InView(Vector3 eye, Vector3 forward, Vector3 point, float range, float halfAngle, float closeRange, float maxPitch = 90f)
         {
             var to = point - eye;
             float d = to.magnitude;
             if (d > range) return false;
             if (d <= closeRange) return true;
             var flat = new Vector3(to.x, 0f, to.z);
+            if (Mathf.Atan2(Mathf.Abs(to.y), flat.magnitude) * Mathf.Rad2Deg > maxPitch) return false; // straight up or down
             var fwd = new Vector3(forward.x, 0f, forward.z);
             if (flat.sqrMagnitude < 1e-6f || fwd.sqrMagnitude < 1e-6f) return true;
             return Vector3.Angle(fwd, flat) <= halfAngle;
@@ -93,8 +97,10 @@ namespace SyntyGame.Zombies
         public float nightSightRange = 35f;
         [Tooltip("Half the width of the view cone, degrees.")]
         public float halfViewAngle = 65f;
-        [Tooltip("Noticed at any angle this close (they smell you).")]
-        public float closeRange = 2.5f;
+        [Tooltip("Noticed at any angle this close (they smell you), faster the more visible you are.")]
+        public float closeRange = 2f;
+        [Tooltip("Furthest it looks up or down, degrees (outside close range): no owl necks under a balcony.")]
+        public float maxPitch = 55f;
         [Tooltip("Awareness per second, before distance and angle; 1 = fully aware in about a second, close up.")]
         public float awarenessRate = 0.6f, nightAwarenessRate = 1.4f;
         [Tooltip("Awareness lost per second when it can't see the target.")]
@@ -114,6 +120,8 @@ namespace SyntyGame.Zombies
         /// <summary>Whether the target was in sight at the last check.</summary>
         public bool CanSee { get; private set; }
         public Vector3 LastSeen { get; private set; }
+        /// <summary>The window or beaten-through door it saw the target through at the last sighting, or null.</summary>
+        public IBreachable SeenThrough { get; private set; }
         public float LastSeenTime { get; private set; } = -999f;
 
         /// <summary>Loudest noise heard since the brain last took it: where, how loud (0..1), and when.</summary>
@@ -129,13 +137,16 @@ namespace SyntyGame.Zombies
 
         ZombieBody body;
         float timer;
-        static readonly RaycastHit[] hits = new RaycastHit[8];
+        static readonly RaycastHit[] hits = new RaycastHit[32];
 
         void Awake()
         {
             body = GetComponent<ZombieBody>();
             timer = Random.value * checkInterval; // spread the crowd's checks over frames
         }
+
+        /// <summary>Whatever caused the last noise it took (null if unknown).</summary>
+        public Component HeardFrom { get; private set; }
 
         void OnEnable() => Noise.Emitted += OnNoise;
         void OnDisable() => Noise.Emitted -= OnNoise;
@@ -152,19 +163,26 @@ namespace SyntyGame.Zombies
         /// <summary>Forget what it was watching (lost interest).</summary>
         public void Forget() { Awareness = 0f; Target = null; CanSee = false; }
 
-        void OnNoise(Vector3 at, float radius)
+        void OnNoise(Vector3 at, float radius, Component source)
         {
             if (body != null && body.Dead) return;
+            if (source != null && source.gameObject == gameObject) return; // its own scream, its own banging
             var ear = Eye;
             float d = Vector3.Distance(ear, at);
             float h = Hearing;
             if (d >= radius * h) return; // too far even in the open: skip the wall check
             float loud = Senses.Loudness(d, radius, h, Blockers(at + Vector3.up * 0.5f, ear));
-            if (loud <= 0f || loud < HeardLoudness) return;
+            // Keep the loudest, except that someone else's noise beats a zombie's (a mob banging on a window
+            // mustn't drown out the step inside that the breaker is listening for).
+            bool zombieHeld = HeardSomething && HeardFrom is ZombieBody, zombieNew = source is ZombieBody;
+            if (loud <= 0f) return;
+            if (loud < HeardLoudness && !(zombieHeld && !zombieNew)) return;
+            if (zombieNew && HeardSomething && !zombieHeld) return;
             HeardSomething = true;
             HeardAt = at;
             HeardLoudness = loud;
             HeardDistance = d;
+            HeardFrom = source;
         }
 
         void Update()
@@ -183,18 +201,26 @@ namespace SyntyGame.Zombies
             float range = SightRange;
             float rate = WorldClock.Night ? nightAwarenessRate : awarenessRate;
             SenseTarget best = null;
+            IBreachable bestThrough = null;
             float bestGain = 0f;
             foreach (var t in SenseTarget.All)
             {
                 if (t == null) continue;
                 var head = t.Head;
-                if (!Senses.InView(eye, transform.forward, head, range, halfViewAngle, closeRange)) continue;
-                if (Blocked(eye, t.Chest, t.transform) && Blocked(eye, head, t.transform)) continue;
+                if (!Senses.InView(eye, transform.forward, head, range, halfViewAngle, closeRange, maxPitch)) continue;
+                // Chest first, then head (over a fence, a sill); note the window or hole of whichever line got through.
+                seenThrough = null;
+                if (Blocked(eye, t.Chest, t.transform))
+                {
+                    seenThrough = null;
+                    if (Blocked(eye, head, t.transform)) continue;
+                }
+                var through = seenThrough;
                 var to = head - eye;
                 float angle = Vector3.Angle(new Vector3(transform.forward.x, 0f, transform.forward.z), new Vector3(to.x, 0f, to.z));
                 float gain = Senses.AwarenessRate(to.magnitude, range, angle, halfViewAngle, t.visibility, rate);
-                if (to.magnitude <= closeRange) gain = Mathf.Max(gain, rate * 2f);
-                if (gain > bestGain) { bestGain = gain; best = t; }
+                if (to.magnitude <= closeRange) gain = Mathf.Max(gain, rate * 2f * t.visibility); // creeping up still-and-crouched buys time
+                if (gain > bestGain) { bestGain = gain; best = t; bestThrough = through; }
             }
 
             if (best != null)
@@ -204,6 +230,7 @@ namespace SyntyGame.Zombies
                 CanSee = true;
                 Awareness = Mathf.Clamp01(Awareness + bestGain * dt);
                 LastSeen = best.Feet;
+                SeenThrough = bestThrough;
                 LastSeenTime = Time.time;
             }
             else
@@ -214,36 +241,78 @@ namespace SyntyGame.Zombies
             }
         }
 
-        /// <summary>How many separate solid things (fences, walls) lie between two points, up to 2.</summary>
+        /// <summary>The window pane or door leaf this collider belongs to, if sight gets through it; else null.</summary>
+        static IBreachable SeeThrough(Collider c)
+        {
+            if (c.gameObject.name == "PaneBlocker")
+            {
+                var w = c.GetComponentInParent<ModularWindow>();
+                return w != null && w.SeeThrough ? w : null;
+            }
+            var d = c.GetComponentInParent<ModularDoor>();
+            return d != null && d.SeeThrough ? d : null;
+        }
+
+        /// <summary>
+        /// How many separate solid things (fences, walls) lie between two points, up to 2. Hits within 0.35 m of
+        /// each other are one thing (a wall's siding, trim and frame).
+        /// </summary>
         int Blockers(Vector3 from, Vector3 to)
         {
-            var dir = to - from;
-            float len = dir.magnitude;
-            if (len < 0.01f) return 0;
-            int n = Physics.RaycastNonAlloc(from, dir / len, hits, len, ~0, QueryTriggerInteraction.Ignore);
-            int count = 0;
-            for (int i = 0; i < n && count < 2; i++)
+            int n = Cast(from, to, out var found);
+            dists.Clear();
+            for (int i = 0; i < n; i++)
             {
-                var c = hits[i].collider;
+                var c = found[i].collider;
                 if (c.transform.IsChildOf(transform) || c is CharacterController) continue;
-                count++;
+                var d = c.GetComponentInParent<ModularDoor>();
+                if (d != null && d.SeeThrough) continue; // beaten through: sound gets out
+                dists.Add(found[i].distance);
+            }
+            dists.Sort();
+            int count = 0;
+            float last = float.NegativeInfinity;
+            foreach (float at in dists)
+            {
+                if (at - last >= 0.35f) { count++; last = at; } // each wall measured from its near face
+                if (count >= 2) break;
             }
             return count;
         }
 
-        /// <summary>Anything solid between two points, other than this zombie, other zombies and <paramref name="ignore"/>.</summary>
-        bool Blocked(Vector3 from, Vector3 to, Transform ignore = null)
+        static readonly List<float> dists = new List<float>();
+
+        /// <summary>Everything along the line, in no particular order. Falls back to RaycastAll if the buffer fills.</summary>
+        static int Cast(Vector3 from, Vector3 to, out RaycastHit[] found)
         {
+            found = hits;
             var dir = to - from;
             float len = dir.magnitude;
-            if (len < 0.01f) return false;
+            if (len < 0.01f) return 0;
             int n = Physics.RaycastNonAlloc(from, dir / len, hits, len, ~0, QueryTriggerInteraction.Ignore);
+            if (n < hits.Length) return n;
+            found = Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore); // a crowd in the way
+            return found.Length;
+        }
+
+        IBreachable seenThrough;
+
+        /// <summary>
+        /// Anything solid between two points, other than this zombie, other zombies and <paramref name="ignore"/>.
+        /// Window glass and beaten-through doors don't block sight (boards and whole doors do); the one seen through
+        /// is noted in seenThrough.
+        /// </summary>
+        bool Blocked(Vector3 from, Vector3 to, Transform ignore = null)
+        {
+            int n = Cast(from, to, out var found);
             for (int i = 0; i < n; i++)
             {
-                var c = hits[i].collider;
+                var c = found[i].collider;
                 if (c.transform.IsChildOf(transform)) continue;
                 if (ignore != null && c.transform.IsChildOf(ignore)) continue;
                 if (c is CharacterController) continue; // people and zombies don't block sight or sound
+                var see = SeeThrough(c);
+                if (see != null) { seenThrough = see; continue; }
                 return true;
             }
             return false;

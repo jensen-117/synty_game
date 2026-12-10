@@ -70,6 +70,7 @@ namespace SyntyGame.Player
         public event System.Action<TraversalAnim, float> TraversalSegmentStarted;
         /// <summary>Raised when a climb starts (the animator plays the climb clip).</summary>
         public event System.Action ClimbStarted;
+        float climbLift;
         /// <summary>Raised when a jump begins its anticipation crouch (0 = standing, 1 = running, 2 = sprinting).</summary>
         public event System.Action<int> JumpStarted;
         /// <summary>Raised on touchdown after a jump or drop (arg = heavy landing).</summary>
@@ -309,7 +310,7 @@ namespace SyntyGame.Player
             Grounded = true;
             AirTime = 0f;
             peakAirTime = 0f;
-            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait.Run, tuning)); // climbing isn't quiet
+            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait.Run, tuning), this); // climbing isn't quiet
         }
 
         void LaunchJump(int kind)
@@ -353,7 +354,7 @@ namespace SyntyGame.Player
             noiseTimer -= Time.deltaTime;
             if (noiseTimer > 0f) return;
             noiseTimer = tuning.noiseInterval;
-            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait, tuning));
+            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait, tuning), this);
         }
 
         /// <summary>Teleports the body (no sweep), e.g. when swapping back from the debug camera.</summary>
@@ -394,9 +395,16 @@ namespace SyntyGame.Player
         public Vector3 EyePosition => transform.position + Vector3.up * (Crouched ? 1.1f : 1.65f);
         public int Planks { get => planks; set => planks = Mathf.Max(0, value); }
 
-        public void Climb(Vector3[] feetPath, float seconds)
+        public void Climb(Vector3[] feetPath, float seconds) => Climb(feetPath, seconds, 0f);
+
+        /// <summary>
+        /// Like <see cref="Climb(Vector3[], float)"/>, but also raises the body by up to <paramref name="lift"/> m in
+        /// the middle (for going over something taller than the clip's own leg lift, like a fence).
+        /// </summary>
+        public void Climb(Vector3[] feetPath, float seconds, float lift)
         {
             if (feetPath == null || feetPath.Length < 2) return;
+            climbLift = Mathf.Max(0f, lift);
             climbPath = feetPath;
             climbT = 0f;
             jumpTimer = 0f;
@@ -428,7 +436,7 @@ namespace SyntyGame.Player
             var p = AlongPath(climbPath, climbT);
             float startY = climbPath[0].y;
             float endY = climbPath[climbPath.Length - 1].y;
-            p.y = Mathf.Lerp(startY, endY, Mathf.SmoothStep(0f, 1f, climbT));
+            p.y = Mathf.Lerp(startY, endY, Mathf.SmoothStep(0f, 1f, climbT)) + climbLift * Mathf.Sin(climbT * Mathf.PI);
             transform.position = p;
             if (climbT < 1f) return;
             climbPath = null;

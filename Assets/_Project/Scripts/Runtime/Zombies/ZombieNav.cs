@@ -25,6 +25,8 @@ namespace SyntyGame.Zombies
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             // People and zombies are not ground or walls.
             sources.RemoveAll(s => s.component is CharacterController);
+            // Nor are door leaves: each cuts itself out at runtime (NavMeshObstacle), so open doors are a way through.
+            sources.RemoveAll(s => s.component is Collider c && c.GetComponentInParent<World.ModularDoor>() != null);
             var settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = 0.3f;
             settings.agentHeight = 1.7f;

@@ -116,7 +116,7 @@ namespace SyntyGame.Zombies
         {
             if (Busy || Crawling) return false;
             Play(ZombieAction.Scream);
-            Noise.Emit(transform.position, screamNoiseRadius);
+            Noise.Emit(transform.position, screamNoiseRadius, this);
             return true;
         }
 
@@ -125,6 +125,32 @@ namespace SyntyGame.Zombies
             if (crawl == Crawling || Busy) return false;
             Crawling = crawl;
             Play(crawl ? ZombieAction.StandToCrawl : ZombieAction.CrawlToStand);
+            return true;
+        }
+
+        [Tooltip("Tallest fence or wall (m) it can clamber over; taller ones are walls to it.")]
+        public float maxClimbOver = 1.3f;
+
+        /// <summary>
+        /// Clambers over a low fence or wall right in front, in direction <paramref name="dir"/>: slow and
+        /// clumsy, with the window-climb animation. False if there's nothing low and thin enough there.
+        /// </summary>
+        public bool ClimbOver(Vector3 dir)
+        {
+            if (Busy || Crawling) return false;
+            var feet = Motor.FeetPosition;
+            if (!Traversal.Find(feet, dir, Motor.traversal, transform, out var o)) return false;
+            if (o.thick || o.height > maxClimbOver) return false;
+            float top = o.height + 0.15f;
+            var path = new[]
+            {
+                feet,
+                o.facePoint - o.dir * 0.25f + Vector3.up * top,
+                o.facePoint + o.dir * (o.thickness * 0.5f) + Vector3.up * top,
+                o.landing,
+            };
+            // The window-climb clip lifts the legs about 0.6 m; raise the body for the rest.
+            Motor.Climb(path, 1.4f + o.height, o.height - 0.6f);
             return true;
         }
 
@@ -150,8 +176,10 @@ namespace SyntyGame.Zombies
                 var h = col.GetComponentInParent<IHittable>();
                 if (h == null || ReferenceEquals(h, this) || !struck.Add(h)) continue;
                 if (h is ZombieBody && GetComponent<ZombieBrain>() != null) continue; // AI zombies don't fight each other
-                bool building = h is ModularWindow;
-                h.TakeHit(building ? 1 : a == ZombieAction.Bite ? biteDamage : attackDamage, transform.position);
+                bool building = h is IBreachable; // windows, boards, doors: one hit each
+                Noise.Cause = this;
+                try { h.TakeHit(building ? 1 : a == ZombieAction.Bite ? biteDamage : attackDamage, transform.position); }
+                finally { Noise.Cause = null; }
                 Connected?.Invoke(a, h as Component);
             }
         }
