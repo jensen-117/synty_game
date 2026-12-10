@@ -29,6 +29,8 @@ namespace SyntyGame.Zombies
         public bool withBrains = true;
         [Tooltip("Show each zombie's state above its head (F9).")]
         public bool labels = true;
+        [Tooltip("Horde numbers, live: changes apply in play.")]
+        public HordeTuning horde = new HordeTuning();
 
         readonly List<GameObject> spawned = new List<GameObject>();
         public IReadOnlyList<GameObject> Spawned => spawned;
@@ -77,6 +79,7 @@ namespace SyntyGame.Zombies
             if (Input.GetKeyDown(KeyCode.F8))
                 foreach (var z in spawned) if (z != null) z.SetActive(!z.activeSelf);
             if (Input.GetKeyDown(KeyCode.F9)) labels = !labels;
+            Horde.Tuning = horde;
             if (Input.GetKeyDown(KeyCode.N)) WorldClock.SetNight(!WorldClock.Night);
         }
 
@@ -214,7 +217,8 @@ namespace SyntyGame.Zombies
         void OnGUI()
         {
             if (ZombieBrain.All.Count == 0) return;
-            int idle = 0, wander = 0, investigate = 0, search = 0, hunt = 0, breach = 0;
+            int idle = 0, wander = 0, investigate = 0, search = 0, hunt = 0, breach = 0, biggest = 0;
+            foreach (var h in Horde.All) biggest = Mathf.Max(biggest, h.Count);
             foreach (var b in ZombieBrain.All)
                 switch (b.Current)
                 {
@@ -226,7 +230,7 @@ namespace SyntyGame.Zombies
                     case ZombieBrain.State.Breach: breach++; break;
                 }
             GUI.Label(new Rect(10, Screen.height - 26, 1400, 22),
-                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}, breaking in {breach}    N day/night, F9 labels, F7 new crowd, F8 hide");
+                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}, breaking in {breach}    hordes {Horde.All.Count} (biggest {biggest}, join {horde.joinRange:0.#} m, howl every {horde.howlCooldown:0} s)    N day/night, F9 labels, F7 new crowd, F8 hide");
             if (!labels) return;
             var cam = Camera.main;
             if (cam == null) return;
@@ -241,8 +245,10 @@ namespace SyntyGame.Zombies
                 string aware = s != null && s.Awareness > 0.01f ? $" {s.Awareness:P0}" : "";
                 style.normal.textColor = b.Current == ZombieBrain.State.Hunt ? Color.red
                     : b.Current == ZombieBrain.State.Breach ? new Color(1f, 0.5f, 0f)
+                    : b.Horde != null ? new Color(1f, 0.4f, 1f)
                     : b.Current == ZombieBrain.State.Investigate || b.Current == ZombieBrain.State.Search ? Color.yellow : Color.white;
                 string extra = b.Current == ZombieBrain.State.Breach ? $" {b.BreachHits}/{b.Patience}" : "";
+                if (b.Horde != null) extra += $" H{b.Horde.Id}{(b.LeadsHorde ? $" lead ({b.Horde.Count})" : "")}";
                 GUI.Label(new Rect(sp.x - 100, Screen.height - sp.y - 10, 200, 20), $"{b.Current}{extra}{aware}", style);
             }
         }
