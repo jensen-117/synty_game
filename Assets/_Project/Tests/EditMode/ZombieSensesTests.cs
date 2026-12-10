@@ -50,5 +50,20 @@ namespace SyntyGame.Tests
             Assert.AreEqual(0f, Senses.Loudness(25f, 20f, 1f, 0), 1e-5);
             Assert.Greater(Senses.Loudness(18f, 20f, 1.3f, 0), 0f);                  // better ears at night
         }
+
+        [Test]
+        public void GuessSpot_ExactWhenLoud_RoughInTheTail()
+        {
+            var src = new Vector3(10f, 0f, 20f);
+            Assert.AreEqual(src, Senses.GuessSpot(src, 5f, 0.8f, 0.3, 0.9));
+            for (int i = 0; i < 20; i++)
+            {
+                var g = Senses.GuessSpot(src, 90f, 0.05f, i / 20.0, (i * 7 % 20) / 20.0);
+                Assert.LessOrEqual(Vector3.Distance(g, src), 90f * 0.15f + 1e-3f);
+                Assert.AreEqual(0f, g.y - src.y, 1e-5);
+            }
+            // Furthest off at the very edge of hearing, straight out at r2 = 1.
+            Assert.AreEqual(90f * 0.15f, Vector3.Distance(Senses.GuessSpot(src, 90f, 0f, 0.25, 1.0), src), 1e-3);
+        }
     }
 }

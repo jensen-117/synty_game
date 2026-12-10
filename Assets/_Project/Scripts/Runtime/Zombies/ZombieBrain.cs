@@ -108,7 +108,8 @@ namespace SyntyGame.Zombies
                 if (Current != State.Hunt && (idleish || loud > lastLoudness))
                 {
                     lastLoudness = loud;
-                    GoTo(State.Investigate, at, Night || loud > 0.6f, $"heard a noise ({loud:F2})");
+                    var guess = Senses.GuessSpot(at, senses.HeardDistance, loud, rng.NextDouble(), rng.NextDouble());
+                    GoTo(State.Investigate, guess, Night || loud > 0.6f, $"heard a noise ({loud:F2})");
                 }
             }
 

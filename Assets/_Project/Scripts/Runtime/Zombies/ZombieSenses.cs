@@ -51,9 +51,22 @@ namespace SyntyGame.Zombies
         public static float AwarenessRate(float distance, float range, float angle, float halfAngle, float visibility, float baseRate)
         {
             if (range <= 0f || distance > range) return 0f;
+            // (visibility carries crouching and movement: still 0.6, walking 1, jogging 1.25, sprinting 1.5)
             float near = 1f - distance / range;               // 1 at the eyes, 0 at the limit
             float centre = halfAngle <= 0f ? 1f : 1f - 0.5f * Mathf.Clamp01(angle / halfAngle); // edges count half
             return baseRate * visibility * centre * (0.25f + 2.75f * near * near);
+        }
+
+        /// <summary>
+        /// Where a zombie thinks a noise came from. Loud (near) noises are placed exactly; in the quiet tail it only
+        /// gets a rough idea, off by up to 15% of the distance, and corrects as it hears more. r1, r2 in 0..1.
+        /// </summary>
+        public static Vector3 GuessSpot(Vector3 source, float distance, float loudness, double r1, double r2)
+        {
+            if (loudness >= 0.5f) return source;
+            float err = distance * 0.15f * (1f - loudness / 0.5f);
+            double a = r1 * Mathf.PI * 2, r = err * System.Math.Sqrt(r2);
+            return source + new Vector3((float)(System.Math.Cos(a) * r), 0f, (float)(System.Math.Sin(a) * r));
         }
 
         /// <summary>
@@ -76,8 +89,8 @@ namespace SyntyGame.Zombies
     public class ZombieSenses : MonoBehaviour
     {
         [Header("Sight (day / night)")]
-        public float sightRange = 18f;
-        public float nightSightRange = 28f;
+        public float sightRange = 25f;
+        public float nightSightRange = 35f;
         [Tooltip("Half the width of the view cone, degrees.")]
         public float halfViewAngle = 65f;
         [Tooltip("Noticed at any angle this close (they smell you).")]
@@ -89,8 +102,10 @@ namespace SyntyGame.Zombies
         public float checkInterval = 0.2f;
 
         [Header("Hearing")]
-        [Tooltip("Multiplies every noise radius.")]
-        public float hearing = 1f, nightHearing = 1.4f;
+        [Tooltip("This zombie's ears: multiplies every noise radius (crowd zombies roll 0.85-1.2).")]
+        public float hearing = 1f;
+        [Tooltip("Taken off hearing by day (sluggish).")]
+        public float dayHearingPenalty = 0.2f;
 
         /// <summary>Target being watched (the most noticed one), or null.</summary>
         public SenseTarget Target { get; private set; }
@@ -107,6 +122,9 @@ namespace SyntyGame.Zombies
         public float HeardLoudness { get; private set; }
 
         public float SightRange => WorldClock.Night ? nightSightRange : sightRange;
+        public float Hearing => Mathf.Max(0.1f, hearing - (WorldClock.Night ? 0f : dayHearingPenalty));
+        /// <summary>Distance from the zombie to the last noise it took.</summary>
+        public float HeardDistance { get; private set; }
         public Vector3 Eye => transform.position + Vector3.up * (body != null && (body.Crawling || body.Down) ? 0.5f : 1.6f);
 
         ZombieBody body;
@@ -139,13 +157,14 @@ namespace SyntyGame.Zombies
             if (body != null && body.Dead) return;
             var ear = Eye;
             float d = Vector3.Distance(ear, at);
-            float h = WorldClock.Night ? nightHearing : hearing;
+            float h = Hearing;
             if (d >= radius * h) return; // too far even in the open: skip the wall check
             float loud = Senses.Loudness(d, radius, h, Blockers(at + Vector3.up * 0.5f, ear));
             if (loud <= 0f || loud < HeardLoudness) return;
             HeardSomething = true;
             HeardAt = at;
             HeardLoudness = loud;
+            HeardDistance = d;
         }
 
         void Update()

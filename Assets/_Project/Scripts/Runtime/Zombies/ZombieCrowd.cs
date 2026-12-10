@@ -18,7 +18,7 @@ namespace SyntyGame.Zombies
     {
         public ZombieRoster roster;
         public NeighborhoodBuilder neighborhood;
-        public CrowdSettings settings = new CrowdSettings();
+        public CrowdSettings settings = new CrowdSettings { count = 120 };
         [Tooltip("Chance per square metre of a road compared with a yard.")]
         public float roadWeight = 3f, yardWeight = 1f;
         [Tooltip("Spawn when Play starts.")]
@@ -180,7 +180,9 @@ namespace SyntyGame.Zombies
                         a.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                         a.Play("Loco", 0, p.animOffset);
                     }
-                    body.gameObject.AddComponent<ZombieSenses>();
+                    var senses = body.gameObject.AddComponent<ZombieSenses>();
+                    // Some sharp ears in every crowd (seeded, so a crowd is the same each time).
+                    senses.hearing = 0.85f + Mathf.Repeat(p.animOffset * 13.37f, 1f) * 0.35f;
                     body.gameObject.AddComponent<ZombieBrain>();
                     spawned.Add(body.gameObject);
                     continue;

@@ -23,10 +23,10 @@ namespace SyntyGame.Player
         [Tooltip("Air time (s) above which landing triggers a heavier compression.")] public float hardLandAirTime = 0.95f;
 
         [Header("Noise radius (m) of footsteps, for zombies")]
-        public float crouchNoise = 1.5f;
-        public float walkNoise = 4f;
+        public float crouchNoise = 5f;
+        public float walkNoise = 8f;
         public float runNoise = 9f;
-        public float sprintNoise = 16f;
+        public float sprintNoise = 10f;
         [Tooltip("Seconds between footstep noise events while moving.")] public float noiseInterval = 0.5f;
     }
 

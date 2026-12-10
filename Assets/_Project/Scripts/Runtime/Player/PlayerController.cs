@@ -59,7 +59,11 @@ namespace SyntyGame.Player
 
         void Update()
         {
-            senseTarget.visibility = motor.Crouched ? 0.5f : 1f;
+            // How easy to spot: crouching halves it; standing still helps, running gives you away.
+            var v = motor.Velocity;
+            float speed = new Vector2(v.x, v.z).magnitude;
+            float moving = speed < 0.2f ? 0.6f : motor.Gait == Gait.Sprint ? 1.5f : motor.Gait == Gait.Run ? 1.25f : 1f;
+            senseTarget.visibility = (motor.Crouched ? 0.5f : 1f) * moving;
             if (Input.GetKeyDown(KeyCode.F1)) { SwapToDebugCamera(); return; }
             if (Input.GetKeyDown(KeyCode.F2)) { interaction.Clear(); SyntyGame.Zombies.ZombiePlay.Toggle(this); return; }
             if (Input.GetMouseButtonDown(0)) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
