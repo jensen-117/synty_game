@@ -36,7 +36,7 @@ namespace SyntyGame.Zombies
 
         static int FirstCrowdVariant(ZombieRoster roster)
         {
-            for (int i = 0; i < roster.variants.Count; i++) if (roster.variants[i].weight > 0f) return i;
+            for (int i = 0; i < roster.variants.Count; i++) if (roster.variants[i].weight > 0f && !roster.variants[i].boss) return i;
             return 0;
         }
 

@@ -199,6 +199,16 @@ namespace SyntyGame.Editor.Setup
                 report.AppendLine($"  {st.name}: shamble {st.shambleSpeed:F2} ({st.shambleClip}), chase {st.chaseSpeed:F2} ({st.chaseClip}), sprint {st.sprintSpeed:F2} ({st.sprintClip}), idle {st.idleClip}");
             }
             report.AppendLine($"  crawl {crawlSpeed:F2} ({(crawl != null ? crawl.name : "none")})\n");
+            // Raw recorded speeds of every looping movement clip, before any of the floors above, to choose from.
+            report.AppendLine("Every looping walk/chase/shamble/crawl clip, raw recorded speed (m/s) and length:");
+            foreach (var kv in mocap.OrderBy(k => k.Key))
+            {
+                string n = kv.Key;
+                if (!(n.Contains("Walk") || n.Contains("Chase") || n.Contains("Shamble") || n.Contains("Crawl") || n.Contains("Reach"))) continue;
+                var c = SurvivorSetup.LoadClip(kv.Value);
+                if (c != null) report.AppendLine($"  {n,-40} {Flat(c),5:F2}  ({c.length:F2} s{(c.isLooping ? ", loops" : "")})");
+            }
+            report.AppendLine();
 
             set.styles = styles.ToArray();
             set.actionLengths = new float[Enum.GetValues(typeof(ZombieAction)).Cast<int>().Max() + 1];
@@ -403,7 +413,8 @@ namespace SyntyGame.Editor.Setup
                                   List<(string name, AnimationClip idle, AnimationClip shamble, AnimationClip chase, AnimationClip sprint)> styles)
         {
             var roster = ZombieRoster.Load();
-            var variant = roster != null ? roster.variants.FirstOrDefault(v => v.weight > 0f && v.prefab != null) : null;
+            var variant = roster != null ? roster.variants.FirstOrDefault(v => v.weight > 0f && !v.boss && v.prefab != null)
+                                           ?? roster.variants.FirstOrDefault(v => v.prefab != null) : null;
             if (variant == null) { Debug.LogWarning("[ZombieBody] No roster model for the pose strips"); return; }
             EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -416,7 +427,7 @@ namespace SyntyGame.Editor.Setup
             {
                 foreach (var g in made) UnityEngine.Object.DestroyImmediate(g);
                 made.Clear();
-                const float gap = 1.6f;
+                float gap = yaw == 150f ? 2.4f : 1.6f; // falls and deaths lie ~2 m long
                 int n = poses.Count;
                 AnimationMode.StartAnimationMode();
                 try
