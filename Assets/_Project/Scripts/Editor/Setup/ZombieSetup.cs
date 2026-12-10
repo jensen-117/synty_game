@@ -486,6 +486,8 @@ namespace SyntyGame.Editor.Setup
                 // Characters in a zombie pack whose own name doesn't say zombie (survivors, police...) and anything
                 // that can't take Humanoid clips stay in the gallery but out of crowds until someone says otherwise.
                 bool zombieByName = src.name.IndexOf("zombie", StringComparison.OrdinalIgnoreCase) >= 0;
+                // SIMPLE packs are a blocky style about 1.5x POLYGON size: gallery only unless someone opts in.
+                bool otherStyle = srcPath.IndexOf("/Simple", StringComparison.OrdinalIgnoreCase) >= 0;
                 var v = new ZombieRoster.Variant
                 {
                     id = id,
@@ -493,7 +495,7 @@ namespace SyntyGame.Editor.Setup
                     prefab = saved,
                     humanoid = humanoid,
                     boss = boss,
-                    weight = !humanoid || !zombieByName ? 0f : boss ? 0.15f : 1f,
+                    weight = !humanoid || !zombieByName || otherStyle ? 0f : boss ? 0.15f : 1f,
                     height = MeasureBounds(inst).size.y,
                 };
                 Debug.Log($"[Zombies] {v.pack,-24} {id,-36} {v.height:F2} m{(v.humanoid ? "" : "  NOT HUMANOID")}{(boss ? "  boss" : "")}{(v.weight <= 0 ? "  (not in crowds)" : "")}{(fixedMats > 0 ? $"  ({fixedMats} materials -> URP Lit)" : "")}  <- {srcPath}");
@@ -658,7 +660,7 @@ namespace SyntyGame.Editor.Setup
                 tm.text = $"{i:00} {v.id.Replace("Zombie_", "").Replace("ZombieBoss_", "")}{(v.boss ? " (boss)" : "")}{(v.humanoid ? "" : " [generic]")}{(v.weight <= 0 ? " [no crowd]" : "")}";
                 tm.font = font;
                 tm.fontSize = 48;
-                tm.characterSize = 0.013f;
+                tm.characterSize = 0.018f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.color = v.boss ? new Color(1f, 0.55f, 0.4f) : Color.white;
                 label.GetComponent<MeshRenderer>().sharedMaterial = font.material;
@@ -681,7 +683,11 @@ namespace SyntyGame.Editor.Setup
                     }
                 AnimationMode.EndSampling();
                 float width = PerRow * Spacing;
-                float dist = width * 0.5f / Mathf.Tan(Mathf.Deg2Rad * 35f) + 1.2f;
+                float dist = width * 0.5f / Mathf.Tan(Mathf.Deg2Rad * 35f) + 0.4f;
+                // Throwaway first render: shaders that haven't compiled yet draw black (the first row came out
+                // dark with black blood the first time).
+                ProjectSetup.Shot($"{ShotDir}/_warmup.png", new Vector3(0f, 1.3f, -dist), Quaternion.identity, false, 0f);
+                File.Delete(Path.Combine(ProjectSetup.ScreenshotFolder, ShotDir, "_warmup.png"));
                 for (int r = 0; r < rows.Count; r++)
                 {
                     // Only this row showing, so the rows in front don't block the view.
@@ -689,7 +695,7 @@ namespace SyntyGame.Editor.Setup
                     for (int o = 0; o < rows.Count; o++) foreach (var go in rows[o]) foreach (var rd in go.GetComponentsInChildren<Renderer>()) rd.enabled = o == r;
                     float z = r * RowGap;
                     var cam = new Vector3(0f, 1.3f, z - dist);
-                    ProjectSetup.Shot($"{ShotDir}/gallery_row{r + 1:00}.png", cam, Quaternion.LookRotation(new Vector3(0f, 0.95f, z) - cam), false, 0f);
+                    ProjectSetup.Shot($"{ShotDir}/gallery_row{r + 1:00}.png", cam, Quaternion.LookRotation(new Vector3(0f, 0.75f, z) - cam), false, 0f);
                 }
                 foreach (var row in rows) foreach (var go in row) foreach (var rd in go.GetComponentsInChildren<Renderer>()) rd.enabled = true;
                 // Whole line-up from above and behind the first row
