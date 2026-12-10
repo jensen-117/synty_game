@@ -24,8 +24,13 @@ namespace SyntyGame.World
         public static readonly float[] BoardSlotY = { 0.98f, 1.45f, 1.92f };
         /// <summary>Boards sit against the inside trim (frame inside face is z -0.136).</summary>
         public const float BoardZ = -0.2f;
-        /// <summary>How far the lower sash moves inside so it slides behind the upper one (sash depth is 0.15 m).</summary>
-        const float SashInset = 0.155f;
+        /// <summary>
+        /// How far the lower sash moves inside as it rises. Only 2 cm: its outside face (z 0.139 - 0.02) then still sits in
+        /// front of the upper sash's glass (z 0.07) seen from outside, and its inside face (z -0.009) is in front of that glass seen from inside, so the raised sash shows as solid wood
+        /// from both sides rather than as a ghost behind the glass, while the upper sash's own wood (z 0.011..0.139) stays
+        /// in front of it outside. No faces end up coplanar.
+        /// </summary>
+        const float SashInset = 0.02f;
         /// <summary>Feet height (insert local y) while going over the sill.</summary>
         const float ClimbY = 0.74f;
 
