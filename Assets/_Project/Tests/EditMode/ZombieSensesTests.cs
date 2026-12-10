@@ -41,14 +41,14 @@ namespace SyntyGame.Tests
         }
 
         [Test]
-        public void Loudness_FallsWithDistance_AndWallsHalveTheCarry()
+        public void Loudness_FallsWithDistance_AndWallsCutTheCarry()
         {
-            Assert.AreEqual(1f, Senses.Loudness(0f, 20f, 1f, false), 1e-5);
-            Assert.AreEqual(0.5f, Senses.Loudness(10f, 20f, 1f, false), 1e-5);
-            Assert.AreEqual(0f, Senses.Loudness(10f, 20f, 1f, true), 1e-5);   // muffled: carries 10 m
-            Assert.AreEqual(0.5f, Senses.Loudness(5f, 20f, 1f, true), 1e-5);
-            Assert.AreEqual(0f, Senses.Loudness(25f, 20f, 1f, false), 1e-5);
-            Assert.Greater(Senses.Loudness(18f, 20f, 1.3f, false), 0f);       // better ears at night
+            Assert.AreEqual(1f, Senses.Loudness(0f, 20f, 1f, 0), 1e-5);
+            Assert.AreEqual(0.5f, Senses.Loudness(10f, 20f, 1f, 0), 1e-5);
+            Assert.AreEqual(1f - 10f / 15f, Senses.Loudness(10f, 20f, 1f, 1), 1e-5); // a fence: carries 15 m
+            Assert.AreEqual(0f, Senses.Loudness(10f, 20f, 1f, 2), 1e-5);             // two walls: carries 10 m
+            Assert.AreEqual(0f, Senses.Loudness(25f, 20f, 1f, 0), 1e-5);
+            Assert.Greater(Senses.Loudness(18f, 20f, 1.3f, 0), 0f);                  // better ears at night
         }
     }
 }

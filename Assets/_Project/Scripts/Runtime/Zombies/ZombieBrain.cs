@@ -29,11 +29,11 @@ namespace SyntyGame.Zombies
         [Tooltip("Ignore noises quieter than this (0..1 loudness where it stands).")]
         public float minLoudness = 0.05f;
         [Tooltip("Seconds of looking around where the noise was / where it lost you.")]
-        public Vector2 searchSeconds = new Vector2(5f, 10f);
+        public Vector2 searchSeconds = new Vector2(8f, 15f);
         [Tooltip("Awareness at which it turns to look (suspicious) and at which it hunts.")]
         public float suspicious = 0.3f, certain = 1f;
         [Tooltip("Seconds it keeps going after losing sight of what it hunted (day / night).")]
-        public float memory = 3f, nightMemory = 8f;
+        public float memory = 6f, nightMemory = 12f;
 
         [Header("Attacking")]
         public float attackRange = 1.25f;

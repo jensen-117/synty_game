@@ -178,6 +178,7 @@ namespace SyntyGame.World
         {
             var result = logic.Hit(damage, SideOf(fromPosition), out int slot);
             if (result == WindowHit.GlassBroken) Noise.Emit(Centre, tuning.breakNoiseRadius);
+            else if (result != WindowHit.Nothing) Noise.Emit(Centre, tuning.hitNoiseRadius);
             if (result == WindowHit.BoardBroken) DropBoard(slot);
             ApplyVisuals();
         }
@@ -187,6 +188,7 @@ namespace SyntyGame.World
         {
             int slot = logic.AddBoard(tuning.boardHits);
             if (slot < 0) return false;
+            Noise.Emit(Centre, tuning.boardNoiseRadius);
             ApplyVisuals();
             return true;
         }

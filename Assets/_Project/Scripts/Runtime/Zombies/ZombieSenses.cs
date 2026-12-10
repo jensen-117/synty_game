@@ -57,12 +57,12 @@ namespace SyntyGame.Zombies
         }
 
         /// <summary>
-        /// How loud a noise is where the zombie stands, 0 (not heard) to 1 (right next to it). Walls in the way
-        /// halve the distance it carries.
+        /// How loud a noise is where the zombie stands, 0 (not heard) to 1 (right next to it). One thing in the way
+        /// (a fence, a wall) cuts the distance it carries by a quarter; two or more halve it.
         /// </summary>
-        public static float Loudness(float distance, float radius, float hearing, bool muffled)
+        public static float Loudness(float distance, float radius, float hearing, int blockers)
         {
-            float r = radius * hearing * (muffled ? 0.5f : 1f);
+            float r = radius * hearing * (blockers <= 0 ? 1f : blockers == 1 ? 0.75f : 0.5f);
             if (r <= 0f || distance >= r) return 0f;
             return 1f - distance / r;
         }
@@ -76,8 +76,8 @@ namespace SyntyGame.Zombies
     public class ZombieSenses : MonoBehaviour
     {
         [Header("Sight (day / night)")]
-        public float sightRange = 12f;
-        public float nightSightRange = 22f;
+        public float sightRange = 18f;
+        public float nightSightRange = 28f;
         [Tooltip("Half the width of the view cone, degrees.")]
         public float halfViewAngle = 65f;
         [Tooltip("Noticed at any angle this close (they smell you).")]
@@ -85,12 +85,12 @@ namespace SyntyGame.Zombies
         [Tooltip("Awareness per second, before distance and angle; 1 = fully aware in about a second, close up.")]
         public float awarenessRate = 0.6f, nightAwarenessRate = 1.4f;
         [Tooltip("Awareness lost per second when it can't see the target.")]
-        public float awarenessDecay = 0.25f;
+        public float awarenessDecay = 0.15f;
         public float checkInterval = 0.2f;
 
         [Header("Hearing")]
         [Tooltip("Multiplies every noise radius.")]
-        public float hearing = 0.8f, nightHearing = 1.3f;
+        public float hearing = 1f, nightHearing = 1.4f;
 
         /// <summary>Target being watched (the most noticed one), or null.</summary>
         public SenseTarget Target { get; private set; }
@@ -141,8 +141,7 @@ namespace SyntyGame.Zombies
             float d = Vector3.Distance(ear, at);
             float h = WorldClock.Night ? nightHearing : hearing;
             if (d >= radius * h) return; // too far even in the open: skip the wall check
-            bool muffled = Blocked(at + Vector3.up * 0.5f, ear);
-            float loud = Senses.Loudness(d, radius, h, muffled);
+            float loud = Senses.Loudness(d, radius, h, Blockers(at + Vector3.up * 0.5f, ear));
             if (loud <= 0f || loud < HeardLoudness) return;
             HeardSomething = true;
             HeardAt = at;
@@ -194,6 +193,23 @@ namespace SyntyGame.Zombies
                 Awareness = Mathf.Max(0f, Awareness - awarenessDecay * dt);
                 if (Awareness <= 0f) Target = null;
             }
+        }
+
+        /// <summary>How many separate solid things (fences, walls) lie between two points, up to 2.</summary>
+        int Blockers(Vector3 from, Vector3 to)
+        {
+            var dir = to - from;
+            float len = dir.magnitude;
+            if (len < 0.01f) return 0;
+            int n = Physics.RaycastNonAlloc(from, dir / len, hits, len, ~0, QueryTriggerInteraction.Ignore);
+            int count = 0;
+            for (int i = 0; i < n && count < 2; i++)
+            {
+                var c = hits[i].collider;
+                if (c.transform.IsChildOf(transform) || c is CharacterController) continue;
+                count++;
+            }
+            return count;
         }
 
         /// <summary>Anything solid between two points, other than this zombie, other zombies and <paramref name="ignore"/>.</summary>

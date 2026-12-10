@@ -27,7 +27,11 @@ namespace SyntyGame.Buildings
         public float boardHoldSeconds = 2.5f;
         public float pryHoldSeconds = 4f;
         public float slideSeconds = 0.5f;
-        public float breakNoiseRadius = 25f;
+        public float breakNoiseRadius = 40f;
+        /// <summary>Banging on glass or boards without breaking through.</summary>
+        public float hitNoiseRadius = 14f;
+        /// <summary>Hammering a board on.</summary>
+        public float boardNoiseRadius = 18f;
     }
 
     /// <summary>
