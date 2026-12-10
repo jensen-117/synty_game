@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SyntyGame.Interaction;
 using UnityEngine;
 
 namespace SyntyGame.World
@@ -7,7 +9,7 @@ namespace SyntyGame.World
     /// pivot is the hinge). Call <see cref="Toggle"/> from interaction code; for now it just swings
     /// straight to open or shut.
     /// </summary>
-    public class ModularDoor : MonoBehaviour
+    public class ModularDoor : MonoBehaviour, IInteractable
     {
         [Tooltip("Yaw added to the closed rotation when open. Negative swings towards the piece's -Z side.")]
         public float openYaw = 90f;
@@ -25,6 +27,11 @@ namespace SyntyGame.World
         }
 
         public void Toggle() => SetOpen(!isOpen);
+
+        public string Status => null;
+
+        public void GetActions(IInteractor who, List<InteractAction> into) =>
+            into.Add(new InteractAction(KeyCode.E, isOpen ? "Close door" : "Open door", 0f, _ => Toggle()));
 
         public void SetOpen(bool open)
         {

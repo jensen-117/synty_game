@@ -72,3 +72,27 @@ and compare.
 Every piece is its own GameObject in a named group (Walls, InteriorWalls, Floor, Ceiling, Roof, Stairs, Porch),
 placed on a known grid edge or vertex, and `Piece.edge` records which wall edge it fills. Taking a house apart
 in code is this list run in reverse: find a piece by its edge, then remove or swap it.
+
+## Windows
+
+Measured in the space shared by the window wall and its insert. The insert has the same pivot and rotation as
+the wall, and +Z is outside.
+
+| What | x | y | z |
+|---|---|---|---|
+| Hole in `ExteriorWall_*_Window_0x` (both storeys) | -1.781..-0.719 | 0.587..2.279 | 0..0.2 |
+| Insert frame `Window_01..05` | -1.861..-0.639 | 0.31 or 0.40..2.31 | -0.136..0.352 |
+| Glass child `Window_Glass_0x` (one flat pane) | -1.685..-0.794 | 0.709..2.193 | 0.07 |
+| Sash bars, baked into the frame mesh | inside the glass rectangle | | 0.011..0.139 |
+
+- **Colliders as shipped:** the wall's single box covers the whole wall, and the insert has a convex hull. Together
+  they seal the opening. `ModularWindow.Setup` replaces them with four boxes round the hole, plus a `PaneBlocker`
+  box that is on whenever the window can't be climbed through.
+- **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles inside the glass rectangle
+  as bars, then cuts the bars and the glass at mid-height. The lower half slides 0.13 m inside and lifts by half
+  the glass height. The FBXs aren't Read/Write, so this only runs in the Editor. A player build falls back to
+  sliding the glass pane alone.
+- **Boards:** `SM_Gen_Prop_Plank_01` (1.7 x 0.12 x 0.28 m), turned on edge across the inside face at z -0.2.
+  Slots are at y 0.98, 1.45 and 1.92, and fill middle, top, then bottom.
+- **Lifecycle:** the rules are in `WindowLogic` and the numbers are in `WindowTuningData` on the kit. Glass takes 2
+  hits and each board takes 100. A hit lands on the first layer on the hitter's side.

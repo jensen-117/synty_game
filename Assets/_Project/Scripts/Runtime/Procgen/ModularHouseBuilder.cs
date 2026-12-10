@@ -85,7 +85,8 @@ namespace SyntyGame.World
                         var prefab = pc.kind == PieceKind.DoorWall ? doorWall : pc.kind == PieceKind.WindowWall ? windowWall : wall;
                         var wallGo = Place(prefab, walls, instantiate, pos, pc.yaw);
                         wallGo.name = $"{prefab.name}_{pc.edge}";
-                        if (pc.kind == PieceKind.WindowWall && windowInsert != null) Place(windowInsert, walls, instantiate, pos, pc.yaw);
+                        if (pc.kind == PieceKind.WindowWall && windowInsert != null)
+                            ModularWindow.Setup(wallGo, Place(windowInsert, walls, instantiate, pos, pc.yaw), false, kit.windowBoard, kit.windowTuning, $"{seed}/G/{pc.edge}");
                         if (pc.kind == PieceKind.DoorWall)
                         {
                             GameObject d = null;
@@ -131,7 +132,8 @@ namespace SyntyGame.World
                         var prefab = pc.kind == PieceKind.UpperWindowWall ? upperWindowWall : upperWall;
                         var go = Place(prefab, walls, instantiate, pos, pc.yaw);
                         go.name = $"{prefab.name}_Upper_{pc.edge}";
-                        if (pc.kind == PieceKind.UpperWindowWall && windowInsert != null) Place(windowInsert, walls, instantiate, pos, pc.yaw);
+                        if (pc.kind == PieceKind.UpperWindowWall && windowInsert != null)
+                            ModularWindow.Setup(go, Place(windowInsert, walls, instantiate, pos, pc.yaw), true, kit.windowBoard, kit.windowTuning, $"{seed}/U/{pc.edge}");
                         break;
                     }
                     case PieceKind.Stairs: if (kit.stairs != null) RampCollider(Place(kit.stairs, stairsGroup, instantiate, pos, pc.yaw)); break;
