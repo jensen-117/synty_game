@@ -281,7 +281,8 @@ namespace SyntyGame.Procgen
             float sz = Z0 + s.wellZ1 * Cell - 1f;
             float topZ = Z0 + s.wellZ0 * Cell;                          // the well's back edge, where the stair arrives
             Add(PieceKind.Stairs, sx, fh, sz, 0f);
-            // Stair rail on the open side: Left_01 sits on the pivot (+X) side, Right_01 on the -X side.
+            // Stair rail on the open side: Left_01 on the pivot (+X) side; on the -X side the builder mirrors Left_01
+            // (Right_01 climbs ~0.28 m higher at the top and overshoots the landing rail).
             Add(s.eastSide ? PieceKind.StairRailRight : PieceKind.StairRailLeft, sx, fh, sz, 0f);
             // Back of the stair: a plain interior wall on the well's back edge under the top step, its thickness on
             // the far side (Town demo: InteriorWall_03 at the stair top, yaw 180).

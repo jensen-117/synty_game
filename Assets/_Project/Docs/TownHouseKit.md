@@ -32,7 +32,7 @@ and compare.
 | Interior_Ceiling_01 | -2.5..0 | 2.9 | -2.5..0 | placed at the storey base |
 | Interior_Stairs_01 | -1.5..0 | 0..3 | -4..0 | climbs along -Z |
 | Interior_StairsRail_Left_01 | -0.17..0.02 | 0..4.24 | -4..0.21 | rail on the stair's +X (pivot) side |
-| Interior_StairsRail_Right_01 | -1.52..-1.33 | 0..4.52 | -4..0.21 | rail on the stair's -X side |
+| Interior_StairsRail_Right_01 | -1.52..-1.33 | 0..4.52 | -4..0.21 | **don't use**: its handrail tops out 0.28 m higher than Left_01 and overshoots the landing rail. Mirror Left_01 (scale x -1) onto the -X edge instead |
 | Interior_Rail_01 | -2.5..0 | 0.31..1.24 | -0.25..-0.07 | landing rail, sits just on its -Z side |
 | Interior_Rail_04 | -0.97..0 | 0.31..1.23 | -0.25..-0.08 | short landing rail |
 | Interior_Rail_02 | -0.17..0.03 | 0..1.24 | -0.25..0 | newel at the stair top |

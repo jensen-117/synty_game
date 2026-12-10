@@ -67,7 +67,7 @@ namespace SyntyGame.World
         public GameObject upperCorner;
         [Tooltip("SM_Bld_House_Interior_Stairs_01 (straight run, 3 m up over 4 m)")]
         public GameObject stairs;
-        [Tooltip("SM_Bld_House_Interior_StairsRail_Left_01 / Right_01 (rail on the stair's open side)")]
+        [Tooltip("SM_Bld_House_Interior_StairsRail_Left_01 / Right_01. Right_01 tops out ~0.28 m too high, so the builder mirrors Left_01 for both sides and only falls back to Right_01 if Left is missing")]
         public GameObject stairRailLeft, stairRailRight;
         [Tooltip("SM_Bld_House_Interior_Rail_01 (rail round the stair well upstairs)")]
         public GameObject landingRail;

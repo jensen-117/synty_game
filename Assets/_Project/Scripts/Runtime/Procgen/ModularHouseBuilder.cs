@@ -12,6 +12,8 @@ namespace SyntyGame.World
     public static class ModularHouseBuilder
     {
         public const float Cell = HouseAssembly.Cell;
+        /// <summary>Interior_Stairs_01 is 1.5 m wide, towards local -X from its pivot.</summary>
+        const float StairWidth = 1.5f;
 
         public static GameObject Build(TwoStoreyPlan two, ModularHouseKit kit, int seed,
                                        NeighborhoodSceneBuilder.InstantiateFn instantiate, List<string> warnings = null)
@@ -134,7 +136,18 @@ namespace SyntyGame.World
                     }
                     case PieceKind.Stairs: if (kit.stairs != null) RampCollider(Place(kit.stairs, stairsGroup, instantiate, pos, pc.yaw)); break;
                     case PieceKind.StairRailLeft: if (kit.stairRailLeft != null) Place(kit.stairRailLeft, stairsGroup, instantiate, pos, pc.yaw); break;
-                    case PieceKind.StairRailRight: if (kit.stairRailRight != null) Place(kit.stairRailRight, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.StairRailRight:
+                        // Town's StairsRail_Right_01 climbs ~0.28 m higher at the top than Left_01, so it overshoots the
+                        // landing rail (Rail_01/04 top at +1.238). Use Left_01 mirrored onto the stair's -X edge instead,
+                        // which lands exactly on the landing rail like the demo house does.
+                        if (kit.stairRailLeft != null)
+                        {
+                            var rail = Place(kit.stairRailLeft, stairsGroup, instantiate,
+                                pos + Quaternion.Euler(0f, pc.yaw, 0f) * new Vector3(-StairWidth, 0f, 0f), pc.yaw);
+                            rail.transform.localScale = new Vector3(-1f, 1f, 1f);
+                        }
+                        else if (kit.stairRailRight != null) Place(kit.stairRailRight, stairsGroup, instantiate, pos, pc.yaw);
+                        break;
                     case PieceKind.LandingRail: if (kit.landingRail != null) Place(kit.landingRail, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.FloorFiller: if (kit.floorFiller != null) Place(kit.floorFiller, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.LandingRailShort: if (kit.landingRailShort != null) Place(kit.landingRailShort, stairsGroup, instantiate, pos, pc.yaw); break;
