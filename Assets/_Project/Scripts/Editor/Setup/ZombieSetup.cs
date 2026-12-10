@@ -37,8 +37,8 @@ namespace SyntyGame.Editor.Setup
     /// </summary>
     public static class ZombieSetup
     {
-        const string Root = SurvivorSetup.LocalRoot + "/Zombies";
-        const string ClipFolder = Root + "/Clips";
+        internal const string Root = SurvivorSetup.LocalRoot + "/Zombies";
+        internal const string ClipFolder = Root + "/Clips";
         const string PrefabFolder = Root + "/Prefabs";
         const string MaterialFolder = Root + "/Materials";
         const string PoseControllerPath = Root + "/ZombiePose.controller";
@@ -46,8 +46,8 @@ namespace SyntyGame.Editor.Setup
         const string RosterPath = SurvivorSetup.LocalRoot + "/Resources/" + ZombieRoster.ResourceName + ".asset";
         const string ImportedList = Root + "/imported_packages.txt";
         const string NeighborhoodScene = "Assets/_Project/Scenes/Neighborhood_M1.unity";
-        const string ShotDir = "zombies";
-        static readonly string[] MixamoZips = { "Scary Zombie Pack.zip", "Not So Scary Zombie Pack.zip" };
+        internal const string ShotDir = "zombies";
+        internal static readonly string[] MixamoZips = { "Scary Zombie Pack.zip", "Not So Scary Zombie Pack.zip" };
         const string MocapZip = "Unity_Zombie_27_Pro.zip";
 
         public class Options
@@ -765,7 +765,7 @@ namespace SyntyGame.Editor.Setup
             }
         }
 
-        static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             var parent = Path.GetDirectoryName(path).Replace('\\', '/');
@@ -796,14 +796,18 @@ namespace SyntyGame.Editor.Setup
             if (!Ours) return;
             var mi = (ModelImporter)assetImporter;
             var clips = mi.defaultClipAnimations;
+            // Idles loop in place. Everything else (Mixamo swipes, bites, flinches) plays once and keeps its root
+            // motion separate, so the zombie body can move by it during the action.
+            bool idle = Path.GetFileName(assetPath).IndexOf("idle", StringComparison.OrdinalIgnoreCase) >= 0;
             foreach (var c in clips)
             {
-                c.loopTime = true;
+                c.loopTime = idle;
                 c.lockRootRotation = true;
                 c.keepOriginalOrientation = true;
                 c.lockRootHeightY = true;
-                c.heightFromFeet = true;
-                c.lockRootPositionXZ = true;
+                c.keepOriginalPositionY = !idle;
+                c.heightFromFeet = idle;
+                c.lockRootPositionXZ = idle;
             }
             mi.clipAnimations = clips;
         }

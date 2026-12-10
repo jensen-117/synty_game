@@ -82,4 +82,12 @@ Unity.exe -batchmode -projectPath C:\Dev\synty_game -importPackage "<each zombie
 Unity.exe -batchmode -projectPath C:\Dev\synty_game -executeMethod SyntyGame.Editor.Setup.ZombieSetup.BatchBuild -skipImport -logFile zombies.log [-crowdSeed 12345] [-crowdCount 80] [-skipMocapList]
 ```
 
+### Zombie body and Play as Zombie
+
+Needs the roster above, the survivor (for the window-climb clip) and **MoCap Online Zombie Pro** imported at `Assets/Zombie_27` (extract `Unity_Zombie_27_Pro.unitypackage` from its zip, then `Unity.exe -batchmode -projectPath C:\Dev\synty_game -importPackage "<that file>" -quit`). Then **SyntyGame > Zombies > Build Zombie Body** (or `-executeMethod SyntyGame.Editor.Setup.ZombieBodySetup.BatchBuild`) makes `Assets/_Local/Zombies/Body/Zombie.controller`, five movement styles (MoCap walk/chase/sprint sets 1-5, speeds taken from the clips so feet don't slide), `Resources/ZombieAnimSet.asset`, `Screenshots/zombies/body_clips.txt` and pose strips (`body_actions*.png`, `body_styles*.png`). Falls and deaths are matched to the hit direction by measuring which way each clip travels.
+
+The zombie is the survivor's `CharacterMotor` body plus `ZombieBody` (health, actions, reactions; implements `IHittable`) and `ZombieAnimator`. `ZombieFactory.Create` assembles one from any roster model and style.
+
+**Play as Zombie:** press **F2** as the survivor. WASD move, V shamble/chase, Shift sprint, C crawl, LMB swipe, RMB bite, F scream (a noise event), E at a window bashes it or climbs through if it's open/broken. Test keys: 1-4 hit from front/back/left/right, 5 heavy hit (stumble back), G/H knock down from front/back, Space get up, K kill/revive, J kill from behind, `[` `]` change model, `,` `.` change style. F2 again returns to the survivor and leaves the zombie standing as a dummy.
+
 Next steps (not in Milestone 1): Synty road/sidewalk tiles instead of flat surfaces, mirroring Q1 into Q2-Q4 by rotation, enterable modular houses (Storm), loot.
