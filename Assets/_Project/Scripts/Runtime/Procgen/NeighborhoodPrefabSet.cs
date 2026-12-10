@@ -21,8 +21,10 @@ namespace SyntyGame.World
         public float[] houseDoorOffsets = new float[0];
         [Tooltip("Optional per-house ATTACHED garage door position, same order as House Presets (0 = left, 1 = right, seen from the street). Negative = no attached garage. Houses with one get their driveway run up to that door instead of a detached garage.")]
         public float[] houseGarageDoorOffsets = new float[0];
-        [Tooltip("Lower houses and detached garages this far so the grey foundation sits in the ground and the doors are at ground level (Town presets: about 0.7 m).")]
+        [Tooltip("Lower houses this far so the grey foundation sits in the ground and the doors are at ground level (Town presets: about 0.7 m).")]
         public float houseSinkDepth = 0.7f;
+        [Tooltip("Lower detached garages this far. Town's SM_Bld_House_Preset_Garage_01 has its floor 0.94 m above its pivot, so 0.92 puts the floor 2 cm above the ground (with the house depth of 0.7 it stood about 0.24 m proud).")]
+        public float garageSinkDepth = 0.92f;
 
         [Tooltip("Move houses/sheds/garages so the bottom of their mesh sits at ground level. Off by default: Synty pivots are already at ground level and foundations dip slightly below it on purpose.")]
         public bool groundByBounds = false;

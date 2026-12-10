@@ -216,6 +216,33 @@ namespace SyntyGame.Tests
             Assert.Greater(lower.TriangleCount, 0);
         }
 
+        [Test]
+        public void Lining_FollowsTheDraftedJamb_SoNoSlitIsLeft()
+        {
+            // Town's right reveal (outside face) runs from x -0.768 at the sill to -0.757 at y 1.597, on the sash's front
+            // plane z 0.1393 and out to the casing at 0.2851. The lining must start from the same x at the sill.
+            var v = new List<MeshVert>(); var t = new List<int>();
+            Quad(v, t, -1.744f, -1.685f, 0.639f, 2.243f, 0.1393f);   // sash stile front
+            Quad(v, t, -0.794f, -0.757f, 0.639f, 2.243f, 0.0113f);   // sash stile back
+            int i = v.Count;
+            v.Add(new MeshVert(-0.768f, 0.639f, 0.1393f)); v.Add(new MeshVert(-0.757f, 1.597f, 0.1393f));
+            v.Add(new MeshVert(-0.757f, 1.597f, 0.2851f)); v.Add(new MeshVert(-0.768f, 0.626f, 0.2851f));
+            t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            var sash = SashSplitter.SashBounds(v, t, Glass, GlassZ);
+            SashSplitter.SashDepth(v, t, Glass, GlassZ, out float z0, out float z1);
+            var front = SashSplitter.Profile(v, t, Glass, GlassZ, sash.x1, z1, sash);
+            Assert.AreEqual(-0.768f, SashSplitter.At(front, 0.639f, sash.x1), 1e-4f);
+            Assert.AreEqual(-0.7625f, SashSplitter.At(front, 1.118f, sash.x1), 1e-3f);
+
+            var lining = new SplitMesh();
+            SashSplitter.LineChannel(v, t, Glass, GlassZ, sash, z0, z1, lining);
+            bool found = false;
+            foreach (var p in lining.verts)
+                if (System.Math.Abs(p.z - z1) < 1e-4f && System.Math.Abs(p.y - 0.639f) < 1e-4f && p.nx < 0f)
+                { Assert.AreEqual(-0.768f, p.x, 1e-4f); found = true; }
+            Assert.IsTrue(found, "right jamb lining meets the reveal at the sill");
+        }
+
         static void AssertWoundAlongNormal(MeshVert a, MeshVert b, MeshVert c)
         {
             float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;

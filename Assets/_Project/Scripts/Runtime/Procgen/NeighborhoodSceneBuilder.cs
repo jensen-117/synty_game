@@ -124,7 +124,7 @@ namespace SyntyGame.World
                     var go = PlaceFacing(set.garagePrefab, outbuildings, instantiate, lot.facing, set.garageYawOffset,
                                          lot.garageFrontAnchor, inside, lot, report);
                     if (set.groundByBounds) Ground(go);
-                    Sink(go, set.houseSinkDepth);
+                    Sink(go, set.garageSinkDepth);
                     go.name = $"Lot{lot.id:00}_Garage";
                     report.garages++;
                 }
