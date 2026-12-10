@@ -22,6 +22,7 @@ namespace SyntyGame.Procgen
         RoofGutter, RoofHip, RoofRidgeEnd, RoofRidgeMiddle, RoofValley,
         Deck, DeckEnd, DeckPost, DeckRail, DeckRailEnd, DeckRoof, DeckRoofEnd,
         UpperWall, UpperWindowWall, UpperCorner, Stairs, StairRailLeft, StairRailRight, LandingRail,
+        StairSideLeft, StairSideRight, ClosetDoorWall, FloorFiller,
     }
 
     [Serializable]
@@ -181,8 +182,8 @@ namespace SyntyGame.Procgen
                 }
                 foreach (var (vx, vz) in posts)
                 {
-                    // Skip vertices on the outline (the outside wall is there).
-                    if (!fp.Has(vx, vz) || !fp.Has(vx - 1, vz) || !fp.Has(vx, vz - 1) || !fp.Has(vx - 1, vz - 1)) continue;
+                    // On the outline too: an interior wall stops 1 cm short of the outside wall, and the post closes
+                    // that slit (its outer half hides inside the outside wall).
                     Add(PieceKind.InteriorCorner, X0 + vx * Cell - 0.1f, y, Z0 + vz * Cell - 0.1f, 0f);
                 }
             }
@@ -256,8 +257,34 @@ namespace SyntyGame.Procgen
             float sx = s.eastSide ? wallX - 0.1f : wallX + 1.63f;
             float sz = Z0 + s.wellZ1 * Cell - 1f;
             Add(PieceKind.Stairs, sx, fh, sz, 0f);
-            // Rail on the open side: the pivot (+X) side when the stair is against the west wall.
+            // Rail and side panel on the open side: the pivot (+X) side when the stair is against the west wall.
+            // The panel closes the space under the stair; a door at the high end makes it a closet.
             Add(s.eastSide ? PieceKind.StairRailRight : PieceKind.StairRailLeft, sx, fh, sz, 0f);
+            Add(s.eastSide ? PieceKind.StairSideRight : PieceKind.StairSideLeft, sx, fh, sz, 0f);
+            {
+                // Interior door wall on the line between the well and the back row, door opening towards the stair's wall side.
+                float lineZ = Z0 + s.wellZ0 * Cell;
+                float cellX1 = X0 + (s.x + 1) * Cell;
+                if (s.eastSide) Add(PieceKind.ClosetDoorWall, cellX1, fh, lineZ - dims.interiorDoorWallCentre, 0f);
+                else Add(PieceKind.ClosetDoorWall, cellX1 - Cell, fh, lineZ + dims.interiorDoorWallCentre, 180f);
+            }
+
+            // Upstairs walls start 10 cm above the top of the ground floor walls; floor and ceiling tiles hide that strip
+            // everywhere except round the well, so line the well's inner sides with Town's filler strip (both facings).
+            for (int z = s.wellZ0; z < s.wellZ1; z++)
+                foreach (Side side in new[] { Side.North, Side.East, Side.South, Side.West })
+                {
+                    var e = new CellEdge(s.x, z, side);
+                    var n = e.Flipped;
+                    if (s.InWell(n.x, n.z) || !u.Has(n.x, n.z)) continue; // outside walls overlap storeys already
+                    bool interiorWall = u.Has(n.x, n.z) && u.RoomAt(n.x, n.z) != u.RoomAt(e.x, e.z);
+                    float dz = interiorWall ? -0.11f : 0f; // an interior wall's face is 0.1 m in from the line
+                    OutsideFrame(e, X0, Z0, y, out float px, out float pz, out float yaw);
+                    float a = yaw * (float)Math.PI / 180f, c = (float)Math.Cos(a), sn = (float)Math.Sin(a);
+                    // Local (lx, lz) -> world offset (lx cos + lz sin, -lx sin + lz cos).
+                    Add(PieceKind.FloorFiller, px + (-Cell * c + dz * sn), y, pz + (Cell * sn + dz * c), yaw);
+                    Add(PieceKind.FloorFiller, px + dz * sn, y, pz + dz * c, (yaw + 180f) % 360f);
+                }
             // Upstairs: rail along the well's open side, one piece per well row.
             float openX = X0 + (s.eastSide ? s.x : s.x + 1) * Cell;
             for (int z = s.wellZ0; z < s.wellZ1; z++)
