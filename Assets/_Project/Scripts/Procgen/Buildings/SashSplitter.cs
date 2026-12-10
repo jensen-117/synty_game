@@ -37,8 +37,8 @@ namespace SyntyGame.Buildings
     /// Town's window inserts (SM_Bld_House_Window_01..05) bake the whole sash (its frame, bars and the casement
     /// mullion) into the frame mesh and keep the glass as one flat child pane. To slide a window open we cut them
     /// apart, in the insert's local space:
-    ///  - the sash is every frame triangle within <see cref="SashMargin"/> of the glass rectangle and inside the sash's
-    ///    depth band round the glass plane; everything else (casing, sill, reveal) is the fixed surround;
+    ///  - the sash is every frame triangle within <see cref="SashMargin"/> of the glass rectangle (down to
+    ///    <see cref="SashBelow"/> under it, for Window_05's panel) and inside the sash's depth band round the glass plane; everything else (casing, sill, reveal) is the fixed surround;
     ///  - sash and glass are cut at the sash's mid-height into an upper and a lower half; the lower half slides up;
     ///  - the channel the sash sat in is lined (<see cref="LineChannel"/>) so the opening reads as one solid frame.
     /// Measured: glass x -1.685..-0.794, y 0.709..2.193 at z 0.07; sash x -1.744..-0.757, y 0.639..2.243, z 0..0.15;
@@ -62,8 +62,17 @@ namespace SyntyGame.Buildings
         public static bool IsSash(MeshVert a, MeshVert b, MeshVert c, Rect glass, float glassZ) =>
             InSash(a, glass, glassZ) && InSash(b, glass, glassZ) && InSash(c, glass, glassZ);
 
+        /// <summary>
+        /// How far below the glass the sash may reach. Window_05 has a solid wood panel under its glass: its sash runs
+        /// from the sill (y 0.718) while the glass starts at 1.037, so its stiles and panel sit 0.32 m below the glass.
+        /// Nothing else in the sash's depth band lies under the glass on any Town window, so the extra reach takes no casing.
+        /// </summary>
+        public const float SashBelow = 0.5f;
+
         static bool InSash(MeshVert p, Rect glass, float glassZ) =>
-            glass.Contains(p.x, p.y, SashMargin) && p.z >= glassZ - SashBehind && p.z <= glassZ + SashInFront;
+            p.x >= glass.x0 - SashMargin && p.x <= glass.x1 + SashMargin &&
+            p.y >= glass.y0 - SashBelow && p.y <= glass.y1 + SashMargin &&
+            p.z >= glassZ - SashBehind && p.z <= glassZ + SashInFront;
 
         /// <summary>The (x, y) bounds of the sash triangles, or the glass rectangle if there are none.</summary>
         public static Rect SashBounds(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ)

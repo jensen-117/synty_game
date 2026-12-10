@@ -199,6 +199,23 @@ namespace SyntyGame.Tests
             AssertWoundAlongNormal(cap.verts[0], cap.verts[1], cap.verts[2]);
         }
 
+        [Test]
+        public void PanelUnderTheGlass_MovesWithTheSash()
+        {
+            // Window_05: glass from y 1.037, but its sash (stiles and a solid wood panel) runs down to the sill at 0.718.
+            var glass = new SashSplitter.Rect(-1.685f, -0.794f, 1.037f, 2.165f);
+            var v = new List<MeshVert>(); var t = new List<int>();
+            Quad(v, t, -1.733f, -0.768f, 0.718f, 1.066f, 0.139f);   // panel front
+            Quad(v, t, -0.876f, -0.757f, 0.718f, 1.297f, 0.139f);   // right stile
+            Quad(v, t, -1.733f, -0.768f, 0.706f, 0.718f, 0.285f);   // outer sill (casing)
+            var sash = SashSplitter.SashBounds(v, t, glass, GlassZ);
+            Assert.AreEqual(0.718f, sash.y0, 1e-4f);
+            var surround = new SplitMesh(); var upper = new SplitMesh(); var lower = new SplitMesh();
+            SashSplitter.SplitFrame(v, t, glass, GlassZ, sash.MidY, surround, upper, lower);
+            Assert.AreEqual(2, surround.TriangleCount, "only the sill stays");
+            Assert.Greater(lower.TriangleCount, 0);
+        }
+
         static void AssertWoundAlongNormal(MeshVert a, MeshVert b, MeshVert c)
         {
             float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;

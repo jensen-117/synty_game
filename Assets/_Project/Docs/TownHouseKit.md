@@ -85,11 +85,12 @@ the wall, and +Z is outside.
 | Insert frame `Window_01..05` | -1.861..-0.639 | 0.31 or 0.40..2.31 | -0.136..0.352 |
 | Glass child `Window_Glass_0x` (one flat pane) | -1.685..-0.794 | 0.709..2.193 | 0.07 |
 | Sash (frame, bars, Window_01's mullion), baked into the frame mesh | -1.744..-0.757 | 0.639..2.243 | 0.011..0.139 |
+| Window_05: glass / sash (solid wood panel under the glass) | as above | 1.037..2.165 / 0.718..2.243 | as above |
 
 - **Colliders as shipped:** the wall's single box covers the whole wall, and the insert has a convex hull. Together
   they seal the opening. `ModularWindow.Setup` replaces them with four boxes round the hole, plus a `PaneBlocker`
   box that is on whenever the window can't be climbed through.
-- **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles within 0.1 m of the glass
+- **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles within 0.1 m of the glass (0.5 m below it, for Window_05's panel)
   and in the 0..0.15 m depth band as the sash, then cuts the sash and the glass at the sash's mid-height. The lower
   half slides 0.155 m inside and lifts by half the sash height. A broken window loses both sashes, leaving the
   casing, so no cut sash ends are left hanging.
