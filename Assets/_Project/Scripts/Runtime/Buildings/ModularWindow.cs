@@ -190,18 +190,53 @@ namespace SyntyGame.World
             return true;
         }
 
-        /// <summary>Feet positions for climbing through from <paramref name="feet"/>'s side to the other.</summary>
+        /// <summary>Landing spots tried on the far side, in order: distance from the wall centre, sideways offset.</summary>
+        static readonly Vector2[] Landings =
+        {
+            new Vector2(0.7f, 0f), new Vector2(0.55f, 0f), new Vector2(0.45f, 0f), new Vector2(0.9f, 0f),
+            new Vector2(0.7f, 0.35f), new Vector2(0.7f, -0.35f), new Vector2(0.55f, 0.35f), new Vector2(0.55f, -0.35f),
+        };
+        public const float PlayerRadius = 0.27f, PlayerHeight = 1.8f;
+
+        /// <summary>
+        /// Feet positions for climbing through from <paramref name="feet"/>'s side to the other: up to the sill, over it,
+        /// then down onto whatever is below on the far side (a floor, a porch deck, the ground within 2.5 m; higher
+        /// than that you drop). Tries a few landing spots and picks the first where a standing player fits.
+        /// Null if there's no room on the far side (a stair rail right behind the window, say).
+        /// </summary>
         public Vector3[] ClimbPath(Vector3 feet)
         {
             float dir = SideOf(feet) == WindowSide.Inside ? 1f : -1f;
-            return new[]
+            foreach (var l in Landings)
             {
-                feet,
-                transform.TransformPoint(new Vector3(CentreX, ClimbY, 0.1f - dir * 0.5f)),
-                transform.TransformPoint(new Vector3(CentreX, ClimbY, 0.1f)),
-                transform.TransformPoint(new Vector3(CentreX, ClimbY, 0.1f + dir * 0.7f)),
-            };
+                var beyond = transform.TransformPoint(new Vector3(CentreX + l.y, ClimbY, 0.1f + dir * l.x));
+                var land = GroundBelow(beyond);
+                if (!StandingRoom(land)) continue;
+                return new[]
+                {
+                    feet,
+                    transform.TransformPoint(new Vector3(CentreX, ClimbY, 0.1f - dir * 0.5f)),
+                    transform.TransformPoint(new Vector3(CentreX, ClimbY, 0.1f)),
+                    beyond,
+                    land,
+                };
+            }
+            return null;
         }
+
+        static Vector3 GroundBelow(Vector3 p)
+        {
+            float best = float.MaxValue;
+            Vector3 point = p;
+            foreach (var h in Physics.RaycastAll(p, Vector3.down, 2.5f, ~0, QueryTriggerInteraction.Ignore))
+                if (h.distance < best) { best = h.distance; point = h.point; }
+            return point;
+        }
+
+        /// <summary>True if a standing player capsule fits with its feet at <paramref name="feet"/>.</summary>
+        public static bool StandingRoom(Vector3 feet) =>
+            !Physics.CheckCapsule(feet + Vector3.up * (PlayerRadius + 0.06f), feet + Vector3.up * (PlayerHeight - PlayerRadius),
+                                  PlayerRadius, ~0, QueryTriggerInteraction.Ignore);
 
         // ------------------------------------------------------------------ Interaction
 
@@ -222,7 +257,13 @@ namespace SyntyGame.World
             bool inside = SideOf(who.EyePosition) == WindowSide.Inside;
             if (logic.CanOpen) into.Add(new InteractAction(KeyCode.E, "Open window", tuning.openHoldSeconds, _ => Open()));
             if (logic.CanClose) into.Add(new InteractAction(KeyCode.E, "Close window", 0f, _ => Close()));
-            if (logic.Passable) into.Add(new InteractAction(KeyCode.E, "Climb through", tuning.climbHoldSeconds, i => i.Climb(ClimbPath(i.FeetPosition), tuning.climbSeconds)));
+            if (logic.Passable)
+            {
+                var path = ClimbPath(who.FeetPosition);
+                into.Add(new InteractAction(KeyCode.E, "Climb through", tuning.climbHoldSeconds,
+                    i => { var p = ClimbPath(i.FeetPosition); if (p != null) i.Climb(p, tuning.climbSeconds); },
+                    path == null ? "no room on the other side" : null));
+            }
             if (logic.CanBoard)
                 into.Add(new InteractAction(KeyCode.B, "Board up", tuning.boardHoldSeconds,
                     i => { if (i.Planks > 0 && AddBoard()) i.Planks--; },

@@ -82,11 +82,8 @@ namespace SyntyGame.Editor.Setup
                 foreach (var from in new[] { t.TransformPoint(new Vector3(ModularWindow.CentreX, 0.1f, -0.8f)), t.TransformPoint(new Vector3(ModularWindow.CentreX, 0.1f, 1.0f)) })
                 {
                     var path = w.ClimbPath(from);
-                    var land = path[path.Length - 1];
-                    var a = land + Vector3.up * (0.28f + 0.1f);
-                    var b = land + Vector3.up * (1.8f - 0.28f);
-                    foreach (var c in Physics.OverlapCapsule(a, b, 0.27f, ~0, QueryTriggerInteraction.Ignore))
-                        sb.Append($" climb {(w.SideOf(from) == WindowSide.Inside ? "out" : "in")} lands in {Path(c.transform)};");
+                    string way = w.SideOf(from) == WindowSide.Inside ? "out" : "in";
+                    if (path == null) sb.Append($" no room to climb {way} ({Blockers(t, from, w)});");
                 }
 
                 w.Close();
@@ -105,6 +102,15 @@ namespace SyntyGame.Editor.Setup
             catch (Exception e) { sb.Append(" exception: " + e.Message); }
             finally { Reset(w); }
             return sb.ToString();
+        }
+
+        /// <summary>What's in the way at the default landing spot, for the report.</summary>
+        static string Blockers(Transform t, Vector3 from, ModularWindow w)
+        {
+            float dir = w.SideOf(from) == WindowSide.Inside ? 1f : -1f;
+            var land = t.TransformPoint(new Vector3(ModularWindow.CentreX, 0.74f, 0.1f + dir * 0.7f));
+            var hits = Physics.OverlapCapsule(land + Vector3.up * 0.33f, land + Vector3.up * 1.53f, ModularWindow.PlayerRadius, ~0, QueryTriggerInteraction.Ignore);
+            return hits.Length == 0 ? "nothing at the default spot" : string.Join(", ", hits.Select(c => Path(c.transform)));
         }
 
         static void Reset(ModularWindow w)
