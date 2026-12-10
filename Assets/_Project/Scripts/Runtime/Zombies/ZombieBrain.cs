@@ -130,7 +130,8 @@ namespace SyntyGame.Zombies
                 if (Current == State.Breach)
                 {
                     // More noise from in there keeps it at it; something much louder elsewhere pulls it away.
-                    if (Flat(at - breachTarget) < 8f) { breachHits = 0; lastLoudness = Mathf.Max(lastLoudness, loud); }
+                    if (breachWindow != null && Flat(at - breachWindow.Centre) < 2.5f) { } // its own banging
+                    else if (Flat(at - breachTarget) < 8f) { breachHits = 0; lastLoudness = Mathf.Max(lastLoudness, loud); }
                     else if (loud > lastLoudness * 1.5f)
                     {
                         lastLoudness = loud;
@@ -299,8 +300,9 @@ namespace SyntyGame.Zombies
             if (w == null) { GoTo(State.Search, Goal, false, "lost the window"); stateTimer = R(searchSeconds.x, searchSeconds.y); return; }
             if (!Arrived(Goal, 0.8f))
             {
-                if (Stuck()) GiveUpBreach("couldn't reach the window");
-                return;
+                bool exhausted = !pathComplete && corner >= path.Count; // got as close as the mesh allows
+                if (Stuck() || (exhausted && !Arrived(Goal, 1.5f))) { GiveUpBreach("couldn't reach the window"); return; }
+                if (!exhausted) return;
             }
             path.Clear();
             faceTo = w.Centre;
