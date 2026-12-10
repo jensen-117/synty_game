@@ -36,7 +36,8 @@ namespace SyntyGame.World
 
         [SerializeField] Transform lowerSash;
         [SerializeField] Vector3 lowerSashBase;
-        [SerializeField] GameObject upperGlass;
+        /// <summary>The upper sash (frame and glass); a broken window loses it too, leaving only the casing.</summary>
+        [SerializeField] GameObject upperSash;
         [SerializeField] float lift = 0.74f;
         [SerializeField] BoxCollider blocker;
         [SerializeField] GameObject[] boardObjects = new GameObject[0];
@@ -134,7 +135,8 @@ namespace SyntyGame.World
             var upper = new GameObject("UpperSash").transform;
             upper.SetParent(transform, false);
             Part(upper, "Frame", parts.upperFrame, frameMat);
-            upperGlass = Part(upper, "Glass", parts.upperGlass, glassMat);
+            Part(upper, "Glass", parts.upperGlass, glassMat);
+            upperSash = upper.gameObject;
 
             lowerSash = new GameObject("LowerSash").transform;
             lowerSash.SetParent(transform, false);
@@ -297,7 +299,7 @@ namespace SyntyGame.World
             if (logic == null) return;
             bool broken = logic.pane == PaneState.Broken;
             if (lowerSash != null) lowerSash.gameObject.SetActive(!broken);
-            if (upperGlass != null) upperGlass.SetActive(!broken);
+            if (upperSash != null) upperSash.SetActive(!broken);
             if (!Application.isPlaying) slide = logic.pane == PaneState.Open ? 1f : 0f;
             PlaceSash();
             if (blocker != null) blocker.enabled = !logic.Passable;

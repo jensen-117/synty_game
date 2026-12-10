@@ -91,8 +91,8 @@ the wall, and +Z is outside.
   box that is on whenever the window can't be climbed through.
 - **Sashes:** Town has no separate sash meshes. `SashSplitter` treats frame triangles within 0.1 m of the glass
   and in the 0..0.15 m depth band as the sash, then cuts the sash and the glass at the sash's mid-height. The lower
-  half slides 0.155 m inside and lifts by half the sash height. A broken window loses the whole lower sash and the
-  upper glass. The FBXs aren't Read/Write, so this only runs in the Editor. A player build falls back to
+  half slides 0.155 m inside and lifts by half the sash height. A broken window loses both sashes, leaving the
+  casing, so no cut sash ends are left hanging. The FBXs aren't Read/Write, so this only runs in the Editor. A player build falls back to
   sliding the glass pane alone.
 - **Boards:** `SM_Gen_Prop_Plank_01` (1.7 x 0.12 x 0.28 m), turned on edge across the inside face at z -0.2.
   Slots are at y 0.98, 1.45 and 1.92, and fill middle, top, then bottom.
