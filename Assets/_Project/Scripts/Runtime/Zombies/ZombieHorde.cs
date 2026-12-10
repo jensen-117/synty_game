@@ -12,8 +12,14 @@ namespace SyntyGame.Zombies
         public float joinRange = 6f;
         [Tooltip("Two zombies are on the same errand when they're heading for points this close (m).")]
         public float errandRange = 8f;
-        [Tooltip("Biggest a horde gets.")]
-        public int cap = 30;
+        [Tooltip("Biggest a horde gets by day / at night (several roving packs, not one map-wide blob).")]
+        public int cap = 12, nightCap = 25;
+        [Tooltip("It howls when it forms and when it grows past each of these sizes (merges and stragglers join quietly otherwise).")]
+        public int[] howlAt = { 6, 12, 20 };
+        [Tooltip("Most zombies on one window or door; the rest of the pack picks another way in.")]
+        public int perBreach = 3;
+        [Tooltip("A member this far (m) from its place drops out (stuck behind a tall fence, knocked down).")]
+        public float dropOut = 18f;
         [Tooltip("Spacing (m) in the pack.")]
         public float spacing = 1.2f;
         [Tooltip("Seconds between howls from one horde (a howl is a scream other zombies hear and come to).")]
@@ -74,7 +80,8 @@ namespace SyntyGame.Zombies
         public IReadOnlyList<ZombieBrain> Members => members;
         public int Id { get; }
         public int Count => members.Count;
-        public bool Full => members.Count >= Tuning.cap;
+        public static int Cap => World.WorldClock.Night ? Tuning.nightCap : Tuning.cap;
+        public bool Full => members.Count >= Cap;
         public ZombieBrain Leader => members.Count > 0 ? members[0] : null;
         public Vector3 Destination { get; private set; }
         /// <summary>How far the worst straggler is from its place (m).</summary>
@@ -117,9 +124,27 @@ namespace SyntyGame.Zombies
         {
             if (Full || members.Contains(b)) return false;
             if (b.Horde != null) b.Horde.Leave(b);
+            int before = members.Count;
             Add(b);
             b.FollowHorde();
+            GrewFrom(before);
             return true;
+        }
+
+        /// <summary>Howls when the pack grows past a milestone (not for every straggler).</summary>
+        void GrewFrom(int before)
+        {
+            foreach (int m in Tuning.howlAt)
+                if (before < m && members.Count >= m) { Howl(); return; }
+        }
+
+        /// <summary>A member spotted someone: the whole pack surges to where they were seen.</summary>
+        public void Alert(Vector3 seenAt)
+        {
+            var lead = Leader;
+            if (lead == null) return;
+            lead.LeadHorde(seenAt, true);
+            Howl();
         }
 
         void Add(ZombieBrain b)
@@ -157,6 +182,7 @@ namespace SyntyGame.Zombies
             {
                 var d = members[i].transform.position - SlotOf(i);
                 d.y = 0f;
+                if (d.magnitude > Tuning.dropOut) continue; // dropping out; not worth waiting for
                 lag = Mathf.Max(lag, d.magnitude);
             }
             Lag = lag;
@@ -167,14 +193,16 @@ namespace SyntyGame.Zombies
             foreach (var other in all)
             {
                 if (other == this || other.members.Count == 0 || other.members.Count > members.Count) continue;
-                if (members.Count + other.members.Count > Tuning.cap) continue;
+                if (members.Count + other.members.Count > Cap) continue;
                 var d = other.members[0].transform.position - t.position;
                 d.y = 0f;
                 if (d.magnitude > Tuning.joinRange + HordeRules.Radius(members.Count, Tuning.spacing) + HordeRules.Radius(other.members.Count, Tuning.spacing)) continue;
+                // Someone in either pack on a hunt beats everything; otherwise the bigger pack keeps its way.
+                int before = members.Count;
                 var moving = new List<ZombieBrain>(other.members);
                 other.Disband();
                 foreach (var m in moving) if (m != null) Join(m);
-                Howl();
+                GrewFrom(before);
                 break;
             }
         }

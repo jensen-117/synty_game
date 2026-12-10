@@ -144,6 +144,7 @@ namespace SyntyGame.Zombies
                 }
                 else if (Current != State.Hunt)
                 {
+                    if (horde != null) { var h = horde; h.Leave(this); h.Alert(senses.LastSeen); } // the pack comes too
                     Current = State.Hunt;
                     Why = "saw someone";
                     repathTimer = 0f;
@@ -342,7 +343,7 @@ namespace SyntyGame.Zombies
             float bestScore = float.MaxValue;
             // Saw them through a window or a hole in a door: that's the way in.
             var seen = senses.SeenThrough;
-            if (Alive(seen) && Time.time - senses.LastSeenTime < 3f && !seen.SameSide(me, target)) best = seen;
+            if (Alive(seen) && Time.time - senses.LastSeenTime < 3f && !seen.SameSide(me, target) && !Crowded(seen)) best = seen;
             else
             {
                 foreach (var w in windows) Consider(w, me, target, false, ref best, ref bestScore);
@@ -367,11 +368,21 @@ namespace SyntyGame.Zombies
             return true;
         }
 
+        /// <summary>Already the most zombies that can get at it (the rest of a pack spreads to other ways in).</summary>
+        bool Crowded(IBreachable b)
+        {
+            int n = 0;
+            foreach (var z in all)
+                if (z != this && z.Current == State.Breach && ReferenceEquals(z.breach, b) && ++n >= Horde.Tuning.perBreach) return true;
+            return false;
+        }
+
         /// <summary>Scores a way in: the walk there and on to the target, plus the hits it still needs.</summary>
         void Consider(IBreachable b, Vector3 me, Vector3 target, bool door, ref IBreachable best, ref float bestScore)
         {
             if (!Alive(b)) return;
             if (door && b.Passable) return;                            // open or broken: just walk through
+            if (Crowded(b)) return;                                  // enough on that one: find another
             var c = b.Centre;
             if (c.y - me.y > 2.6f || c.y - me.y < -1f) return;      // not upstairs, not from a roof
             if (b.SameSide(me, target)) return;                      // has to lead from here to there
@@ -599,6 +610,12 @@ namespace SyntyGame.Zombies
         {
             if (Blocked() && GetPast(Goal)) return; // over the fence after the leader (or break in, and leave the pack)
             var slot = horde.SlotFor(this);
+            if (Flat(slot - transform.position) > Horde.Tuning.dropOut)
+            {
+                horde.Leave(this); // fell too far behind: carry on alone
+                GoTo(State.Investigate, Goal, fast, "lost the horde");
+                return;
+            }
             if (repathTimer <= 0f || Flat(slot - Goal) > 2f)
             {
                 if (ZombieNav.Snap(slot, 1.5f, out var on)) slot = on;
@@ -624,9 +641,9 @@ namespace SyntyGame.Zombies
         }
 
         /// <summary>Now at the front: head for where the horde was going.</summary>
-        internal void LeadHorde(Vector3 destination)
+        internal void LeadHorde(Vector3 destination, bool hurry = false)
         {
-            GoTo(State.Investigate, destination, fast, horde != null ? $"leading horde {horde.Id}" : "carrying on");
+            GoTo(State.Investigate, destination, fast || hurry, horde != null ? $"leading horde {horde.Id}" : "carrying on");
             Interested();
         }
 
