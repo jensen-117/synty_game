@@ -69,7 +69,7 @@ namespace SyntyGame.Interaction
         static void ResetStatics() { Emitted = null; Cause = null; }
 
         // How far things carry for a zombie with hearing 1 (Joseph's numbers, 2026-12-10). Footsteps are in
-        // LocomotionTuning (crouch 5, walk 8, jog 9, sprint 10 m); windows in WindowTuningData.
+        // LocomotionTuning (crouch 3.5, walk 7, jog 12, sprint 18 m); windows in WindowTuningData.
         public const float Gunshot = 100f;
         public const float SuppressedGunshot = 20f;
         /// <summary>A running engine; re-emit every half second or so while it runs.</summary>

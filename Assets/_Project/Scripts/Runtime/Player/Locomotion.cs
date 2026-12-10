@@ -22,11 +22,12 @@ namespace SyntyGame.Player
         public float gravity = 20f;
         [Tooltip("Air time (s) above which landing triggers a heavier compression.")] public float hardLandAirTime = 0.95f;
 
-        [Header("Noise radius (m) of footsteps, for zombies")]
-        public float crouchNoise = 5f;
-        public float walkNoise = 8f;
-        public float runNoise = 9f;
-        public float sprintNoise = 10f;
+        // Noise radius (m) of footsteps, for zombies (Joseph, 2026-12-10: a real gap so gait matters).
+        // Not serialized, so these numbers win over whatever an already-built prefab saved.
+        [System.NonSerialized] public float crouchNoise = 3.5f;
+        [System.NonSerialized] public float walkNoise = 7f;
+        [System.NonSerialized] public float runNoise = 12f;
+        [System.NonSerialized] public float sprintNoise = 18f;
         [Tooltip("Seconds between footstep noise events while moving.")] public float noiseInterval = 0.5f;
     }
 

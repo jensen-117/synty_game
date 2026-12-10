@@ -172,7 +172,12 @@ namespace SyntyGame.Zombies
             float h = Hearing;
             if (d >= radius * h) return; // too far even in the open: skip the wall check
             float loud = Senses.Loudness(d, radius, h, Blockers(at + Vector3.up * 0.5f, ear));
-            if (loud <= 0f || loud < HeardLoudness) return;
+            // Keep the loudest, except that someone else's noise beats a zombie's (a mob banging on a window
+            // mustn't drown out the step inside that the breaker is listening for).
+            bool zombieHeld = HeardSomething && HeardFrom is ZombieBody, zombieNew = source is ZombieBody;
+            if (loud <= 0f) return;
+            if (loud < HeardLoudness && !(zombieHeld && !zombieNew)) return;
+            if (zombieNew && HeardSomething && !zombieHeld) return;
             HeardSomething = true;
             HeardAt = at;
             HeardLoudness = loud;
@@ -269,8 +274,7 @@ namespace SyntyGame.Zombies
             float last = float.NegativeInfinity;
             foreach (float at in dists)
             {
-                if (at - last >= 0.35f) count++;
-                last = at;
+                if (at - last >= 0.35f) { count++; last = at; } // each wall measured from its near face
                 if (count >= 2) break;
             }
             return count;
