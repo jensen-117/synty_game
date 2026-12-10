@@ -24,8 +24,8 @@ namespace SyntyGame.World
         public static readonly float[] BoardSlotY = { 0.98f, 1.45f, 1.92f };
         /// <summary>Boards sit against the inside trim (frame inside face is z -0.136).</summary>
         public const float BoardZ = -0.2f;
-        /// <summary>How far the lower sash moves inside so it slides behind the upper one.</summary>
-        const float SashInset = 0.13f;
+        /// <summary>How far the lower sash moves inside so it slides behind the upper one (sash depth is 0.15 m).</summary>
+        const float SashInset = 0.155f;
         /// <summary>Feet height (insert local y) while going over the sill.</summary>
         const float ClimbY = 0.74f;
 
@@ -133,13 +133,13 @@ namespace SyntyGame.World
 
             var upper = new GameObject("UpperSash").transform;
             upper.SetParent(transform, false);
-            Part(upper, "Bars", parts.upperBars, frameMat);
+            Part(upper, "Frame", parts.upperFrame, frameMat);
             upperGlass = Part(upper, "Glass", parts.upperGlass, glassMat);
 
             lowerSash = new GameObject("LowerSash").transform;
             lowerSash.SetParent(transform, false);
             lowerSashBase = Vector3.zero;
-            Part(lowerSash, "Bars", parts.lowerBars, frameMat);
+            Part(lowerSash, "Frame", parts.lowerFrame, frameMat);
             Part(lowerSash, "Glass", parts.lowerGlass, glassMat);
             lift = parts.Lift;
         }

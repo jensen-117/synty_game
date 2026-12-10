@@ -113,6 +113,7 @@ namespace SyntyGame.World
                         break;
                     }
                     case PieceKind.InteriorCorner: if (kit.interiorCorner != null) Place(kit.interiorCorner, inner, instantiate, pos, pc.yaw); break;
+                    case PieceKind.InteriorWallCap: if (kit.interiorWallCap != null) Place(kit.interiorWallCap, inner, instantiate, pos, pc.yaw); break;
                     case PieceKind.RoofGutter: Place(kit.roofGutter, roof, instantiate, pos, pc.yaw); break;
                     case PieceKind.RoofHip: Place(kit.roofHipCorner, roof, instantiate, pos, pc.yaw); break;
                     case PieceKind.RoofRidgeEnd: Place(kit.roofRidgeEnd, roof, instantiate, pos, pc.yaw); break;

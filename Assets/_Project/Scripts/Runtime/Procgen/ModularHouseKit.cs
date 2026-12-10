@@ -43,6 +43,8 @@ namespace SyntyGame.World
         public GameObject interiorDoorWall;
         [Tooltip("SM_Bld_House_InteriorWall_Corner_01, a 0.2 m post that fills the outer corner where two walls meet in an L.")]
         public GameObject interiorCorner;
+        [Tooltip("SM_Bld_House_InteriorWall_Cap_01, the 0.26 m end piece on a wall that stops in the open (the stair's back wall).")]
+        public GameObject interiorWallCap;
 
         [Header("Roof")]
         [Tooltip("SM_Bld_House_Roof_Angled_Gutter_01")]
@@ -152,7 +154,7 @@ namespace SyntyGame.World
 
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
         public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
-                                          railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null;
+                                          railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null || interiorWallCap == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

@@ -196,6 +196,7 @@ namespace SyntyGame.Editor.Procgen
             kit.interiorWalls = Prefabs("SM_Bld_House_InteriorWall_01", "SM_Bld_House_InteriorWall_02", "SM_Bld_House_InteriorWall_03");
             kit.interiorDoorWall = FindPrefab("SM_Bld_House_InteriorWall_Door_01");
             kit.interiorCorner = FindPrefab("SM_Bld_House_InteriorWall_Corner_01");
+            kit.interiorWallCap = FindPrefab("SM_Bld_House_InteriorWall_Cap_01");
             kit.roofGutter = FindPrefab("SM_Bld_House_Roof_Angled_Gutter_01");
             kit.roofHipCorner = FindPrefab("SM_Bld_House_Roof_End_03");
             kit.roofRidgeEnd = FindPrefab("SM_Bld_House_Roof_Angled_Cap_Short_02");
@@ -271,6 +272,7 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.railPost, "SM_Bld_House_Interior_StairsRail_Post_01");
             Fill(ref kit.floorFiller, "SM_Bld_House_InteriorWall_UpperFloorFiller_01");
             Fill(ref kit.windowBoard, "SM_Gen_Prop_Plank_01");
+            Fill(ref kit.interiorWallCap, "SM_Bld_House_InteriorWall_Cap_01");
             // Floor materials: Town's own atlas variants. Replaces the overlay tiles an earlier version generated.
             bool Generated(Material m) => m != null && AssetDatabase.GetAssetPath(m).StartsWith("Assets/_Project/Materials/Floors");
             if (kit.bathroomFloor == null || kit.kitchenFloor == null || Generated(kit.bathroomFloor) || Generated(kit.kitchenFloor))

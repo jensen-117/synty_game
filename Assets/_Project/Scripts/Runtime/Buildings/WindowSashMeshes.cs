@@ -5,19 +5,19 @@ using UnityEngine;
 namespace SyntyGame.World
 {
     /// <summary>
-    /// Cuts a Town window insert into a fixed surround and an upper and lower sash (bars and glass separately), using
+    /// Cuts a Town window insert into a fixed surround and an upper and lower sash (sash frame and glass separately), using
     /// <see cref="SashSplitter"/>. Results are cached per frame/glass mesh pair, so every window of a kind shares them.
     /// Town's FBX meshes are imported without Read/Write; the Editor can still read them, a player build can't, so
     /// outside the Editor this returns null and the window falls back to sliding the original glass pane.
     /// </summary>
     public class WindowSashMeshes
     {
-        public Mesh surround, upperBars, lowerBars, upperGlass, lowerGlass;
-        /// <summary>Glass rectangle in the insert's local space.</summary>
-        public SashSplitter.Rect glass;
-        public float CutY => glass.MidY;
-        /// <summary>How far the lower sash rises when open: half the glass height.</summary>
-        public float Lift => glass.MidY - glass.y0;
+        public Mesh surround, upperFrame, lowerFrame, upperGlass, lowerGlass;
+        /// <summary>Glass and sash rectangles in the insert's local space.</summary>
+        public SashSplitter.Rect glass, sash;
+        public float CutY => sash.MidY;
+        /// <summary>How far the lower sash rises when open: half the sash height, so it ends up over the upper one.</summary>
+        public float Lift => sash.MidY - sash.y0;
 
         static readonly Dictionary<(Mesh, Mesh), WindowSashMeshes> cache = new Dictionary<(Mesh, Mesh), WindowSashMeshes>();
 
@@ -33,13 +33,15 @@ namespace SyntyGame.World
                 var gv = Read(glassMesh, glassToFrame, out var gt);
                 if (fv.Count == 0 || gv.Count == 0) return null;
                 var r = new WindowSashMeshes { glass = SashSplitter.Bounds(gv) };
+                float glassZ = SashSplitter.MeanZ(gv);
+                r.sash = SashSplitter.SashBounds(fv, ft, r.glass, glassZ);
                 var surround = new SplitMesh(); var ub = new SplitMesh(); var lb = new SplitMesh();
-                SashSplitter.SplitFrame(fv, ft, r.glass, r.CutY, surround, ub, lb);
+                SashSplitter.SplitFrame(fv, ft, r.glass, glassZ, r.CutY, surround, ub, lb);
                 var ug = new SplitMesh(); var lg = new SplitMesh();
                 SashSplitter.SplitAll(gv, gt, r.CutY, ug, lg);
                 r.surround = Build(surround, frame.name + "_Surround");
-                r.upperBars = Build(ub, frame.name + "_UpperBars");
-                r.lowerBars = Build(lb, frame.name + "_LowerBars");
+                r.upperFrame = Build(ub, frame.name + "_UpperSash");
+                r.lowerFrame = Build(lb, frame.name + "_LowerSash");
                 r.upperGlass = Build(ug, glassMesh.name + "_Upper");
                 r.lowerGlass = Build(lg, glassMesh.name + "_Lower");
                 cache[(frame, glassMesh)] = r;
