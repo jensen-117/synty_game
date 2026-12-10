@@ -8,7 +8,8 @@ namespace SyntyGame
 {
     /// <summary>
     /// Throwaway walk / fly camera for looking around generated maps in Play mode.
-    /// Spawns itself automatically when the scene has a NeighborhoodBuilder and no DebugWalkCamera.
+    /// <see cref="PlayerSpawner"/> spawns it when there's no survivor prefab; with one, F1 swaps the survivor for
+    /// this camera and back (the survivor reappears where you left the camera).
     ///
     /// Controls: click to capture the mouse (Esc releases), WASD move, Shift run, Space jump,
     /// E uses the door or window you're looking at (tap or hold, as the prompt says), B boards a window up,
@@ -37,13 +38,10 @@ namespace SyntyGame
         public float reach = 2.5f;
         [Tooltip("Placeholder inventory: planks for boarding windows.")]
         public int planks = 12;
-        const float TapWindow = 0.25f;
-        readonly List<InteractAction> actions = new List<InteractAction>();
-        Component target;
-        KeyCode heldKey = KeyCode.None;
-        float heldTime;
-        bool heldDone;
-        Component heldTarget;
+        readonly InteractionDriver interaction = new InteractionDriver();
+
+        /// <summary>Set by whoever swapped this camera in; F1 calls it to swap back.</summary>
+        public System.Action onExit;
 
         // Climbing through a window
         Vector3[] climbPath;
@@ -55,29 +53,12 @@ namespace SyntyGame
         bool touring;
         float tourDistance;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void AutoSpawn()
+        /// <summary>Creates the debug camera with its feet at <paramref name="feet"/>.</summary>
+        public static DebugWalkCamera Spawn(Vector3 feet, Quaternion rotation)
         {
-            if (FindFirstObjectByType<DebugWalkCamera>() != null) return;
-            var builder = FindFirstObjectByType<NeighborhoodBuilder>();
-            if (builder == null) return;
-
-            // Start on the main street near its south end, looking north.
-            var spawn = builder.transform.position + new Vector3(0, 1f, 0);
-            var layout = builder.layoutAsset != null ? builder.layoutAsset.layout : null;
-            if (layout != null && layout.roads != null)
-            {
-                foreach (var r in layout.roads)
-                {
-                    if (r.kind != RoadKind.Main) continue;
-                    spawn = builder.transform.TransformPoint(new Vector3(r.rect.Center.x, 1f, r.rect.zMin + 15f));
-                    break;
-                }
-            }
-
             var go = new GameObject("DebugWalkCamera");
-            go.transform.SetPositionAndRotation(spawn, Quaternion.LookRotation(builder.transform.forward));
-            go.AddComponent<DebugWalkCamera>();
+            go.transform.SetPositionAndRotation(feet, rotation);
+            return go.AddComponent<DebugWalkCamera>();
         }
 
         void Awake()
@@ -107,6 +88,7 @@ namespace SyntyGame
 
         void Update()
         {
+            if (onExit != null && Input.GetKeyDown(KeyCode.F1)) { onExit(); return; }
             if (Input.GetKeyDown(KeyCode.T)) ToggleTour();
             if (Input.GetKeyDown(KeyCode.Alpha1)) tourSpeed = 6f;
             if (Input.GetKeyDown(KeyCode.Alpha2)) tourSpeed = 12f;
@@ -127,7 +109,7 @@ namespace SyntyGame
             if (climbPath != null) { UpdateClimb(); return; }
 
             if (Input.GetKeyDown(KeyCode.F)) { flying = !flying; verticalVelocity = 0; }
-            if (!flying) UpdateInteraction(); else { target = null; actions.Clear(); }
+            if (!flying) UpdateInteraction(); else interaction.Clear();
             if (climbPath != null) return; // an action just started a climb: the controller is off this frame
 
             var input = new Vector3(
@@ -205,72 +187,9 @@ namespace SyntyGame
         /// <summary>Finds what the camera is aimed at and runs tap / hold actions on it.</summary>
         void UpdateInteraction()
         {
-            target = FindTarget();
-            actions.Clear();
-            if (target is IInteractable it) it.GetActions(this, actions);
-
-            if (target is IHittable hittable && Input.GetKeyDown(KeyCode.H))
-            {
-                int times = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 25 : 1;
-                for (int i = 0; i < times; i++) hittable.TakeHit(1, cam.position);
-            }
-
-            foreach (var key in new[] { KeyCode.E, KeyCode.B, KeyCode.P })
-            {
-                InteractAction? tap = null, hold = null;
-                foreach (var a in actions)
-                {
-                    if (a.key != key || a.blockedReason != null) continue;
-                    if (a.holdSeconds > 0f) { if (hold == null) hold = a; }
-                    else if (tap == null) tap = a;
-                }
-                if (Input.GetKeyDown(key))
-                {
-                    heldKey = key; heldTime = 0f; heldDone = false; heldTarget = target;
-                    if (hold == null && tap != null) { tap.Value.run(this); heldDone = true; }
-                }
-                if (heldKey != key) continue;
-                if (Input.GetKey(key) && !heldDone)
-                {
-                    if (target != heldTarget || hold == null) { if (target != heldTarget) heldDone = true; }
-                    else
-                    {
-                        heldTime += Time.deltaTime;
-                        if (heldTime >= hold.Value.holdSeconds) { hold.Value.run(this); heldDone = true; }
-                    }
-                }
-                if (Input.GetKeyUp(key))
-                {
-                    if (!heldDone && tap != null && heldTime < TapWindow && target == heldTarget) tap.Value.run(this);
-                    heldKey = KeyCode.None;
-                }
-            }
-        }
-
-        /// <summary>The interactable or hittable under the crosshair: the first one a short ray meets before a solid surface.</summary>
-        Component FindTarget()
-        {
-            var hits = Physics.RaycastAll(cam.position, cam.forward, reach, ~0, QueryTriggerInteraction.Collide);
-            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-            foreach (var h in hits)
-            {
-                if (h.collider is CharacterController) continue;
-                var found = (Component)h.collider.GetComponentInParent<IInteractable>() ?? h.collider.GetComponentInParent<IHittable>() as Component;
-                if (found != null) return found;
-                if (!h.collider.isTrigger) break;
-            }
-            // Door frames have no colliders of their own: fall back to the nearest door just ahead.
-            ModularDoor best = null;
-            float bestDist = float.MaxValue;
-            foreach (var c in Physics.OverlapSphere(cam.position + cam.forward * 1f, 1.2f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                var d = c.GetComponentInParent<ModularDoor>();
-                if (d == null) d = c.GetComponentInChildren<ModularDoor>();
-                if (d == null) continue;
-                float dist = (d.transform.position - cam.position).sqrMagnitude;
-                if (dist < bestDist) { bestDist = dist; best = d; }
-            }
-            return best;
+            var target = InteractionDriver.FindAlongRay(new Ray(cam.position, cam.forward), reach, cam.position, reach, transform, out var point);
+            if (target == null) target = InteractionDriver.NearestDoor(cam.position + cam.forward * 1f, 1.2f, cam.position, out point);
+            interaction.Tick(this, target, point, cam.position);
         }
 
         void ToggleTour()
@@ -370,7 +289,7 @@ namespace SyntyGame
             GUI.Label(new Rect(10, 10, 600, 22),
                 Cursor.lockState == CursorLockMode.Locked
                     ? (touring ? "FLY-THROUGH  |  T stop, 1/2/3 speed"
-                               : $"{(flying ? "FLY" : "WALK")}  |  WASD move, Shift run, Space jump, F fly{(flying ? ", Q/E down/up" : "")}, T fly-through, Esc release mouse")
+                               : $"{(flying ? "FLY" : "WALK")}  |  WASD move, Shift run, Space jump, F fly{(flying ? ", Q/E down/up" : "")}, T fly-through{(onExit != null ? ", F1 back to survivor" : "")}, Esc release mouse")
                     : (touring ? "FLY-THROUGH  |  T stop, 1/2/3 speed" : "Click to look around, T for a fly-through"));
         }
     
@@ -379,29 +298,7 @@ namespace SyntyGame
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             GUI.Label(new Rect(centre.x - 4, centre.y - 10, 20, 20), "+");
             GUI.Label(new Rect(10, 30, 300, 22), $"Planks: {planks}");
-            if (target == null) return;
-            float y = centre.y + 30;
-            if (target is IInteractable it && it.Status != null) { GUI.Label(new Rect(centre.x - 200, y, 400, 22), it.Status); y += 22; }
-            foreach (var a in actions)
-            {
-                string hold = a.holdSeconds > 0f ? " (hold)" : "";
-                string text = a.blockedReason != null ? $"[{a.key}] {a.label}: {a.blockedReason}" : $"[{a.key}] {a.label}{hold}";
-                GUI.Label(new Rect(centre.x - 200, y, 400, 22), text);
-                y += 20;
-            }
-            if (target is IHittable) { GUI.Label(new Rect(centre.x - 200, y, 400, 22), "[H] Hit (Shift+H: 25 hits)"); y += 20; }
-
-            // Hold progress
-            if (heldKey != KeyCode.None && !heldDone)
-                foreach (var a in actions)
-                {
-                    if (a.key != heldKey || a.holdSeconds <= 0f || a.blockedReason != null) continue;
-                    float k = Mathf.Clamp01(heldTime / a.holdSeconds);
-                    var bar = new Rect(centre.x - 100, centre.y + 14, 200, 8);
-                    GUI.Box(bar, GUIContent.none);
-                    GUI.Box(new Rect(bar.x, bar.y, bar.width * k, bar.height), GUIContent.none);
-                    break;
-                }
+            interaction.DrawPrompts(centre);
         }
     }
 }
