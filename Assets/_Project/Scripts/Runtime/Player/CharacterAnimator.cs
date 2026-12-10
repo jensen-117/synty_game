@@ -39,6 +39,10 @@ namespace SyntyGame.Player
         public static readonly int JumpPendingParam = Animator.StringToHash("JumpPending");
         public static readonly int LandTrigger = Animator.StringToHash("Land");
         public static readonly int HardLandParam = Animator.StringToHash("HardLand");
+        public static readonly int TravTrigger = Animator.StringToHash("Trav");
+        public static readonly int TravAnimParam = Animator.StringToHash("TravAnim");
+        public static readonly int TravSpeedParam = Animator.StringToHash("TravSpeed");
+        public static readonly int TraversingParam = Animator.StringToHash("Traversing");
         public static readonly int JumpPhaseParam = Animator.StringToHash("JumpPhase");
         public static readonly int InJumpParam = Animator.StringToHash("InJump");
         public static readonly int JumpOvertimeParam = Animator.StringToHash("JumpOvertime");
@@ -83,6 +87,7 @@ namespace SyntyGame.Player
         {
             if (survivor == null) return;
             survivor.ClimbStarted += OnClimbStarted;
+            survivor.TraversalSegmentStarted += OnTraversalSegment;
             survivor.JumpStarted += OnJumpStarted;
             survivor.Landed += OnLanded;
             survivor.Used += OnUsed;
@@ -92,6 +97,7 @@ namespace SyntyGame.Player
         {
             if (survivor == null) return;
             survivor.ClimbStarted -= OnClimbStarted;
+            survivor.TraversalSegmentStarted -= OnTraversalSegment;
             survivor.JumpStarted -= OnJumpStarted;
             survivor.Landed -= OnLanded;
             survivor.Used -= OnUsed;
@@ -103,6 +109,20 @@ namespace SyntyGame.Player
             animator.SetBool(ClimbingParam, true);
             animator.SetFloat(ClimbSpeedParam, climbClipLength / Mathf.Max(0.2f, survivor.ClimbSeconds));
             animator.SetTrigger(ClimbTrigger);
+        }
+
+        void OnTraversalSegment(TraversalAnim anim, float seconds)
+        {
+            reachT = -1f;
+            if (jumpActive) EndJump();
+            if (anim == TraversalAnim.None) return;
+            var t = survivor.traversal;
+            float len = anim == TraversalAnim.Vault ? t.vaultLength : anim == TraversalAnim.JumpToHang ? t.jumpToHangLength
+                      : anim == TraversalAnim.PullUp ? t.pullUpLength : t.dropLength;
+            animator.SetBool(TraversingParam, true);
+            animator.SetInteger(TravAnimParam, (int)anim);
+            animator.SetFloat(TravSpeedParam, len / Mathf.Max(0.05f, seconds));
+            animator.SetTrigger(TravTrigger);
         }
 
         void OnJumpStarted(int kind)
@@ -193,7 +213,8 @@ namespace SyntyGame.Player
             animator.SetFloat(MoveZ, blend.y, moveDamping, dt);
             animator.SetBool(CrouchedParam, survivor.Crouched);
             animator.SetBool(GroundedParam, survivor.Grounded || survivor.Climbing);
-            animator.SetBool(ClimbingParam, survivor.Climbing);
+            animator.SetBool(ClimbingParam, survivor.Climbing && !survivor.Traversing);
+            animator.SetBool(TraversingParam, survivor.Traversing);
             animator.SetBool(JumpPendingParam, survivor.JumpPending);
             animator.SetFloat(AirTimeParam, survivor.Climbing ? 0f : survivor.AirTime);
             if (jumpActive && !survivor.Climbing) UpdateJump(dt);

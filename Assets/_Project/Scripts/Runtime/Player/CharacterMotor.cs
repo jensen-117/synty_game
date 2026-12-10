@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SyntyGame.Interaction;
 using UnityEngine;
 
@@ -31,6 +32,7 @@ namespace SyntyGame.Player
     public class CharacterMotor : MonoBehaviour, IInteractor
     {
         public LocomotionTuning tuning = new LocomotionTuning();
+        public TraversalTuning traversal = new TraversalTuning();
         [Tooltip("Placeholder inventory: planks for boarding windows.")]
         public int planks = 12;
 
@@ -43,7 +45,9 @@ namespace SyntyGame.Player
         public bool Grounded { get; private set; } = true;
         public float AirTime { get; private set; }
         public Vector3 Velocity { get; private set; }
-        public bool Climbing => climbPath != null;
+        public bool Climbing => climbPath != null || Traversing;
+        /// <summary>Going up and over something (vault, or jump-hang-pull-up-drop).</summary>
+        public bool Traversing => travSegs != null;
         public bool JumpPending => jumpTimer > 0f;
         /// <summary>Which jump is under way: 0 standing, 1 running, 2 sprinting.</summary>
         public int JumpKind => pendingJumpKind;
@@ -62,6 +66,8 @@ namespace SyntyGame.Player
         /// <summary>Chest height point, where reach is measured from.</summary>
         public Vector3 Chest => transform.position + Vector3.up * (Crouched ? 0.9f : 1.3f);
 
+        /// <summary>Raised at the start of each up-and-over segment: which clip, over how many seconds.</summary>
+        public event System.Action<TraversalAnim, float> TraversalSegmentStarted;
         /// <summary>Raised when a climb starts (the animator plays the climb clip).</summary>
         public event System.Action ClimbStarted;
         /// <summary>Raised when a jump begins its anticipation crouch (0 = standing, 1 = running, 2 = sprinting).</summary>
@@ -83,6 +89,9 @@ namespace SyntyGame.Player
         float faceTargetTimer;
         float noiseTimer;
         Vector3[] climbPath;
+        List<TraversalSegment> travSegs;
+        int travIndex;
+        float travT;
         float climbT, climbSeconds;
 
         void Awake()
@@ -100,6 +109,7 @@ namespace SyntyGame.Player
 
         void Update()
         {
+            if (travSegs != null) { UpdateTraversal(); return; }
             if (climbPath != null) { UpdateClimb(); return; }
             var c = command;
 
@@ -170,6 +180,11 @@ namespace SyntyGame.Player
                     if (jumpTimer <= 0f) LaunchJump(pendingJumpKind);
                 }
             }
+            else if (c.jump && coyoteTimer > 0f && !Crouched && TryTraverse(flat))
+            {
+                command.jump = false;
+                return;
+            }
             else if (c.jump && coyoteTimer > 0f && !Crouched)
             {
                 pendingJumpKind = Gait == Gait.Sprint ? 2 : planar.sqrMagnitude > 0.5f ? 1 : 0;
@@ -204,6 +219,62 @@ namespace SyntyGame.Player
 
             EmitFootstepNoise();
             if (transform.position.y < -50f) Teleport(transform.position + Vector3.up * 60f, transform.rotation); // fell through the world
+        }
+
+        // ------------------------------------------------------------------ Up and over
+
+        /// <summary>
+        /// Space in front of a fence, wall, car or crate: vault it if it's low and thin, otherwise jump, hang,
+        /// pull up, and drop down the far side (or stay on top if it's deep). Looks along the way we're moving,
+        /// or the way we face when standing still. False if there's nothing climbable within reach.
+        /// </summary>
+        public bool TryTraverse(Vector3 moveDir)
+        {
+            var dir = moveDir.sqrMagnitude > 0.01f ? moveDir : transform.forward;
+            if (!Traversal.Find(transform.position, dir, traversal, transform, out var o)) return false;
+            travSegs = Traversal.Plan(transform.position, o, traversal);
+            travIndex = -1;
+            controller.enabled = false;
+            Crouched = false;
+            SetHeight(StandHeight);
+            planar = Vector3.zero;
+            verticalVelocity = 0f;
+            Velocity = Vector3.zero;
+            Aiming = false;
+            jumpTimer = 0f;
+            JumpAirborne = false;
+            transform.rotation = Quaternion.LookRotation(o.dir);
+            NextSegment();
+            return true;
+        }
+
+        void NextSegment()
+        {
+            travIndex++;
+            travT = 0f;
+            if (travIndex >= travSegs.Count) { EndTraversal(); return; }
+            var s = travSegs[travIndex];
+            TraversalSegmentStarted?.Invoke(s.anim, s.seconds);
+        }
+
+        void UpdateTraversal()
+        {
+            var s = travSegs[travIndex];
+            travT = Mathf.Min(1f, travT + Time.deltaTime / Mathf.Max(0.05f, s.seconds));
+            var p = Vector3.Lerp(s.from, s.to, travT);
+            p.y = Mathf.Lerp(s.from.y, s.to.y, Mathf.SmoothStep(0f, 1f, travT));
+            transform.position = p;
+            if (travT >= 1f) NextSegment();
+        }
+
+        void EndTraversal()
+        {
+            travSegs = null;
+            controller.enabled = true;
+            Grounded = true;
+            AirTime = 0f;
+            peakAirTime = 0f;
+            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait.Run, tuning)); // climbing isn't quiet
         }
 
         void LaunchJump(int kind)
@@ -254,6 +325,7 @@ namespace SyntyGame.Player
         public void Teleport(Vector3 feet, Quaternion rotation)
         {
             climbPath = null; // a teleport ends any climb in progress
+            travSegs = null;
             jumpTimer = 0f;
             JumpAirborne = false;
             faceTargetTimer = 0f;

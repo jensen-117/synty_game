@@ -8,8 +8,8 @@ namespace SyntyGame.Player
     /// and drives the <see cref="CharacterMotor"/> body (the same body NPCs will use with an AI brain). Also runs
     /// door / window actions for whatever's under the crosshair and draws the HUD.
     ///
-    /// Controls: click to capture the mouse (Esc releases). WASD move (camera-relative), Shift sprint, Alt walk,
-    /// C or Ctrl crouch toggle, Space jump, right mouse aim (tight over-the-shoulder, body faces the crosshair,
+    /// Controls: click to capture the mouse (Esc releases). WASD move (camera-relative), Shift sprint,
+    /// V toggles walk/run, Alt flips it while held, C or Ctrl crouch toggle, Space jump (or vault / climb what's in front), right mouse aim (tight over-the-shoulder, body faces the crosshair,
     /// walk speed), Q swap shoulder, E/B/P/H use what's under the crosshair within reach, F1 swap to the debug
     /// walk / fly camera and back. Uses the legacy Input Manager, like the rest of the project.
     /// </summary>
@@ -27,6 +27,8 @@ namespace SyntyGame.Player
         ShoulderCamera shoulderCam;
         readonly InteractionDriver interaction = new InteractionDriver();
         bool wantCrouch;
+        [Tooltip("Default movement when not sprinting: walk (quiet) or run. V toggles it.")]
+        public bool walkByDefault;
         DebugWalkCamera debugCam;
 
         void Awake()
@@ -64,6 +66,7 @@ namespace SyntyGame.Player
             input = Vector2.ClampMagnitude(input, 1f);
 
             if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.LeftControl)) wantCrouch = !wantCrouch;
+            if (Input.GetKeyDown(KeyCode.V)) walkByDefault = !walkByDefault;
             bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (sprint && input.sqrMagnitude > 0.01f) wantCrouch = false; // sprinting stands you up
             bool aim = locked && Input.GetMouseButton(1) && !motor.Climbing;
@@ -71,7 +74,7 @@ namespace SyntyGame.Player
             motor.Drive(new MotorCommand
             {
                 move = Locomotion.CameraRelative(input, shoulderCam.Yaw),
-                walk = Input.GetKey(KeyCode.LeftAlt),
+                walk = walkByDefault != Input.GetKey(KeyCode.LeftAlt), // Alt flips it while held
                 sprint = sprint,
                 aim = aim,
                 jump = locked && Input.GetKeyDown(KeyCode.Space),
@@ -124,10 +127,10 @@ namespace SyntyGame.Player
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             bool locked = Cursor.lockState == CursorLockMode.Locked;
             GUI.Label(new Rect(10, 10, 1000, 22), locked
-                ? "WASD move, Shift sprint, Alt walk, C crouch, Space jump, RMB aim, Q shoulder, E use, F1 debug camera, Esc release mouse"
+                ? "WASD move, V walk/run, Shift sprint, C crouch, Space jump/climb, RMB aim, Q shoulder, E use, F1 debug camera, Esc release mouse"
                 : "Click to play");
             if (!locked) return;
-            GUI.Label(new Rect(10, 30, 400, 22), $"Planks: {motor.planks}   {motor.Gait}{(motor.Aiming ? "  AIM" : "")}");
+            GUI.Label(new Rect(10, 30, 400, 22), $"Planks: {motor.planks}   {(walkByDefault ? "Walk" : "Run")} mode   {motor.Gait}{(motor.Aiming ? "  AIM" : "")}");
             GUI.Label(new Rect(centre.x - 4, centre.y - 10, 20, 20), motor.Aiming ? "+" : "·");
             interaction.DrawPrompts(centre);
         }

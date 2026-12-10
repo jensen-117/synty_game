@@ -38,9 +38,10 @@ namespace SyntyGame.Player
         {
             if (input.sqrMagnitude < 0.01f) return crouched ? Gait.Crouch : Gait.Idle;
             if (crouched) return Gait.Crouch;
-            if (aiming || walkHeld) return Gait.Walk;
-            // Sprint only when mostly moving forwards.
+            if (aiming) return Gait.Walk;
+            // Shift sprints from walk or run, only when mostly moving forwards.
             if (sprintHeld && input.y > 0.5f && Mathf.Abs(input.x) < 0.75f) return Gait.Sprint;
+            if (walkHeld) return Gait.Walk;
             return Gait.Run;
         }
 

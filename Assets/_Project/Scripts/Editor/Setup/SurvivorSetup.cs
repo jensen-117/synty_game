@@ -41,6 +41,8 @@ namespace SyntyGame.Editor.Setup
         const string LocomotionZip = "ANIMATION_Base_Locomotion_SourceFiles_v3.zip";
         const string ClimbFbx = "X Bot@Climbing(Through Window).fbx";
         const string VaultFbx = "X Bot@Vault Over Box.fbx";
+        // Up-and-over for tall fences and walls (Mixamo, In Place off, X Bot): jump up to hang, pull up, drop down.
+        const string HangFbx = "X Bot@Jump To Hang.fbx", PullUpFbx = "X Bot@Braced Hang To Crouch.fbx", DropFbx = "X Bot@Jumping Down (A).fbx";
 
         static readonly string[] Directions = { "FwdStrafeF", "FwdStrafeFL", "FwdStrafeFR", "FwdStrafeL", "FwdStrafeR", "BckStrafeB", "BckStrafeBL", "BckStrafeBR" };
 
@@ -189,7 +191,8 @@ namespace SyntyGame.Editor.Setup
                 MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpRun), false),
                 MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpSprint), false),
             };
-            BuildPrefab(survivorPrefab, controller, climbLength, jumps);
+            var trav = MeasureTraversal(survivorPrefab, clipPaths);
+            BuildPrefab(survivorPrefab, controller, climbLength, jumps, trav);
 
             // 5. Pose & diagnostic checks
             CapturePoses(clipPaths);
@@ -210,7 +213,7 @@ namespace SyntyGame.Editor.Setup
 
         class ClipSet
         {
-            public string idle, crouchIdle, fallShort, fallLarge, sprint, jumpIdle, jumpRun, jumpSprint, landSoft, landHard, climb, vault;
+            public string idle, crouchIdle, fallShort, fallLarge, sprint, jumpIdle, jumpRun, jumpSprint, landSoft, landHard, climb, vault, hang, pullUp, drop;
             public readonly Dictionary<string, string> walk = new Dictionary<string, string>(), run = new Dictionary<string, string>(), crouch = new Dictionary<string, string>();
         }
 
@@ -272,6 +275,20 @@ namespace SyntyGame.Editor.Setup
             if (!File.Exists(vaultDst) && File.Exists(vaultSrc)) File.Copy(vaultSrc, vaultDst);
             set.climb = File.Exists(climbDst) ? climbDst : null;
             set.vault = File.Exists(vaultDst) ? vaultDst : null;
+            EnsureFolder($"{ClipFolder}/Mixamo/Traversal");
+            string Trav(string fbx)
+            {
+                string src = Path.Combine(o.syntyGame, fbx), dstPath = $"{ClipFolder}/Mixamo/Traversal/{fbx}";
+                if (!File.Exists(dstPath))
+                {
+                    if (File.Exists(src)) File.Copy(src, dstPath);
+                    else { Debug.LogWarning($"[Survivor] {fbx} not found in {o.syntyGame}: tall-fence climbs will be missing that part."); return null; }
+                }
+                return dstPath;
+            }
+            set.hang = Trav(HangFbx);
+            set.pullUp = Trav(PullUpFbx);
+            set.drop = Trav(DropFbx);
             Debug.Log($"[Survivor] {wanted.Count} locomotion clips in {dst}");
             return set;
         }
@@ -302,6 +319,10 @@ namespace SyntyGame.Editor.Setup
             ctrl.AddParameter("Land", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("HardLand", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("JumpPhase", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Trav", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("TravAnim", AnimatorControllerParameterType.Int);
+            ctrl.AddParameter("TravSpeed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Traversing", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("InJump", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("JumpOvertime", AnimatorControllerParameterType.Bool);
             var gp = ctrl.parameters;
@@ -449,6 +470,28 @@ namespace SyntyGame.Editor.Setup
                 lToJump1.AddCondition(AnimatorConditionMode.Greater, 0, "JumpKind");
             }
 
+            // Up and over (CharacterMotor.TryTraverse): one state per clip, each started by Trav + TravAnim, sped to
+            // fit the segment, and back to standing when the motor says it's over.
+            void TravState(string name, string clipPath, TraversalAnim anim)
+            {
+                var clip = LoadClip(clipPath);
+                if (clip == null) return;
+                var st = sm.AddState(name);
+                st.motion = clip;
+                st.speedParameterActive = true;
+                st.speedParameter = "TravSpeed";
+                var into = sm.AddAnyStateTransition(st);
+                into.duration = 0.1f;
+                into.canTransitionToSelf = false;
+                into.AddCondition(AnimatorConditionMode.If, 0, "Trav");
+                into.AddCondition(AnimatorConditionMode.Equals, (int)anim, "TravAnim");
+                Transition(st, stand, 0.15f).AddCondition(AnimatorConditionMode.IfNot, 0, "Traversing");
+            }
+            TravState("TravVault", set.vault, TraversalAnim.Vault);
+            TravState("TravHang", set.hang, TraversalAnim.JumpToHang);
+            TravState("TravPullUp", set.pullUp, TraversalAnim.PullUp);
+            TravState("TravDrop", set.drop, TraversalAnim.DropDown);
+
             // Window climb from anywhere, synced with motor.Climbing so the clip never lingers or cuts early
             var toClimb = sm.AddAnyStateTransition(climb);
             toClimb.duration = 0.12f;
@@ -595,15 +638,61 @@ namespace SyntyGame.Editor.Setup
             return prof;
         }
 
+        // ------------------------------------------------------------------ 3c. Up-and-over measurement
+
+        /// <summary>
+        /// Clip lengths, and where the hands and feet sit (above the feet transform) at the start and end of the
+        /// hang, pull-up and drop clips, so the motor can put the hands on the top edge and the feet on the ground.
+        /// </summary>
+        static TraversalTuning MeasureTraversal(GameObject survivorPrefab, ClipSet set)
+        {
+            var t = new TraversalTuning();
+            var vault = LoadClip(set.vault);
+            if (vault != null) t.vaultLength = vault.length;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(survivorPrefab);
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var anim = go.GetComponentInChildren<Animator>();
+                var hands = new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand }.Select(anim.GetBoneTransform).Where(b => b != null).ToArray();
+                var feet = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes }
+                    .Select(anim.GetBoneTransform).Where(b => b != null).ToArray();
+                (float hands, float feet) At(AnimationClip c, float time)
+                {
+                    AnimationMode.BeginSampling();
+                    AnimationMode.SampleAnimationClip(anim.gameObject, c, time);
+                    AnimationMode.EndSampling();
+                    // Relative to the animated object, in case sampling moved it by the clip's root motion.
+                    float baseY = anim.transform.position.y;
+                    return (hands.Length > 0 ? hands.Max(b => b.position.y) - baseY : 2f, feet.Length > 0 ? feet.Min(b => b.position.y) - baseY : 0f);
+                }
+                var hang = LoadClip(set.hang);
+                if (hang != null) { t.jumpToHangLength = hang.length; t.hangHands = At(hang, hang.length).hands; }
+                var pull = LoadClip(set.pullUp);
+                if (pull != null) { t.pullUpLength = pull.length; t.pullUpHandsStart = At(pull, 0f).hands; t.pullUpFeetEnd = At(pull, pull.length).feet; }
+                var drop = LoadClip(set.drop);
+                if (drop != null) { t.dropLength = drop.length; t.dropFeetStart = At(drop, 0f).feet; t.dropFeetEnd = At(drop, drop.length).feet; }
+            }
+            finally
+            {
+                AnimationMode.StopAnimationMode();
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+            Debug.Log($"[Survivor] Up-and-over: vault {t.vaultLength:F2}s, hang {t.jumpToHangLength:F2}s (hands {t.hangHands:F2} m), " +
+                      $"pull-up {t.pullUpLength:F2}s (hands {t.pullUpHandsStart:F2} -> feet {t.pullUpFeetEnd:F2} m), drop {t.dropLength:F2}s (feet {t.dropFeetStart:F2} -> {t.dropFeetEnd:F2} m)");
+            return t;
+        }
+
         // ------------------------------------------------------------------ 4. Prefab
 
-        static void BuildPrefab(GameObject survivorPrefab, AnimatorController controller, float climbLength, JumpProfile[] jumps)
+        static void BuildPrefab(GameObject survivorPrefab, AnimatorController controller, float climbLength, JumpProfile[] jumps, TraversalTuning trav)
         {
             var root = new GameObject(PlayerSpawner.SurvivorResource);
             try
             {
                 root.AddComponent<CharacterController>();
-                root.AddComponent<CharacterMotor>();
+                root.AddComponent<CharacterMotor>().traversal = trav;
                 root.AddComponent<PlayerController>();
                 var model = (GameObject)PrefabUtility.InstantiatePrefab(survivorPrefab, root.transform);
                 model.transform.localPosition = Vector3.zero;
@@ -829,6 +918,7 @@ namespace SyntyGame.Editor.Setup
         bool Ours => assetPath.StartsWith(SurvivorSetup.ClipFolder + "/");
         bool IsClimb => assetPath.Contains("/Mixamo/");
         bool IsVault => assetPath.Contains("Vault Over Box");
+        bool IsTraversal => assetPath.Contains("/Traversal/");
         bool IsOneShot => IsClimb || assetPath.Contains("_Jump_") || assetPath.Contains("_Land_");
 
         static Avatar ResolveSidekickAvatar()
@@ -880,7 +970,9 @@ namespace SyntyGame.Editor.Setup
                 c.loopTime = !oneShot;
                 c.lockRootRotation = true;
                 c.keepOriginalOrientation = true;
-                c.lockRootHeightY = true;
+                // Up-and-over clips leave their height out of the pose: the motor places the body (hands on the top
+                // edge, feet on the ground) from the measured anchors.
+                c.lockRootHeightY = !IsTraversal;
                 c.keepOriginalPositionY = true;
                 c.heightFromFeet = !climb && !assetPath.Contains("_Jump_") && !assetPath.Contains("_InAir_");
                 c.lockRootPositionXZ = false;

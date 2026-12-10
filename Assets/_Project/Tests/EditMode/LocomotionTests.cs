@@ -24,6 +24,14 @@ namespace SyntyGame.Tests
         }
 
         [Test]
+        public void WalkMode_Walks_AndShiftStillSprints()
+        {
+            Assert.AreEqual(Gait.Walk, Locomotion.ChooseGait(new Vector2(0, 1), false, false, true, false));
+            Assert.AreEqual(Gait.Sprint, Locomotion.ChooseGait(new Vector2(0, 1), false, false, true, true));
+            Assert.AreEqual(Gait.Walk, Locomotion.ChooseGait(new Vector2(0, -1), false, false, true, true));
+        }
+
+        [Test]
         public void NoSprint_Backwards_Sideways_Aiming_OrCrouched()
         {
             Assert.AreEqual(Gait.Run, Locomotion.ChooseGait(new Vector2(0, -1), false, false, false, true));
