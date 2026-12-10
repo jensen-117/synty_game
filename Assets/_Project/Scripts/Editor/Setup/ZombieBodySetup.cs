@@ -265,13 +265,17 @@ namespace SyntyGame.Editor.Setup
                 go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var anim = go.GetComponentInChildren<Animator>();
                 var bone = anim != null ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
-                if (bone == null) return 0.4f;
+                var lf = anim != null ? anim.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
+                var rf = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightFoot) : null;
+                if (bone == null || lf == null || rf == null) return 0.4f;
                 for (int i = 0; i <= N; i++)
                 {
                     AnimationMode.BeginSampling();
                     AnimationMode.SampleAnimationClip(anim.gameObject, clip, clip.length * i / N);
                     AnimationMode.EndSampling();
-                    hips[i] = bone.position.y - anim.transform.position.y;
+                    // Hips above the lower foot: ~0.9 m standing, near 0 lying flat. (The sampled root follows
+                    // the body, so height above the root says nothing.)
+                    hips[i] = bone.position.y - Mathf.Min(lf.position.y, rf.position.y);
                 }
             }
             finally
