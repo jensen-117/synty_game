@@ -19,6 +19,12 @@ namespace SyntyGame.World
         /// <summary>How far the lower sash rises when open: half the sash height, so it ends up over the upper one.</summary>
         public float Lift => sash.MidY - sash.y0;
 
+        public string Describe() =>
+            $"glass x {glass.x0:0.000}..{glass.x1:0.000} y {glass.y0:0.000}..{glass.y1:0.000}; sash x {sash.x0:0.000}..{sash.x1:0.000} y {sash.y0:0.000}..{sash.y1:0.000}; " +
+            $"cut {CutY:0.000} lift {Lift:0.000}; triangles surround {Tris(surround)} upper {Tris(upperFrame)} lower {Tris(lowerFrame)} glass {Tris(upperGlass)}/{Tris(lowerGlass)}";
+
+        static int Tris(Mesh m) => m != null ? (int)(m.GetIndexCount(0) / 3) : 0;
+
         static readonly Dictionary<(Mesh, Mesh), WindowSashMeshes> cache = new Dictionary<(Mesh, Mesh), WindowSashMeshes>();
 
         public static WindowSashMeshes Get(Mesh frame, Mesh glassMesh, Matrix4x4 glassToFrame)
