@@ -94,9 +94,9 @@ The zombie is the survivor's `CharacterMotor` body plus `ZombieBody` (health, ac
 
 Once the zombie body is built, the crowd on Play is real zombies (`ZombieFactory` bodies) with a `ZombieBrain` and `ZombieSenses`, walking a NavMesh baked from the scene's colliders when Play starts (`ZombieNav`; no NavMeshAgent, the brain steers the motor).
 
-- **Senses:** sight is a view cone with line of sight, and awareness builds faster the closer and more centred you are (crouching halves it). Within 2.5 m they notice you from any angle. Hearing listens for `Noise.Emit` (footsteps by gait, windows, screams), and walls halve how far a noise carries.
+- **Senses:** sight is a view cone with line of sight, and awareness builds faster the closer and more centred you are (crouching halves it). Within 2.5 m they notice you from any angle. Hearing listens for `Noise.Emit`: footsteps by gait, breaking glass (40 m), banging on a window (14 m), hammering a board on (18 m) and screams (22 m). One fence or wall in the way cuts how far a noise carries by a quarter, and two or more halve it.
 - **Brain:** idle and wander near home; investigate a noise or something half-seen; search the spot for a while; hunt what it's sure it saw, and swipe or bite in reach. It loses interest and drifts (where it gave up becomes home). It sometimes screams on spotting you, and the scream is a noise that pulls others in.
-- **Day/night** (`WorldClock`, **N** toggles for now): by day they shamble, see 12 m and hear less. At night they see 22 m, hear better, chase to investigate and sprint to hunt.
+- **Day/night** (`WorldClock`, **N** toggles for now): by day they shamble and see 18 m. At night they see 28 m, hear 40% further, chase to investigate and sprint to hunt. They remember where they lost you for 6 s by day and 12 s at night, then search the spot for 8-15 s.
 - **Keys:** N day/night, F9 state labels over heads, F7 new crowd, F8 hide.
 - **Check without Play:** **SyntyGame > Zombies > Check Zombie Navigation** (or `-executeMethod SyntyGame.Editor.Setup.ZombieBrainCheck.BatchRun`) bakes the NavMesh, measures crowd spots on it and paths between them (`Screenshots/zombies/nav_check.txt`), and shoots the mesh (`nav_*.png`).
 
