@@ -62,6 +62,11 @@ namespace SyntyGame.Tests
                 Assert.AreEqual(4, pieces.Count(q => q.kind == PieceKind.UpperCorner));
                 Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.Stairs));
                 Assert.AreEqual(2, pieces.Count(q => q.kind == PieceKind.LandingRail));
+                Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.StairSideLeft || q.kind == PieceKind.StairSideRight), "under-stair panel");
+                Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.ClosetDoorWall), "under-stair closet door");
+                var fillers = pieces.Where(q => q.kind == PieceKind.FloorFiller).ToList();
+                Assert.IsTrue(fillers.Count >= 4 && fillers.Count % 2 == 0, "fillers line the well's inner sides, both facings");
+                Assert.IsTrue(fillers.All(q => q.y == up));
                 int cells = t.ground.width * t.ground.depth;
                 Assert.AreEqual(cells * 2 - 2, pieces.Count(q => q.kind == PieceKind.Floor), "two well cells have no upper floor");
                 Assert.AreEqual(cells * 2 - 2, pieces.Count(q => q.kind == PieceKind.Ceiling), "no ground ceiling over the well");

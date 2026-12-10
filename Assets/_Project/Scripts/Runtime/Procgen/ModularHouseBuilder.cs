@@ -120,12 +120,27 @@ namespace SyntyGame.World
                         if (pc.kind == PieceKind.UpperWindowWall && windowInsert != null) Place(windowInsert, walls, instantiate, pos, pc.yaw);
                         break;
                     }
-                    case PieceKind.Stairs: if (kit.stairs != null) Place(kit.stairs, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Stairs: if (kit.stairs != null) RampCollider(Place(kit.stairs, stairsGroup, instantiate, pos, pc.yaw)); break;
                     case PieceKind.StairRailLeft: if (kit.stairRailLeft != null) Place(kit.stairRailLeft, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.StairRailRight: if (kit.stairRailRight != null) Place(kit.stairRailRight, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.LandingRail: if (kit.landingRail != null) Place(kit.landingRail, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.StairSideLeft: if (kit.stairSideLeft != null) Place(kit.stairSideLeft, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.StairSideRight: if (kit.stairSideRight != null) Place(kit.stairSideRight, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.FloorFiller: if (kit.floorFiller != null) Place(kit.floorFiller, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.ClosetDoorWall:
+                        if (kit.interiorDoorWall != null)
+                        {
+                            var go = Place(kit.interiorDoorWall, inner, instantiate, pos, pc.yaw);
+                            go.name = "ClosetDoor_UnderStairs";
+                            HingeDoor(go, 90f, kit.doorsStartOpen, warnings);
+                        }
+                        break;
                 }
             }
+
+            // Tiled finishes over the floor tiles of bathrooms and kitchens.
+            FloorFinishes(plan, kit.floorHeight, root.transform, kit);
+            if (two != null) FloorFinishes(two.upper, kit.floorHeight + kit.storeyHeight, root.transform, kit);
 
             // Room volumes (triggers) for later: loot tables, ambience, "you are in the kitchen".
             HouseAssembly.Origin(plan, out float X0, out float Z0);
@@ -191,6 +206,51 @@ namespace SyntyGame.World
             var door = leaf.GetComponent<ModularDoor>();
             if (door == null) door = leaf.gameObject.AddComponent<ModularDoor>();
             door.Init(openYaw, open);
+        }
+
+        /// <summary>
+        /// Town's stair collider is the convex hull of the whole flight, a solid wedge down to the floor. Swap it for a
+        /// thin ramp under the steps, so the space beneath is free (the under-stair closet) and the climb is smooth.
+        /// Stair local frame: 1.53 m wide towards -X, climbs 3.02 m over 4.03 m along -Z.
+        /// </summary>
+        static void RampCollider(GameObject stairs)
+        {
+            foreach (var c in stairs.GetComponentsInChildren<Collider>()) c.enabled = false;
+            var ramp = new GameObject("RampCollider");
+            ramp.transform.SetParent(stairs.transform, false);
+            float run = 4.03f, rise = 3.02f, len = Mathf.Sqrt(run * run + rise * rise), angle = Mathf.Atan2(rise, run) * Mathf.Rad2Deg;
+            var normal = new Vector3(0f, run, rise) / len; // up and towards +Z, square to the slope
+            ramp.transform.localPosition = new Vector3(-0.74f, rise * 0.5f, -run * 0.5f) - normal * 0.1f;
+            ramp.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
+            var box = ramp.AddComponent<BoxCollider>();
+            box.size = new Vector3(1.55f, 0.2f, len + 0.1f);
+        }
+
+        /// <summary>A quad per bathroom and kitchen, 2.5 cm above the floor, tiled in metres. No collider.</summary>
+        static void FloorFinishes(FloorPlan fp, float floorY, Transform root, ModularHouseKit kit)
+        {
+            HouseAssembly.Origin(fp, out float X0, out float Z0);
+            Transform group = null;
+            foreach (var r in fp.rooms)
+            {
+                var mat = r.type == RoomType.Bathroom ? kit.bathroomFloor : r.type == RoomType.Kitchen ? kit.kitchenFloor : null;
+                if (mat == null) continue;
+                if (group == null) group = Group(root.gameObject, $"FloorFinish_{floorY:0.0}");
+                float x0 = X0 + r.x0 * Cell + 0.1f, x1 = X0 + r.x1 * Cell - 0.1f, z0 = Z0 + r.z0 * Cell + 0.1f, z1 = Z0 + r.z1 * Cell - 0.1f;
+                float y = floorY + 0.025f;
+                var mesh = new Mesh { name = $"FloorFinish_{r.type}" };
+                mesh.vertices = new[] { new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0) };
+                mesh.uv = new[] { new Vector2(x0, z0), new Vector2(x0, z1), new Vector2(x1, z1), new Vector2(x1, z0) };
+                mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                var go = new GameObject($"Finish_{r.type}_{r.id}");
+                go.transform.SetParent(group, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
 
         static GameObject Place(GameObject prefab, Transform parent, NeighborhoodSceneBuilder.InstantiateFn instantiate, Vector3 pos, float yaw)

@@ -208,6 +208,11 @@ namespace SyntyGame.Editor.Procgen
             kit.stairRailLeft = FindPrefab("SM_Bld_House_Interior_StairsRail_Left_01");
             kit.stairRailRight = FindPrefab("SM_Bld_House_Interior_StairsRail_Right_01");
             kit.landingRail = FindPrefab("SM_Bld_House_Interior_Rail_01");
+            kit.stairSideLeft = FindPrefab("SM_Bld_House_Interior_StairsSide_Left_01");
+            kit.stairSideRight = FindPrefab("SM_Bld_House_Interior_StairsSide_Right_01");
+            kit.floorFiller = FindPrefab("SM_Bld_House_InteriorWall_UpperFloorFiller_01");
+            if (kit.bathroomFloor == null) kit.bathroomFloor = FloorFinishMaterials.Bathroom();
+            if (kit.kitchenFloor == null) kit.kitchenFloor = FloorFinishMaterials.Kitchen();
             kit.deck = FindPrefab("SM_Bld_House_Deck_01");
             kit.deckEnd = FindPrefab("SM_Bld_House_Deck_End_01");
             kit.deckPost = FindPrefab("SM_Bld_House_Deck_Post_01");
@@ -259,6 +264,16 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.stairRailLeft, "SM_Bld_House_Interior_StairsRail_Left_01");
             Fill(ref kit.stairRailRight, "SM_Bld_House_Interior_StairsRail_Right_01");
             Fill(ref kit.landingRail, "SM_Bld_House_Interior_Rail_01");
+            Fill(ref kit.stairSideLeft, "SM_Bld_House_Interior_StairsSide_Left_01");
+            Fill(ref kit.stairSideRight, "SM_Bld_House_Interior_StairsSide_Right_01");
+            Fill(ref kit.floorFiller, "SM_Bld_House_InteriorWall_UpperFloorFiller_01");
+            if (kit.bathroomFloor == null || kit.kitchenFloor == null)
+            {
+                if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                if (kit.bathroomFloor == null) kit.bathroomFloor = FloorFinishMaterials.Bathroom();
+                if (kit.kitchenFloor == null) kit.kitchenFloor = FloorFinishMaterials.Kitchen();
+                changed = true;
+            }
             if (kit.upperWalls == null || kit.upperWalls.Length == 0)
             {
                 var walls = Prefabs("SM_Bld_House_ExteriorWall_UpperFloor_01", "SM_Bld_House_ExteriorWall_UpperFloor_02", "SM_Bld_House_ExteriorWall_UpperFloor_03");

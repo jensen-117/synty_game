@@ -71,6 +71,14 @@ namespace SyntyGame.World
         public GameObject stairRailLeft, stairRailRight;
         [Tooltip("SM_Bld_House_Interior_Rail_01 (rail round the stair well upstairs)")]
         public GameObject landingRail;
+        [Tooltip("SM_Bld_House_Interior_StairsSide_Left_01 / Right_01 (panel closing the space under the stair)")]
+        public GameObject stairSideLeft, stairSideRight;
+        [Tooltip("SM_Bld_House_InteriorWall_UpperFloorFiller_01 (strip covering the gap between storeys round the stair well)")]
+        public GameObject floorFiller;
+
+        [Header("Floor finishes (laid over the floor tiles; empty = plain floor)")]
+        public Material bathroomFloor;
+        public Material kitchenFloor;
         [Tooltip("Upper floor level above the ground floor.")]
         public float storeyHeight = 3f;
 
@@ -136,7 +144,8 @@ namespace SyntyGame.World
         public bool HasPorchPieces => deck != null && deckPost != null && deckRoof != null;
 
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
-        public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null;
+        public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
+                                          stairSideRight == null || floorFiller == null || bathroomFloor == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 
