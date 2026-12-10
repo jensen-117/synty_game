@@ -543,6 +543,12 @@ namespace SyntyGame.Editor.Setup
                 UnityEngine.Object.DestroyImmediate(go);
             }
 
+            // Raw samples for checking the detector: Screenshots/survivor/jump_<clip>.csv
+            Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, "survivor"));
+            File.WriteAllLines(Path.Combine(ProjectSetup.ScreenshotFolder, "survivor", $"jump_{clip.name}.csv"),
+                new[] { "t_sec,feet_min_y,hips_y" }.Concat(Enumerable.Range(0, N + 1).Select(i =>
+                    $"{clip.length * i / N:F3},{feet[i]:F4},{hips[i]:F4}")));
+
             // Ground = where the feet sit most of the time (a low percentile, not the minimum: a deep knee-bend
             // drops the ankles a few cm, which would make the whole landed stance look airborne).
             var sorted = feet.OrderBy(f => f).ToArray();
