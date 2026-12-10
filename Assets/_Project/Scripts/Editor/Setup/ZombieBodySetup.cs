@@ -143,8 +143,28 @@ namespace SyntyGame.Editor.Setup
             var fallFace = Most(falls, v => v.z);    // pushed forwards: lands on its face
             Set(ZombieAction.KnockDownFront, fallBack, "fall on back");
             Set(ZombieAction.KnockDownBack, fallFace, "fall on face");
-            Set(ZombieAction.GetUp, EndOf(fallBack, mocap) ?? Mix("standup"), "get up from back");
-            Set(ZombieAction.GetUpFromFront, EndOf(fallFace, mocap) ?? Mix("standup"), "get up from face");
+            // A MoCap fall is a stagger (_Start) and a landing that ends lying still (_End); MoCap has no get-up from
+            // the floor, so the get-ups are Mixamo stand-ups, matched by whether they start face up or face down.
+            var model = PoseModel();
+            var landBack = EndOf(fallBack, mocap);
+            var landFace = EndOf(fallFace, mocap);
+            report.AppendLine("Lying poses (hips above feet, which way the chest faces: + up, - down):");
+            foreach (var c in new[] { landBack, landFace }.Where(c => c != null))
+            {
+                var e = DownPose(c, model, 1f);
+                report.AppendLine($"  {c.name,-36} ends: hips {e.hips:F2} m, chest {e.facing:+0.00;-0.00}");
+            }
+            var standUps = new[] { "standup", "standup2", "standup3" }.Select(Mix).Where(c => c != null)
+                .Select(c => (clip: c, start: DownPose(c, model, 0f), end: DownPose(c, model, 1f))).ToList();
+            foreach (var u in standUps)
+                report.AppendLine($"  {AssetDatabase.GetAssetPath(u.clip).Split('/').Last(),-36} starts: hips {u.start.hips:F2} m, chest {u.start.facing:+0.00;-0.00}; ends: hips {u.end.hips:F2} m ({u.clip.length:F2} s)");
+            report.AppendLine();
+            var getUps = standUps.Where(u => u.start.hips < 0.45f && u.end.hips > 0.6f).ToList();
+            AnimationClip GetUpFrom(bool faceUp) =>
+                getUps.Where(u => (u.start.facing > 0f) == faceUp).OrderByDescending(u => Mathf.Abs(u.start.facing)).Select(u => u.clip).FirstOrDefault()
+                ?? getUps.Select(u => u.clip).FirstOrDefault() ?? Mix("standup");
+            Set(ZombieAction.GetUp, GetUpFrom(true), "get up from back");
+            Set(ZombieAction.GetUpFromFront, GetUpFrom(false), "get up from face");
             Set(ZombieAction.DieFront, Most(deaths, v => -v.z), "die, falls back");
             Set(ZombieAction.DieBack, Most(deaths, v => v.z), "die, falls forward");
             Set(ZombieAction.DieLeft, Most(deaths, v => v.x), "die, hit from left");
@@ -155,7 +175,8 @@ namespace SyntyGame.Editor.Setup
             if (climb == null) Debug.LogWarning("[ZombieBody] No window climb clip (run Build Survivor Player first); zombies will climb in their idle.");
 
             // 4. Controller and styles
-            var ctrl = BuildController(styleClips[0], crawl, picks, climb ?? styleClips[0].idle);
+            var landings = new Dictionary<ZombieAction, AnimationClip> { [ZombieAction.KnockDownFront] = landBack, [ZombieAction.KnockDownBack] = landFace };
+            var ctrl = BuildController(styleClips[0], crawl, picks, climb ?? styleClips[0].idle, landings);
             var set = AssetDatabase.LoadAssetAtPath<ZombieAnimSet>(AnimSetPath);
             if (set == null) { set = ScriptableObject.CreateInstance<ZombieAnimSet>(); AssetDatabase.CreateAsset(set, AnimSetPath); }
             var styles = new List<ZombieAnimSet.Style>();
@@ -220,21 +241,9 @@ namespace SyntyGame.Editor.Setup
             }
             set.climbLength = climb != null ? climb.length : 1.5f;
 
-            // MoCap falls are two clips: the stagger (Death_Hit_X_1_Start) and the landing plus get-up (..._End).
-            // The KnockDown action runs until the body lies flat in the second clip; GetUp plays the rest.
-            var model = PoseModel();
-            report.AppendLine();
-            foreach (var (fall, up, back) in new[] { (ZombieAction.KnockDownFront, ZombieAction.GetUp, true), (ZombieAction.KnockDownBack, ZombieAction.GetUpFromFront, false) })
-            {
-                if (!picks.TryGetValue(fall, out var f) || !picks.TryGetValue(up, out var u)) continue;
-                float tDown = MeasureDownTime(u.clip, model);
-                float endLen = u.clip.length;
-                if (back) { set.onBackEndLength = endLen; set.onBackDownTime = tDown; }
-                else { set.onFaceEndLength = endLen; set.onFaceDownTime = tDown; }
-                set.actionLengths[(int)fall] = f.clip.length + tDown * endLen;
-                set.actionLengths[(int)up] = (1f - tDown) * endLen;
-                report.AppendLine($"Fall {(back ? "on back" : "on face")}: stagger {f.clip.length:F2} s, then {u.clip.name} lies flat at {tDown:F2} ({tDown * endLen:F2} s in), get-up {(1f - tDown) * endLen:F2} s");
-            }
+            // A knockdown plays the stagger, then the landing, and stays down until GetUp.
+            foreach (var (fall, land) in new[] { (ZombieAction.KnockDownFront, landBack), (ZombieAction.KnockDownBack, landFace) })
+                if (land != null && picks.TryGetValue(fall, out var f)) set.actionLengths[(int)fall] = f.clip.length + land.length;
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssets();
             string reportPath = Path.Combine(ProjectSetup.ScreenshotFolder, ZombieSetup.ShotDir, "body_clips.txt");
@@ -252,44 +261,38 @@ namespace SyntyGame.Editor.Setup
                                            ?? roster.variants.FirstOrDefault(v => v.prefab != null);
         }
 
-        /// <summary>Normalised time in a landing/get-up clip when the hips first reach the floor.</summary>
-        static float MeasureDownTime(AnimationClip clip, ZombieRoster.Variant variant)
+        /// <summary>
+        /// Pose at normalised time t: hips height above the lower foot (~0.9 m standing, near 0 lying) and which way
+        /// the chest faces (+1 straight up = on its back, -1 straight down = on its face).
+        /// </summary>
+        static (float hips, float facing) DownPose(AnimationClip clip, ZombieRoster.Variant variant, float t)
         {
-            if (clip == null || variant == null) return 0.4f;
-            const int N = 90;
-            var hips = new float[N + 1];
+            if (clip == null || variant == null) return (1f, 0f);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(variant.prefab);
             AnimationMode.StartAnimationMode();
             try
             {
                 go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var anim = go.GetComponentInChildren<Animator>();
-                var bone = anim != null ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
-                var lf = anim != null ? anim.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
-                var rf = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightFoot) : null;
-                if (bone == null || lf == null || rf == null) return 0.4f;
-                for (int i = 0; i <= N; i++)
-                {
-                    AnimationMode.BeginSampling();
-                    AnimationMode.SampleAnimationClip(anim.gameObject, clip, clip.length * i / N);
-                    AnimationMode.EndSampling();
-                    // Hips above the lower foot: ~0.9 m standing, near 0 lying flat. (The sampled root follows
-                    // the body, so height above the root says nothing.)
-                    hips[i] = bone.position.y - Mathf.Min(lf.position.y, rf.position.y);
-                }
+                if (anim == null || !anim.isHuman) return (1f, 0f);
+                Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
+                var hips = B(HumanBodyBones.Hips); var head = B(HumanBodyBones.Head);
+                var lf = B(HumanBodyBones.LeftFoot); var rf = B(HumanBodyBones.RightFoot);
+                var la = B(HumanBodyBones.LeftUpperArm); var ra = B(HumanBodyBones.RightUpperArm);
+                if (hips == null || head == null || lf == null || rf == null || la == null || ra == null) return (1f, 0f);
+                AnimationMode.BeginSampling();
+                AnimationMode.SampleAnimationClip(anim.gameObject, clip, Mathf.Clamp01(t) * clip.length);
+                AnimationMode.EndSampling();
+                float h = hips.position.y - Mathf.Min(lf.position.y, rf.position.y);
+                // Standing facing +Z: right arm at +X, spine up +Y, so right-minus-left x up = forward.
+                var front = Vector3.Cross(ra.position - la.position, head.position - hips.position).normalized;
+                return (h, front.y);
             }
             finally
             {
                 AnimationMode.StopAnimationMode();
                 UnityEngine.Object.DestroyImmediate(go);
             }
-            float min = hips.Min(), max = hips.Max();
-            float near = min + Mathf.Max(0.03f, 0.08f * (max - min));
-            int first = Array.FindIndex(hips, h => h <= near);
-            // Lie still a moment past touching down, but never into the get-up's first push.
-            float t = first < 0 ? 0.4f : Mathf.Min(1f, (first + 2f) / N);
-            Debug.Log($"[ZombieBody] {clip.name}: hips {max:F2} -> {min:F2} m, flat at {t:F2}");
-            return Mathf.Clamp(t, 0.05f, 0.9f);
         }
 
         /// <summary>Every FBX under Root_Motion by clip name (file name without extension).</summary>
@@ -340,6 +343,8 @@ namespace SyntyGame.Editor.Setup
                 ("hit", "Not So Scary Zombie Pack.zip", "zombie reaction hit.fbx"),
                 ("hit2", "Not So Scary Zombie Pack.zip", "zombie reaction hit (2).fbx"),
                 ("standup", "Not So Scary Zombie Pack.zip", "zombie stand up.fbx"),
+                ("standup2", "Not So Scary Zombie Pack.zip", "zombie stand up (2).fbx"),
+                ("standup3", "Not So Scary Zombie Pack.zip", "zombie stand up (3).fbx"),
             };
             var result = new Dictionary<string, string>();
             foreach (var w in wanted)
@@ -365,7 +370,8 @@ namespace SyntyGame.Editor.Setup
         // ------------------------------------------------------------------ controller
 
         static AnimatorController BuildController((string name, AnimationClip idle, AnimationClip shamble, AnimationClip chase, AnimationClip sprint) style,
-                                                  AnimationClip crawl, Dictionary<ZombieAction, Pick> picks, AnimationClip climb)
+                                                  AnimationClip crawl, Dictionary<ZombieAction, Pick> picks, AnimationClip climb,
+                                                  Dictionary<ZombieAction, AnimationClip> landings)
         {
             AssetDatabase.DeleteAsset(ControllerPath);
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
@@ -376,7 +382,7 @@ namespace SyntyGame.Editor.Setup
                 ("ActionId", AnimatorControllerParameterType.Int), ("Down", AnimatorControllerParameterType.Bool),
                 ("Dead", AnimatorControllerParameterType.Bool), ("Climb", AnimatorControllerParameterType.Trigger),
                 ("Climbing", AnimatorControllerParameterType.Bool), ("ClimbSpeed", AnimatorControllerParameterType.Float),
-                ("HoldTime", AnimatorControllerParameterType.Float), ("FallTime", AnimatorControllerParameterType.Float),
+                ("HoldTime", AnimatorControllerParameterType.Float),
             }) ctrl.AddParameter(n, t);
             var ps = ctrl.parameters;
             foreach (var p in ps)
@@ -423,9 +429,6 @@ namespace SyntyGame.Editor.Setup
             bool IsFall(ZombieAction a) => a == ZombieAction.KnockDownFront || a == ZombieAction.KnockDownBack;
             foreach (var p in picks.Values)
             {
-                // Get-ups are the second half of the fall's Down state, driven by FallTime (see below).
-                if ((p.action == ZombieAction.GetUp || p.action == ZombieAction.GetUpFromFront) && picks.ContainsKey(p.action == ZombieAction.GetUp ? ZombieAction.KnockDownFront : ZombieAction.KnockDownBack))
-                    continue;
                 var st = sm.AddState(p.action.ToString());
                 st.motion = p.clip;
                 st.mirror = p.mirror;
@@ -448,18 +451,11 @@ namespace SyntyGame.Editor.Setup
                 }
                 else if (IsFall(p.action))
                 {
-                    // Landing, lying there and getting up are one clip whose time ZombieAnimator drives (FallTime).
-                    var upAction = p.action == ZombieAction.KnockDownFront ? ZombieAction.GetUp : ZombieAction.GetUpFromFront;
+                    // Stagger, then the landing, which stays on its last frame (lying still) until GetUp.
                     var down = sm.AddState($"{p.action}_Down");
-                    down.motion = picks.TryGetValue(upAction, out var up) ? up.clip : p.clip;
-                    down.timeParameterActive = true;
-                    down.timeParameter = up != null ? "FallTime" : "HoldTime";
+                    if (landings.TryGetValue(p.action, out var land) && land != null) down.motion = land;
+                    else { down.motion = p.clip; down.timeParameterActive = true; down.timeParameter = "HoldTime"; }
                     Exit(st, down, 0.95f, 0.08f);
-                    var stand = down.AddTransition(loco);
-                    stand.hasExitTime = false;
-                    stand.duration = 0.2f;
-                    stand.AddCondition(AnimatorConditionMode.IfNot, 0, "Down");
-                    stand.AddCondition(AnimatorConditionMode.Greater, 0.97f, "FallTime");
                 }
                 else if (p.action == ZombieAction.StandToCrawl) Exit(st, crawlState, 0.92f, 0.15f);
                 else Exit(st, loco, 0.88f, 0.18f);

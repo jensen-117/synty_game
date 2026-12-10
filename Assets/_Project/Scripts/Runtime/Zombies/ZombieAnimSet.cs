@@ -54,9 +54,6 @@ namespace SyntyGame.Zombies
         public float[] actionLengths = new float[Enum.GetValues(typeof(ZombieAction)).Length];
         [Tooltip("Normalised time in the Attack and Bite clips when the hand or teeth connect.")]
         public float attackHitTime = 0.45f, biteHitTime = 0.55f;
-        [Tooltip("MoCap falls come in two clips: the stagger (KnockDown action) and the landing-plus-get-up. These are the " +
-                 "second clip's length and the normalised time it's lying flat, for a fall onto the back and onto the face.")]
-        public float onBackEndLength, onBackDownTime = 0.5f, onFaceEndLength, onFaceDownTime = 0.5f;
         [Tooltip("Length of the window climb clip at speed 1.")]
         public float climbLength = 1.5f;
 
