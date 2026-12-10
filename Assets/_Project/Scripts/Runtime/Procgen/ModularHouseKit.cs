@@ -41,7 +41,7 @@ namespace SyntyGame.World
         public GameObject[] interiorWalls = new GameObject[0];
         [Tooltip("SM_Bld_House_InteriorWall_Door_01 (wall with a door leaf child).")]
         public GameObject interiorDoorWall;
-        [Tooltip("SM_Bld_House_InteriorWall_Corner_01, a 0.2 m post that tidies wall junctions.")]
+        [Tooltip("SM_Bld_House_InteriorWall_Corner_01, a 0.2 m post that fills the outer corner where two walls meet in an L.")]
         public GameObject interiorCorner;
 
         [Header("Roof")]
@@ -71,12 +71,17 @@ namespace SyntyGame.World
         public GameObject stairRailLeft, stairRailRight;
         [Tooltip("SM_Bld_House_Interior_Rail_01 (rail round the stair well upstairs)")]
         public GameObject landingRail;
-        [Tooltip("SM_Bld_House_Interior_StairsSide_Left_01 / Right_01 (panel closing the space under the stair)")]
-        public GameObject stairSideLeft, stairSideRight;
+        [Tooltip("SM_Bld_House_Interior_Rail_04 (0.97 m rail across the open floor beside the stair top)")]
+        public GameObject landingRailShort;
+        [Tooltip("SM_Bld_House_Interior_Rail_02 (newel at the stair's top corner)")]
+        public GameObject landingRailEnd;
+        [Tooltip("SM_Bld_House_Interior_StairsRail_Post_01 (post where landing rails meet)")]
+        public GameObject railPost;
         [Tooltip("SM_Bld_House_InteriorWall_UpperFloorFiller_01 (strip covering the gap between storeys round the stair well)")]
         public GameObject floorFiller;
 
-        [Header("Floor finishes (laid over the floor tiles; empty = plain floor)")]
+        [Header("Floor materials (Town atlas variants on the same floor tile; empty = default)")]
+        [Tooltip("Town demo bathroom: PolygonTown_04_B; kitchen: PolygonTown_01_B")]
         public Material bathroomFloor;
         public Material kitchenFloor;
         [Tooltip("Upper floor level above the ground floor.")]
@@ -134,10 +139,6 @@ namespace SyntyGame.World
         }
 
         [Header("Measured piece offsets")]
-        [Tooltip("Interior walls are 0.2 m thick on their +Z side; shift them back by half so they straddle the grid line.")]
-        public float interiorWallHalfThickness = 0.1f;
-        [Tooltip("Same for the door wall, whose frame is z -0.02..0.254.")]
-        public float interiorDoorWallCentre = 0.117f;
         [Tooltip("Front door opening centre, measured from the wall pivot along -X (opening is x -1.91..-0.63).")]
         public float doorOpeningCentre = 1.27f;
 
@@ -145,7 +146,7 @@ namespace SyntyGame.World
 
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
         public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
-                                          stairSideRight == null || floorFiller == null || bathroomFloor == null;
+                                          railPost == null || floorFiller == null || bathroomFloor == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

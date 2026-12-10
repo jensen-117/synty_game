@@ -47,7 +47,6 @@ namespace SyntyGame.World
             var dims = new HouseAssembly.Dims
             {
                 floorHeight = kit.floorHeight, ridgeHeight = kit.ridgeHeight,
-                interiorWallHalfThickness = kit.interiorWallHalfThickness, interiorDoorWallCentre = kit.interiorDoorWallCentre,
                 ceilings = kit.ceiling != null, porch = kit.HasPorchPieces, storeyHeight = kit.storeyHeight,
             };
             if (two != null && !kit.HasUpperFloorPieces) warnings?.Add("Modular house: two-storey plan but the kit has no upper-floor pieces.");
@@ -61,7 +60,20 @@ namespace SyntyGame.World
                 var pos = new Vector3(pc.x, pc.y, pc.z);
                 switch (pc.kind)
                 {
-                    case PieceKind.Floor: Place(kit.floor, floors, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Floor:
+                    {
+                        var go = Place(kit.floor, floors, instantiate, pos, pc.yaw);
+                        // Town varies floors by swapping the atlas material on the same tile (demo: kitchen 01_B, bathroom 04_B).
+                        var mat = pc.roomA == (int)RoomType.Kitchen ? kit.kitchenFloor : pc.roomA == (int)RoomType.Bathroom ? kit.bathroomFloor : null;
+                        if (mat != null)
+                            foreach (var r in go.GetComponentsInChildren<Renderer>())
+                            {
+                                var mats = r.sharedMaterials;
+                                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                                r.sharedMaterials = mats;
+                            }
+                        break;
+                    }
                     case PieceKind.Ceiling: Place(kit.ceiling, ceilings, instantiate, pos, pc.yaw); break;
                     case PieceKind.Corner: Place(kit.exteriorCorner, walls, instantiate, pos, pc.yaw); break;
                     case PieceKind.Wall:
@@ -124,23 +136,12 @@ namespace SyntyGame.World
                     case PieceKind.StairRailLeft: if (kit.stairRailLeft != null) Place(kit.stairRailLeft, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.StairRailRight: if (kit.stairRailRight != null) Place(kit.stairRailRight, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.LandingRail: if (kit.landingRail != null) Place(kit.landingRail, stairsGroup, instantiate, pos, pc.yaw); break;
-                    case PieceKind.StairSideLeft: if (kit.stairSideLeft != null) Place(kit.stairSideLeft, stairsGroup, instantiate, pos, pc.yaw); break;
-                    case PieceKind.StairSideRight: if (kit.stairSideRight != null) Place(kit.stairSideRight, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.FloorFiller: if (kit.floorFiller != null) Place(kit.floorFiller, stairsGroup, instantiate, pos, pc.yaw); break;
-                    case PieceKind.ClosetDoorWall:
-                        if (kit.interiorDoorWall != null)
-                        {
-                            var go = Place(kit.interiorDoorWall, inner, instantiate, pos, pc.yaw);
-                            go.name = "ClosetDoor_UnderStairs";
-                            HingeDoor(go, 90f, kit.doorsStartOpen, warnings);
-                        }
-                        break;
+                    case PieceKind.LandingRailShort: if (kit.landingRailShort != null) Place(kit.landingRailShort, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.LandingRailEnd: if (kit.landingRailEnd != null) Place(kit.landingRailEnd, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RailPost: if (kit.railPost != null) Place(kit.railPost, stairsGroup, instantiate, pos, pc.yaw); break;
                 }
             }
-
-            // Tiled finishes over the floor tiles of bathrooms and kitchens.
-            FloorFinishes(plan, kit.floorHeight, root.transform, kit);
-            if (two != null) FloorFinishes(two.upper, kit.floorHeight + kit.storeyHeight, root.transform, kit);
 
             // Room volumes (triggers) for later: loot tables, ambience, "you are in the kitchen".
             HouseAssembly.Origin(plan, out float X0, out float Z0);
@@ -224,33 +225,6 @@ namespace SyntyGame.World
             ramp.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
             var box = ramp.AddComponent<BoxCollider>();
             box.size = new Vector3(1.55f, 0.2f, len + 0.1f);
-        }
-
-        /// <summary>A quad per bathroom and kitchen, 2.5 cm above the floor, tiled in metres. No collider.</summary>
-        static void FloorFinishes(FloorPlan fp, float floorY, Transform root, ModularHouseKit kit)
-        {
-            HouseAssembly.Origin(fp, out float X0, out float Z0);
-            Transform group = null;
-            foreach (var r in fp.rooms)
-            {
-                var mat = r.type == RoomType.Bathroom ? kit.bathroomFloor : r.type == RoomType.Kitchen ? kit.kitchenFloor : null;
-                if (mat == null) continue;
-                if (group == null) group = Group(root.gameObject, $"FloorFinish_{floorY:0.0}");
-                float x0 = X0 + r.x0 * Cell + 0.1f, x1 = X0 + r.x1 * Cell - 0.1f, z0 = Z0 + r.z0 * Cell + 0.1f, z1 = Z0 + r.z1 * Cell - 0.1f;
-                float y = floorY + 0.025f;
-                var mesh = new Mesh { name = $"FloorFinish_{r.type}" };
-                mesh.vertices = new[] { new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0) };
-                mesh.uv = new[] { new Vector2(x0, z0), new Vector2(x0, z1), new Vector2(x1, z1), new Vector2(x1, z0) };
-                mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
-                var go = new GameObject($"Finish_{r.type}_{r.id}");
-                go.transform.SetParent(group, false);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = mat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
         }
 
         static GameObject Place(GameObject prefab, Transform parent, NeighborhoodSceneBuilder.InstantiateFn instantiate, Vector3 pos, float yaw)

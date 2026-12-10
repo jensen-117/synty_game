@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using SyntyGame.Procgen;
@@ -62,16 +63,43 @@ namespace SyntyGame.Tests
                 Assert.AreEqual(4, pieces.Count(q => q.kind == PieceKind.UpperCorner));
                 Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.Stairs));
                 Assert.AreEqual(2, pieces.Count(q => q.kind == PieceKind.LandingRail));
-                Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.StairSideLeft || q.kind == PieceKind.StairSideRight), "under-stair panel");
-                Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.ClosetDoorWall), "under-stair closet door");
+                Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.LandingRailShort), "rail across the open floor at the stair top");
+                Assert.AreEqual(1, pieces.Count(q => q.kind == PieceKind.RailPost));
                 var fillers = pieces.Where(q => q.kind == PieceKind.FloorFiller).ToList();
-                Assert.IsTrue(fillers.Count >= 4 && fillers.Count % 2 == 0, "fillers line the well's inner sides, both facings");
+                Assert.AreEqual(12, fillers.Count, "all six edges of the two-cell well, both facings");
                 Assert.IsTrue(fillers.All(q => q.y == up));
                 int cells = t.ground.width * t.ground.depth;
                 Assert.AreEqual(cells * 2 - 2, pieces.Count(q => q.kind == PieceKind.Floor), "two well cells have no upper floor");
                 Assert.AreEqual(cells * 2 - 2, pieces.Count(q => q.kind == PieceKind.Ceiling), "no ground ceiling over the well");
                 int edges = t.ground.ExteriorEdges().Count();
                 Assert.AreEqual(edges, pieces.Count(q => q.kind == PieceKind.UpperWall || q.kind == PieceKind.UpperWindowWall));
+            }
+        }
+
+        [Test]
+        public void InteriorWalls_PivotOnGridVertices_HallsKeepTheirWidth()
+        {
+            var dims = HouseAssembly.Dims.Default;
+            foreach (var t in All())
+            {
+                HouseAssembly.Origin(t.ground, out float x0, out float z0);
+                foreach (var q in HouseAssembly.Plan(t, dims).Where(q => q.kind == PieceKind.InteriorWall || q.kind == PieceKind.InteriorDoorWall))
+                {
+                    float gx = (q.x - x0) / HouseAssembly.Cell, gz = (q.z - z0) / HouseAssembly.Cell;
+                    Assert.AreEqual((float)Math.Round(gx), gx, 1e-4f, $"{q} off the grid");
+                    Assert.AreEqual((float)Math.Round(gz), gz, 1e-4f, $"{q} off the grid");
+                }
+                // A wall between a hall and another room puts its thickness in the other room.
+                foreach (var fp in new[] { t.ground, t.upper })
+                    foreach (var e in fp.InteriorWallEdges())
+                    {
+                        var n = e.Flipped;
+                        int side = HouseAssembly.ThicknessSide(fp, e.x, e.z, n.x, n.z);
+                        bool bHall = fp.rooms.First(r => r.id == fp.RoomAt(n.x, n.z)).type == RoomType.Hall;
+                        bool aHall = fp.rooms.First(r => r.id == fp.RoomAt(e.x, e.z)).type == RoomType.Hall;
+                        if (bHall && !aHall) Assert.AreEqual(-1, side);
+                        if (aHall && !bHall) Assert.AreEqual(1, side);
+                    }
             }
         }
     }
