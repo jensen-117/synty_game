@@ -183,7 +183,13 @@ namespace SyntyGame.Editor.Setup
             var controller = BuildController(o, clipPaths, out float climbLength);
 
             // 4. Prefab
-            BuildPrefab(survivorPrefab, controller, climbLength);
+            var jumps = new[]
+            {
+                MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpIdle), true),
+                MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpRun), false),
+                MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpSprint), false),
+            };
+            BuildPrefab(survivorPrefab, controller, climbLength, jumps);
 
             // 5. Pose & diagnostic checks
             CapturePoses(clipPaths);
@@ -295,6 +301,9 @@ namespace SyntyGame.Editor.Setup
             ctrl.AddParameter("JumpPending", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("Land", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("HardLand", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("JumpPhase", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("InJump", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("JumpOvertime", AnimatorControllerParameterType.Bool);
             var gp = ctrl.parameters;
             foreach (var p in gp) if (p.name == "Grounded") p.defaultBool = true; else if (p.name == "ClimbSpeed") p.defaultFloat = 1f;
             ctrl.parameters = gp;
@@ -316,17 +325,21 @@ namespace SyntyGame.Editor.Setup
             SetupTree(crouchTree, LoadClip(set.crouchIdle));
             AddDirectional(crouchTree, set.crouch, 1.2f, "crouch");
 
-            // Jump takeoff states (clips are trimmed to coil -> liftoff -> airborne tuck; speeds sync takeoff
-            // right onto CharacterMotor's 0.16s standing / 0.05s moving jump anticipation).
-            var jumpIdle = sm.AddState("JumpIdle");
-            jumpIdle.motion = LoadClip(set.jumpIdle);
-            jumpIdle.speed = 1.35f;
-            var jumpRun = sm.AddState("JumpRun");
-            jumpRun.motion = LoadClip(set.jumpRun);
-            jumpRun.speed = 1.45f;
-            var jumpSprint = sm.AddState("JumpSprint");
-            jumpSprint.motion = LoadClip(set.jumpSprint);
-            jumpSprint.speed = 1.45f;
+            // Jump states play the whole Synty jump (knee-bend, lift-off, flight, landing, recovery). Their time is
+            // driven by JumpPhase, which CharacterAnimator computes from the motor's real wind-up, arc and touch-down
+            // using the takeoff/landing points measured from each clip (see MeasureJump).
+            AnimatorState JumpState(string name, string clipPath)
+            {
+                var st = sm.AddState(name);
+                st.motion = LoadClip(clipPath);
+                st.timeParameterActive = true;
+                st.timeParameter = "JumpPhase";
+                st.iKOnFeet = true;
+                return st;
+            }
+            var jumpIdle = JumpState("JumpIdle", set.jumpIdle);
+            var jumpRun = JumpState("JumpRun", set.jumpRun);
+            var jumpSprint = JumpState("JumpSprint", set.jumpSprint);
 
             var air = sm.AddState("Fall");
             air.motion = LoadClip(set.fallShort) ?? LoadClip(set.fallLarge);
@@ -373,25 +386,19 @@ namespace SyntyGame.Editor.Setup
             toJumpSprint.AddCondition(AnimatorConditionMode.If, 0, "Jump");
             toJumpSprint.AddCondition(AnimatorConditionMode.Equals, 2, "JumpKind");
 
-            // Jump -> FallShort once past takeoff (so the character shows real airborne posture),
-            // or straight to Land / Stand if touching down early onto a higher ledge.
+            // Out of a jump: back to locomotion when CharacterAnimator says the recovery is done, or into the
+            // fall if the body keeps dropping past where a jump would have landed.
             foreach (var j in new[] { jumpIdle, jumpRun, jumpSprint })
             {
-                var jToFall = j.AddTransition(air);
-                jToFall.hasExitTime = true;
-                jToFall.exitTime = 0.72f;
-                jToFall.duration = 0.14f;
-                jToFall.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
-
-                var jToLand = Transition(j, landSoft, 0.08f);
-                jToLand.AddCondition(AnimatorConditionMode.If, 0, "Land");
-
-                var jToStand = j.AddTransition(stand);
-                jToStand.hasExitTime = true;
-                jToStand.exitTime = 0.78f;
-                jToStand.duration = 0.12f;
-                jToStand.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
-                jToStand.AddCondition(AnimatorConditionMode.IfNot, 0, "JumpPending");
+                var jToFall = Transition(j, air, 0.2f);
+                jToFall.AddCondition(AnimatorConditionMode.If, 0, "JumpOvertime");
+                var jToStand = Transition(j, stand, 0.18f);
+                jToStand.AddCondition(AnimatorConditionMode.IfNot, 0, "InJump");
+                jToStand.AddCondition(AnimatorConditionMode.IfNot, 0, "JumpOvertime");
+                jToStand.AddCondition(AnimatorConditionMode.IfNot, 0, "Crouched");
+                var jToCrouch = Transition(j, crouch, 0.18f);
+                jToCrouch.AddCondition(AnimatorConditionMode.IfNot, 0, "InJump");
+                jToCrouch.AddCondition(AnimatorConditionMode.If, 0, "Crouched");
             }
 
             // Walking off a ledge -> FallShort after brief AirTime grace so steps/kerbs don't flicker
@@ -495,9 +502,96 @@ namespace SyntyGame.Editor.Setup
             tree.AddChild(clip, pos);
         }
 
+        // ------------------------------------------------------------------ 3b. Jump measurement
+
+        /// <summary>
+        /// Samples a jump clip on the survivor and finds, from the feet: lift-off and touch-down (the longest
+        /// stretch with both feet off the ground) and how high the feet are at each moment. For a standing jump
+        /// it also finds where the knee-bend starts (hips dropping below their standing height before lift-off);
+        /// running jumps get a short lead-in instead.
+        /// </summary>
+        static JumpProfile MeasureJump(GameObject survivorPrefab, AnimationClip clip, bool standing)
+        {
+            var prof = new JumpProfile();
+            if (clip == null) return prof;
+            prof.clip = clip.name;
+            prof.length = clip.length;
+            const int N = 120;
+            var feet = new float[N + 1];
+            var hips = new float[N + 1];
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(survivorPrefab);
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var anim = go.GetComponentInChildren<Animator>();
+                var bones = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes }
+                    .Select(b => anim.GetBoneTransform(b)).Where(t => t != null).ToArray();
+                var hipBone = anim.GetBoneTransform(HumanBodyBones.Hips);
+                for (int i = 0; i <= N; i++)
+                {
+                    AnimationMode.BeginSampling();
+                    AnimationMode.SampleAnimationClip(anim.gameObject, clip, clip.length * i / N);
+                    AnimationMode.EndSampling();
+                    feet[i] = bones.Length > 0 ? bones.Min(b => b.position.y) : 0f;
+                    hips[i] = hipBone != null ? hipBone.position.y : 1f;
+                }
+            }
+            finally
+            {
+                AnimationMode.StopAnimationMode();
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+
+            float ground = feet.Min();
+            const float off = 0.05f;
+            int bestStart = -1, bestLen = 0;
+            for (int i = 0; i <= N;)
+            {
+                if (feet[i] - ground <= off) { i++; continue; }
+                int j = i;
+                while (j <= N && feet[j] - ground > off) j++;
+                if (j - i > bestLen) { bestLen = j - i; bestStart = i; }
+                i = j;
+            }
+            if (bestStart < 0)
+            {
+                Debug.LogWarning($"[Survivor] {clip.name}: couldn't find the flight, using default timings");
+                return prof;
+            }
+            int takeoff = bestStart, landing = Mathf.Min(N, bestStart + bestLen);
+            prof.takeoff = (float)takeoff / N;
+            prof.landing = (float)landing / N;
+
+            int windStart = Mathf.Max(0, takeoff - Mathf.CeilToInt(0.12f / clip.length * N));
+            if (standing)
+            {
+                float stand = hips[0];
+                int i = takeoff;
+                while (i > 0 && hips[i] > stand - 0.04f) i--;      // back through the push-off into the knee-bend
+                if (i > 0)
+                {
+                    while (i > 0 && hips[i] < stand - 0.02f) i--;  // back through the knee-bend to where it starts
+                    windStart = i;
+                }
+            }
+            prof.windupStart = (float)windStart / N;
+
+            var keys = new List<Keyframe>();
+            for (int i = 0; i <= N; i++)
+            {
+                float lift = i >= takeoff - 1 && i <= landing + 1 ? Mathf.Max(0f, feet[i] - ground) : 0f;
+                keys.Add(new Keyframe((float)i / N, lift));
+            }
+            prof.lift = new AnimationCurve(keys.ToArray());
+            Debug.Log($"[Survivor] Jump {clip.name} ({clip.length:F2}s): knee-bend {prof.windupStart * clip.length:F2}s, lift-off {prof.takeoff * clip.length:F2}s, " +
+                      $"touch-down {prof.landing * clip.length:F2}s (flight {(prof.landing - prof.takeoff) * clip.length:F2}s), peak foot lift {feet.Max() - ground:F2} m");
+            return prof;
+        }
+
         // ------------------------------------------------------------------ 4. Prefab
 
-        static void BuildPrefab(GameObject survivorPrefab, AnimatorController controller, float climbLength)
+        static void BuildPrefab(GameObject survivorPrefab, AnimatorController controller, float climbLength, JumpProfile[] jumps)
         {
             var root = new GameObject(PlayerSpawner.SurvivorResource);
             try
@@ -515,6 +609,7 @@ namespace SyntyGame.Editor.Setup
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 var sa = animator.gameObject.AddComponent<CharacterAnimator>();
                 sa.climbClipLength = climbLength;
+                sa.jumpProfiles = jumps;
                 FixMaterials(model);
                 foreach (var c in model.GetComponentsInChildren<Collider>()) UnityEngine.Object.DestroyImmediate(c);
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -775,23 +870,7 @@ namespace SyntyGame.Editor.Setup
                     float span = c.lastFrame - c.firstFrame;
                     c.lastFrame = c.firstFrame + Mathf.Round(span * 0.56f);
                 }
-                else if (assetPath.Contains("_Jump_Idle_"))
-                {
-                    // Synty's Jump_Idle is a 2.2s full sequence (idle -> 0.33s deep squat -> 0.66s liftoff -> 1.1s air tuck -> land).
-                    // Trim to squat -> liftoff -> air tuck so liftoff aligns with standingJumpAnticipation (0.16s) and hands off to FallShort/Land.
-                    float span = c.lastFrame - c.firstFrame;
-                    float f0 = c.firstFrame;
-                    c.firstFrame = f0 + Mathf.Round(span * 0.09f);
-                    c.lastFrame = f0 + Mathf.Round(span * 0.56f);
-                }
-                else if (assetPath.Contains("_Jump_Running_") || assetPath.Contains("_Jump_Sprinting_"))
-                {
-                    // Trim moving jumps past their pre-takeoff stride and cut before their baked-in landing tail.
-                    float span = c.lastFrame - c.firstFrame;
-                    float f0 = c.firstFrame;
-                    c.firstFrame = f0 + Mathf.Round(span * 0.12f);
-                    c.lastFrame = f0 + Mathf.Round(span * 0.56f);
-                }
+                // Jump clips stay whole: CharacterAnimator drives their time from the real jump.
                 c.loopTime = !oneShot;
                 c.lockRootRotation = true;
                 c.keepOriginalOrientation = true;

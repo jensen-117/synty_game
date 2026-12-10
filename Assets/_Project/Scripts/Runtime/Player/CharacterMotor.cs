@@ -45,6 +45,16 @@ namespace SyntyGame.Player
         public Vector3 Velocity { get; private set; }
         public bool Climbing => climbPath != null;
         public bool JumpPending => jumpTimer > 0f;
+        /// <summary>Which jump is under way: 0 standing, 1 running, 2 sprinting.</summary>
+        public int JumpKind => pendingJumpKind;
+        /// <summary>Wind-up length and how much of it is left (seconds), for syncing the take-off pose.</summary>
+        public float JumpWindupTotal { get; private set; }
+        public float JumpWindupLeft => jumpTimer;
+        /// <summary>True from lift-off until the feet touch down again.</summary>
+        public bool JumpAirborne { get; private set; }
+        /// <summary>Seconds since lift-off, and how long the flight lasts on level ground (2v/g).</summary>
+        public float JumpAirTime { get; private set; }
+        public float JumpPredictedAirTime { get; private set; }
         public float ClimbProgress => climbT;
         public float ClimbSeconds => climbSeconds;
         public bool HasLook => command.hasLook;
@@ -163,8 +173,9 @@ namespace SyntyGame.Player
             else if (c.jump && coyoteTimer > 0f && !Crouched)
             {
                 pendingJumpKind = Gait == Gait.Sprint ? 2 : planar.sqrMagnitude > 0.5f ? 1 : 0;
-                JumpStarted?.Invoke(pendingJumpKind);
                 float windup = pendingJumpKind == 0 ? tuning.standingJumpAnticipation : tuning.movingJumpAnticipation;
+                JumpWindupTotal = windup;
+                JumpStarted?.Invoke(pendingJumpKind);
                 if (windup > 0.001f) jumpTimer = windup;
                 else LaunchJump(pendingJumpKind);
             }
@@ -174,6 +185,7 @@ namespace SyntyGame.Player
             controller.Move((planar + Vector3.up * verticalVelocity) * Time.deltaTime);
             Velocity = Time.deltaTime > 0f ? (transform.position - before) / Time.deltaTime : Vector3.zero;
             Grounded = controller.isGrounded && verticalVelocity <= 0.1f;
+            if (JumpAirborne) JumpAirTime += Time.deltaTime;
             if (!Grounded)
             {
                 AirTime += Time.deltaTime;
@@ -181,7 +193,10 @@ namespace SyntyGame.Player
             }
             else
             {
-                if (!wasGrounded && peakAirTime > 0.25f)
+                // Every jump lands (even a short hop); plain drops only count when they were long enough to show.
+                bool fromJump = JumpAirborne;
+                JumpAirborne = false;
+                if (!wasGrounded && (fromJump || peakAirTime > 0.25f))
                     Landed?.Invoke(peakAirTime >= tuning.hardLandAirTime);
                 AirTime = 0f;
                 peakAirTime = 0f;
@@ -194,6 +209,9 @@ namespace SyntyGame.Player
         void LaunchJump(int kind)
         {
             verticalVelocity = kind == 0 ? tuning.standingJumpSpeed : tuning.movingJumpSpeed;
+            JumpAirborne = true;
+            JumpAirTime = 0f;
+            JumpPredictedAirTime = 2f * verticalVelocity / Mathf.Max(1f, tuning.gravity);
             if (kind > 0 && planar.sqrMagnitude > 0.1f)
                 planar *= tuning.movingJumpBoost;
             coyoteTimer = 0f;
@@ -237,6 +255,7 @@ namespace SyntyGame.Player
         {
             climbPath = null; // a teleport ends any climb in progress
             jumpTimer = 0f;
+            JumpAirborne = false;
             faceTargetTimer = 0f;
             peakAirTime = 0f;
             controller.enabled = false;
@@ -274,6 +293,7 @@ namespace SyntyGame.Player
             climbPath = feetPath;
             climbT = 0f;
             jumpTimer = 0f;
+            JumpAirborne = false;
             faceTargetTimer = 0f;
             peakAirTime = 0f;
             climbSeconds = Mathf.Max(0.2f, seconds);

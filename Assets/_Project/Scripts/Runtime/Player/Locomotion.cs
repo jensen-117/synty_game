@@ -14,12 +14,12 @@ namespace SyntyGame.Player
         public float crouchSpeed = 1.4f;
         [Tooltip("How fast speed changes, m/s per second.")] public float acceleration = 14f;
         [Tooltip("Degrees per second the body turns towards where it's going (not aiming).")] public float turnSpeed = 600f;
-        [Tooltip("Precursor knee-bend before liftoff on a standing jump, so it feels weighty.")] public float standingJumpAnticipation = 0.16f;
-        [Tooltip("Short takeoff anticipation on a running/sprinting jump so it stays snappy.")] public float movingJumpAnticipation = 0.05f;
-        [Tooltip("Upward launch speed for a standing jump (clears waist-high ledges ~1.15 m).")] public float standingJumpSpeed = 6.5f;
-        [Tooltip("Upward launch speed for a running/sprinting jump (clears obstacles & traps ~1.1 m).")] public float movingJumpSpeed = 6.2f;
-        [Tooltip("Forward speed multiplier applied at liftoff when jumping while moving, for clearing gaps.")] public float movingJumpBoost = 1.15f;
-        public float gravity = 17.5f;
+        [Tooltip("Knee-bend before lift-off on a standing jump (the clip's crouch is fitted into this).")] public float standingJumpAnticipation = 0.24f;
+        [Tooltip("Lead-in before lift-off on a running/sprinting jump, so it stays snappy.")] public float movingJumpAnticipation = 0.08f;
+        [Tooltip("Upward launch speed for a standing jump. With gravity 20: 4.0 m/s = 0.4 m high, 0.4 s in the air (about what the clip shows).")] public float standingJumpSpeed = 4.0f;
+        [Tooltip("Upward launch speed for a running/sprinting jump. 4.4 m/s = 0.48 m high, 0.44 s in the air.")] public float movingJumpSpeed = 4.4f;
+        [Tooltip("Forward speed multiplier at lift-off when jumping while moving.")] public float movingJumpBoost = 1.05f;
+        public float gravity = 20f;
         [Tooltip("Air time (s) above which landing triggers a heavier compression.")] public float hardLandAirTime = 0.95f;
 
         [Header("Noise radius (m) of footsteps, for zombies")]
