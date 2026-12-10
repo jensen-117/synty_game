@@ -549,55 +549,49 @@ namespace SyntyGame.Editor.Setup
                 new[] { "t_sec,feet_min_y,hips_y" }.Concat(Enumerable.Range(0, N + 1).Select(i =>
                     $"{clip.length * i / N:F3},{feet[i]:F4},{hips[i]:F4}")));
 
-            // Ground = where the feet sit most of the time (a low percentile, not the minimum: a deep knee-bend
-            // drops the ankles a few cm, which would make the whole landed stance look airborne).
-            var sorted = feet.OrderBy(f => f).ToArray();
-            float ground = sorted[(int)(sorted.Length * 0.35f)];
-            const float off = 0.06f;
-            int bestStart = -1, bestLen = 0;
-            for (int i = 0; i <= N;)
+            // Synty's in-place jump clips keep the hips level through the flight (the height lives in the
+            // separate root-motion versions), so the flight can't be read from the feet leaving the ground. What
+            // every clip does show is two deep hip dips: the knee-bend before lift-off and the absorb after
+            // touch-down. Lift-off = the hips straightening again after the first; touch-down = the last moment the
+            // legs are still long before the second.
+            int Idx(float sec) => Mathf.Clamp(Mathf.RoundToInt(sec / clip.length * N), 0, N);
+            var dips = new List<int>();
+            for (int i = 1; i < N; i++)
+                if (hips[i] <= hips[i - 1] && hips[i] < hips[i + 1]) dips.Add(i);
+            int minGap = Idx(0.35f);
+            var deep = dips.OrderBy(i => hips[i]).ToList();
+            int d1 = -1, d2 = -1;
+            if (deep.Count > 0)
             {
-                if (feet[i] - ground <= off) { i++; continue; }
-                int j = i;
-                while (j <= N && feet[j] - ground > off) j++;
-                if (j - i > bestLen) { bestLen = j - i; bestStart = i; }
-                i = j;
+                int a = deep[0];
+                int b = deep.Skip(1).FirstOrDefault(i => Mathf.Abs(i - a) >= minGap);
+                if (b > 0) { d1 = Mathf.Min(a, b); d2 = Mathf.Max(a, b); }
             }
-            if (bestStart < 0)
+            if (d1 < 0)
             {
-                Debug.LogWarning($"[Survivor] {clip.name}: couldn't find the flight, using default timings");
+                Debug.LogWarning($"[Survivor] {clip.name}: couldn't find the knee-bend and landing dips, using default timings");
                 return prof;
             }
-            int takeoff = bestStart, landing = Mathf.Min(N, bestStart + bestLen);
-            float flight = (float)(landing - takeoff) / N * clip.length;
-            if (landing >= N || flight > 0.9f)
-                Debug.LogWarning($"[Survivor] {clip.name}: flight looks wrong ({flight:F2}s, touch-down at the clip end?) - check jump_frames.png");
+            float median = hips.OrderBy(h => h).ElementAt(N / 2);
+            int takeoff = d1;
+            while (takeoff < d2 && hips[takeoff] < median - 0.03f) takeoff++;
+            float legsLong = Enumerable.Range(takeoff, d2 - takeoff + 1).Max(i => hips[i]);
+            float thresh = hips[d2] + 0.7f * (legsLong - hips[d2]);
+            int landing = d2;
+            while (landing > takeoff && hips[landing] < thresh) landing--;
+            int windStart = d1;
+            if (standing) { float stand = hips[0]; while (windStart > 0 && hips[windStart] < stand - 0.02f) windStart--; }
+            else while (windStart > 0 && hips[windStart - 1] >= hips[windStart]) windStart--; // back to the stride's high point
+
+            prof.windupStart = (float)windStart / N;
             prof.takeoff = (float)takeoff / N;
             prof.landing = (float)landing / N;
-
-            int windStart = Mathf.Max(0, takeoff - Mathf.CeilToInt(0.12f / clip.length * N));
-            if (standing)
-            {
-                float stand = hips[0];
-                int i = takeoff;
-                while (i > 0 && hips[i] > stand - 0.04f) i--;      // back through the push-off into the knee-bend
-                if (i > 0)
-                {
-                    while (i > 0 && hips[i] < stand - 0.02f) i--;  // back through the knee-bend to where it starts
-                    windStart = i;
-                }
-            }
-            prof.windupStart = (float)windStart / N;
-
-            var keys = new List<Keyframe>();
-            for (int i = 0; i <= N; i++)
-            {
-                float lift = i >= takeoff - 1 && i <= landing + 1 ? Mathf.Max(0f, feet[i] - ground) : 0f;
-                keys.Add(new Keyframe((float)i / N, lift));
-            }
-            prof.lift = new AnimationCurve(keys.ToArray());
+            prof.lift = AnimationCurve.Constant(0f, 1f, 0f); // nothing to cancel: the pose never rises
+            float flight = (prof.landing - prof.takeoff) * clip.length;
+            if (flight < 0.2f || flight > 1.0f)
+                Debug.LogWarning($"[Survivor] {clip.name}: flight looks wrong ({flight:F2}s) - check the CSV / jump_frames.png");
             Debug.Log($"[Survivor] Jump {clip.name} ({clip.length:F2}s): knee-bend {prof.windupStart * clip.length:F2}s, lift-off {prof.takeoff * clip.length:F2}s, " +
-                      $"touch-down {prof.landing * clip.length:F2}s (flight {(prof.landing - prof.takeoff) * clip.length:F2}s), peak foot lift {feet.Max() - ground:F2} m");
+                      $"touch-down {prof.landing * clip.length:F2}s (flight {flight:F2}s)");
             return prof;
         }
 
