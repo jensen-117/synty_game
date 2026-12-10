@@ -71,7 +71,7 @@ Screenshots land in `Screenshots/` (git-ignored).
 ## Zombies (gallery and crowd)
 
 **SyntyGame > Zombies > Build Zombie Roster and Gallery** imports any `*Zombie*.unitypackage` in `Documents\SyntyGame` it hasn't imported yet, finds every rigged zombie model, makes each one Humanoid with URP-safe materials, and saves (all in the git-ignored `Assets/_Local/Zombies`):
-- `Resources/ZombieRoster.asset`: the models and their crowd weights (bosses rare; non-zombies and non-Humanoid models at 0, so they're in the gallery but not in crowds). Edit weights there; rebuilding keeps them.
+- `Resources/ZombieRoster.asset`: the models and their crowd weights (bosses rare; non-zombies and non-Humanoid models at 0, so they're in the gallery but not in crowds). Edit weights there and tick Keep Weight so a rebuild doesn't reset them. SIMPLE zombies (a blocky style, ~1.5x POLYGON size) start at 0.
 - `ZombieGallery.unity`: every model in labelled rows. Press Play there to see them idle.
 - `Screenshots/zombies/`: gallery rows, crowd shots in the neighbourhood, `roster.tsv`, and `inventory.txt` (zombie packs, Mixamo zombie clips, and the clip list inside the MoCap Online Zombie Pro package).
 

@@ -223,7 +223,7 @@ namespace SyntyGame.Editor.Setup
             var found = FindZombieModels();
             if (found.Count == 0) throw new Exception("No rigged zombie models found. Is a POLYGON zombie pack imported?");
             var roster = AssetDatabase.LoadAssetAtPath<ZombieRoster>(RosterPath);
-            var oldWeights = roster != null ? roster.variants.Where(v => v.id != null).GroupBy(v => v.id).ToDictionary(g => g.Key, g => g.First().weight) : new Dictionary<string, float>();
+            var oldWeights = roster != null ? roster.variants.Where(v => v.id != null && v.keepWeight).GroupBy(v => v.id).ToDictionary(g => g.Key, g => g.First().weight) : new Dictionary<string, float>();
             if (roster == null)
             {
                 roster = ScriptableObject.CreateInstance<ZombieRoster>();
@@ -236,7 +236,7 @@ namespace SyntyGame.Editor.Setup
             {
                 var v = MakeVariant(src, poseController);
                 if (v == null) continue;
-                if (oldWeights.TryGetValue(v.id, out float w)) v.weight = w; // keep any hand-tuned weights
+                if (oldWeights.TryGetValue(v.id, out float w)) { v.weight = w; v.keepWeight = true; } // hand-tuned, ticked to keep
                 roster.variants.Add(v);
             }
             EditorUtility.SetDirty(roster);

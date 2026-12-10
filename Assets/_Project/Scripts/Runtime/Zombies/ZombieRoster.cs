@@ -21,6 +21,8 @@ namespace SyntyGame.Zombies
             public GameObject prefab;
             [Tooltip("Relative chance of picking this one for a crowd. Bosses default low.")]
             public float weight = 1f;
+            [Tooltip("Tick to keep your own weight when the roster is rebuilt.")]
+            public bool keepWeight;
             public bool humanoid;
             public bool boss;
             /// <summary>Measured standing height in metres.</summary>
