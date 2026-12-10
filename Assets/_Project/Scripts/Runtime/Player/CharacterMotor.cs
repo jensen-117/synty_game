@@ -96,6 +96,7 @@ namespace SyntyGame.Player
         Vector3 travPrevEnd;
         bool travHasPrev;
         float climbT, climbSeconds;
+        Vector3 displacement;
 
         void Awake()
         {
@@ -109,6 +110,12 @@ namespace SyntyGame.Player
 
         /// <summary>Call once a frame from the brain, before the body moves.</summary>
         public void Drive(MotorCommand c) => command = c;
+
+        /// <summary>
+        /// Extra movement for the next step, through the collider (walls still stop it): an animation's own root
+        /// motion during a stagger, knock-back or fall, which the body plays out instead of the brain's steering.
+        /// </summary>
+        public void AddDisplacement(Vector3 worldDelta) => displacement += worldDelta;
 
         void Update()
         {
@@ -200,7 +207,8 @@ namespace SyntyGame.Player
             command.jump = false; // one-shot
 
             var before = transform.position;
-            controller.Move((planar + Vector3.up * verticalVelocity) * Time.deltaTime);
+            controller.Move((planar + Vector3.up * verticalVelocity) * Time.deltaTime + new Vector3(displacement.x, 0f, displacement.z));
+            displacement = Vector3.zero;
             Velocity = Time.deltaTime > 0f ? (transform.position - before) / Time.deltaTime : Vector3.zero;
             Grounded = controller.isGrounded && verticalVelocity <= 0.1f;
             if (JumpAirborne) JumpAirTime += Time.deltaTime;

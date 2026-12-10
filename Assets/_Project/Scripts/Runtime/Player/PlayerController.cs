@@ -11,7 +11,7 @@ namespace SyntyGame.Player
     /// Controls: click to capture the mouse (Esc releases). WASD move (camera-relative), Shift sprint,
     /// V toggles walk/run, Alt flips it while held, C or Ctrl crouch toggle, Space jump (or vault / climb what's in front), right mouse aim (tight over-the-shoulder, body faces the crosshair,
     /// walk speed), Q swap shoulder, E/B/P/H use what's under the crosshair within reach, F1 swap to the debug
-    /// walk / fly camera and back. Uses the legacy Input Manager, like the rest of the project.
+    /// walk / fly camera and back, F2 play as a zombie (see ZombiePlay). Uses the legacy Input Manager, like the rest of the project.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     [RequireComponent(typeof(CharacterMotor))]
@@ -56,6 +56,7 @@ namespace SyntyGame.Player
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.F1)) { SwapToDebugCamera(); return; }
+            if (Input.GetKeyDown(KeyCode.F2)) { interaction.Clear(); SyntyGame.Zombies.ZombiePlay.Toggle(this); return; }
             if (Input.GetMouseButtonDown(0)) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (Input.GetKeyDown(KeyCode.Escape)) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
             bool locked = Cursor.lockState == CursorLockMode.Locked;
@@ -127,7 +128,7 @@ namespace SyntyGame.Player
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             bool locked = Cursor.lockState == CursorLockMode.Locked;
             GUI.Label(new Rect(10, 10, 1000, 22), locked
-                ? "WASD move, V walk/run, Shift sprint, C crouch, Space jump/climb, RMB aim, Q shoulder, E use, F1 debug camera, Esc release mouse"
+                ? "WASD move, V walk/run, Shift sprint, C crouch, Space jump/climb, RMB aim, Q shoulder, E use, F1 debug camera, F2 play as zombie, Esc release mouse"
                 : "Click to play");
             if (!locked) return;
             GUI.Label(new Rect(10, 30, 400, 22), $"Planks: {motor.planks}   {(walkByDefault ? "Walk" : "Run")} mode   {motor.Gait}{(motor.Aiming ? "  AIM" : "")}");
