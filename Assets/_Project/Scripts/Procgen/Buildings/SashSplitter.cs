@@ -37,9 +37,10 @@ namespace SyntyGame.Buildings
     /// Town's window inserts (SM_Bld_House_Window_01..05) bake the whole sash (its frame, bars and the casement
     /// mullion) into the frame mesh and keep the glass as one flat child pane. To slide a window open we cut them
     /// apart, in the insert's local space:
-    ///  - the sash is every frame triangle within <see cref="SashMargin"/> of the glass rectangle and inside the sash's
-    ///    depth band round the glass plane; everything else (casing, sill, reveal) is the fixed surround;
-    ///  - sash and glass are cut at the sash's mid-height into an upper and a lower half; the lower half slides up.
+    ///  - the sash is every frame triangle within <see cref="SashMargin"/> of the glass rectangle (down to
+    ///    <see cref="SashBelow"/> under it, for Window_05's panel) and inside the sash's depth band round the glass plane; everything else (casing, sill, reveal) is the fixed surround;
+    ///  - sash and glass are cut at the sash's mid-height into an upper and a lower half; the lower half slides up;
+    ///  - the channel the sash sat in is lined (<see cref="LineChannel"/>) so the opening reads as one solid frame.
     /// Measured: glass x -1.685..-0.794, y 0.709..2.193 at z 0.07; sash x -1.744..-0.757, y 0.639..2.243, z 0..0.15;
     /// casing to z -0.136 inside and 0.352 outside.
     /// </summary>
@@ -61,8 +62,17 @@ namespace SyntyGame.Buildings
         public static bool IsSash(MeshVert a, MeshVert b, MeshVert c, Rect glass, float glassZ) =>
             InSash(a, glass, glassZ) && InSash(b, glass, glassZ) && InSash(c, glass, glassZ);
 
+        /// <summary>
+        /// How far below the glass the sash may reach. Window_05 has a solid wood panel under its glass: its sash runs
+        /// from the sill (y 0.718) while the glass starts at 1.037, so its stiles and panel sit 0.32 m below the glass.
+        /// Nothing else in the sash's depth band lies under the glass on any Town window, so the extra reach takes no casing.
+        /// </summary>
+        public const float SashBelow = 0.5f;
+
         static bool InSash(MeshVert p, Rect glass, float glassZ) =>
-            glass.Contains(p.x, p.y, SashMargin) && p.z >= glassZ - SashBehind && p.z <= glassZ + SashInFront;
+            p.x >= glass.x0 - SashMargin && p.x <= glass.x1 + SashMargin &&
+            p.y >= glass.y0 - SashBelow && p.y <= glass.y1 + SashMargin &&
+            p.z >= glassZ - SashBehind && p.z <= glassZ + SashInFront;
 
         /// <summary>The (x, y) bounds of the sash triangles, or the glass rectangle if there are none.</summary>
         public static Rect SashBounds(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ)
@@ -74,6 +84,87 @@ namespace SyntyGame.Buildings
                 if (IsSash(a, b, c, glass, glassZ)) { used.Add(a); used.Add(b); used.Add(c); }
             }
             return used.Count == 0 ? glass : Bounds(used);
+        }
+
+        /// <summary>The depth (z range) of the sash triangles, or the default band round the glass if there are none.</summary>
+        public static void SashDepth(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ, out float z0, out float z1)
+        {
+            z0 = float.MaxValue; z1 = float.MinValue;
+            for (int i = 0; i + 2 < tris.Count; i += 3)
+            {
+                var a = verts[tris[i]]; var b = verts[tris[i + 1]]; var c = verts[tris[i + 2]];
+                if (!IsSash(a, b, c, glass, glassZ)) continue;
+                z0 = Math.Min(z0, Math.Min(a.z, Math.Min(b.z, c.z)));
+                z1 = Math.Max(z1, Math.Max(a.z, Math.Max(b.z, c.z)));
+            }
+            if (z0 > z1) { z0 = glassZ - SashBehind; z1 = glassZ + SashInFront; }
+        }
+
+        /// <summary>
+        /// Town's frame has no faces in the channel the sash sits in: the outer reveal stops at the sash's front face and
+        /// the inner reveal starts at its back face, and the sash's own outer edges have no faces either. Once the sash
+        /// slides away (or breaks) that channel is a see-through slot, so the inner stop reads as a loose ring of wood left
+        /// behind. This lines the channel with four faces (jambs, sill, head) at the sash's outline, facing into the
+        /// opening, coloured like the nearest surround triangle.
+        /// </summary>
+        public static void LineChannel(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ, Rect sash,
+                                       float z0, float z1, SplitMesh surround)
+        {
+            float midY = sash.MidY, midX = (sash.x0 + sash.x1) * 0.5f, midZ = (z0 + z1) * 0.5f;
+            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, sash.x0, midY, midZ), 1, 0, 0,
+                    P(sash.x0, sash.y0, z0), P(sash.x0, sash.y1, z0), P(sash.x0, sash.y1, z1), P(sash.x0, sash.y0, z1));
+            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, sash.x1, midY, midZ), -1, 0, 0,
+                    P(sash.x1, sash.y0, z0), P(sash.x1, sash.y1, z0), P(sash.x1, sash.y1, z1), P(sash.x1, sash.y0, z1));
+            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, midX, sash.y0, midZ), 0, 1, 0,
+                    P(sash.x0, sash.y0, z0), P(sash.x1, sash.y0, z0), P(sash.x1, sash.y0, z1), P(sash.x0, sash.y0, z1));
+            AddQuad(surround, Uv(verts, tris, glass, glassZ, false, midX, sash.y1, midZ), 0, -1, 0,
+                    P(sash.x0, sash.y1, z0), P(sash.x1, sash.y1, z0), P(sash.x1, sash.y1, z1), P(sash.x0, sash.y1, z1));
+        }
+
+        /// <summary>Closes the underside of the lower sash's bottom rail, which shows from below once the sash is raised.</summary>
+        public static void CapSashBottom(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ, Rect sash,
+                                         float z0, float z1, SplitMesh lower)
+        {
+            float midX = (sash.x0 + sash.x1) * 0.5f;
+            AddQuad(lower, Uv(verts, tris, glass, glassZ, true, midX, sash.y0, (z0 + z1) * 0.5f), 0, -1, 0,
+                    P(sash.x0, sash.y0, z0), P(sash.x1, sash.y0, z0), P(sash.x1, sash.y0, z1), P(sash.x0, sash.y0, z1));
+        }
+
+        static MeshVert P(float x, float y, float z) => new MeshVert(x, y, z);
+
+        /// <summary>
+        /// Adds quad p0..p3 (a planar loop) as two triangles facing (nx, ny, nz), all with one uv (Synty colours from a
+        /// palette atlas, so one uv is one flat colour). Unity's front faces wind clockwise, i.e. cross(b-a, c-a) is the normal.
+        /// </summary>
+        public static void AddQuad(SplitMesh dst, (float u, float v) uv, float nx, float ny, float nz,
+                                   MeshVert p0, MeshVert p1, MeshVert p2, MeshVert p3)
+        {
+            var q = new[] { p0, p1, p2, p3 };
+            for (int i = 0; i < 4; i++)
+            {
+                q[i].nx = nx; q[i].ny = ny; q[i].nz = nz;
+                q[i].u = uv.u; q[i].v = uv.v;
+            }
+            float ux = q[1].x - q[0].x, uy = q[1].y - q[0].y, uz = q[1].z - q[0].z;
+            float vx = q[2].x - q[0].x, vy = q[2].y - q[0].y, vz = q[2].z - q[0].z;
+            float dot = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
+            if (dot >= 0f) { dst.AddTriangle(q[0], q[1], q[2]); dst.AddTriangle(q[0], q[2], q[3]); }
+            else { dst.AddTriangle(q[0], q[2], q[1]); dst.AddTriangle(q[0], q[3], q[2]); }
+        }
+
+        /// <summary>The uv of the sash (or surround) triangle whose centre is nearest (x, y, z).</summary>
+        static (float, float) Uv(IList<MeshVert> verts, IList<int> tris, Rect glass, float glassZ, bool sash, float x, float y, float z)
+        {
+            float best = float.MaxValue; (float, float) uv = (0f, 0f);
+            for (int i = 0; i + 2 < tris.Count; i += 3)
+            {
+                var a = verts[tris[i]]; var b = verts[tris[i + 1]]; var c = verts[tris[i + 2]];
+                if (IsSash(a, b, c, glass, glassZ) != sash) continue;
+                float cx = (a.x + b.x + c.x) / 3f - x, cy = (a.y + b.y + c.y) / 3f - y, cz = (a.z + b.z + c.z) / 3f - z;
+                float d = cx * cx + cy * cy + cz * cz;
+                if (d < best) { best = d; uv = ((a.u + b.u + c.u) / 3f, (a.v + b.v + c.v) / 3f); }
+            }
+            return uv;
         }
 
         /// <summary>Splits frame triangles into surround / upper sash / lower sash, cutting the sash at <paramref name="cutY"/>.</summary>

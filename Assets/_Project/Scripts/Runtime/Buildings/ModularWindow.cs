@@ -42,6 +42,8 @@ namespace SyntyGame.World
         [SerializeField] BoxCollider blocker;
         [SerializeField] GameObject[] boardObjects = new GameObject[0];
         [SerializeField] bool splitSash;
+        [Tooltip("What the sash split found (for debugging).")]
+        public string sashInfo;
         float slide;
 
         public bool SplitSash => splitSash;
@@ -120,6 +122,7 @@ namespace SyntyGame.World
             {
                 // Fallback: slide the whole glass pane; the bars stay where they are.
                 splitSash = false;
+                sashInfo = "not split (mesh unreadable)";
                 lowerSash = glass;
                 lowerSashBase = glass.localPosition;
                 lift = glassFilter != null && glassFilter.sharedMesh != null ? glassFilter.sharedMesh.bounds.size.y * 0.5f : 0.74f;
@@ -127,6 +130,7 @@ namespace SyntyGame.World
             }
 
             splitSash = true;
+            sashInfo = parts.Describe();
             frameFilter.sharedMesh = parts.surround;
             glass.gameObject.SetActive(false);
             var frameMat = frameRenderer != null ? frameRenderer.sharedMaterial : null;

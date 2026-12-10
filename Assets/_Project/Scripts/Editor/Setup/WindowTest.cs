@@ -152,7 +152,8 @@ namespace SyntyGame.Editor.Setup
             }
             finally { Reset(w); }
 
-            // One ground-floor window of each insert kind, open and broken, from inside.
+            // One ground-floor window of each insert kind, open and broken, from inside; closed and open from outside.
+            var info = new StringBuilder();
             foreach (var g in windows.Where(x => x.windowId != null && x.windowId.Contains("/G/"))
                                      .GroupBy(x => x.name.Length >= 22 ? x.name.Substring(0, 22) : x.name))
             {
@@ -161,18 +162,23 @@ namespace SyntyGame.Editor.Setup
                 var aim = kt.TransformPoint(new Vector3(ModularWindow.CentreX, 1.4f, 0.1f));
                 var eye = kt.TransformPoint(new Vector3(ModularWindow.CentreX - 0.5f, 1.5f, -1.6f));
                 string kind = g.Key.Replace("SM_Bld_House_", "");
+                var outside = kt.TransformPoint(new Vector3(ModularWindow.CentreX + 0.6f, 1.2f, 2.0f));
+                info.AppendLine($"{kind}: {k.sashInfo}");
                 try
                 {
                     Reset(k);
+                    ProjectSetup.Shot(System.IO.Path.Combine("windows", $"{kind}_closed_out.png"), outside, Quaternion.LookRotation(aim - outside), false, 0);
                     k.Open();
                     Physics.SyncTransforms();
                     ProjectSetup.Shot(System.IO.Path.Combine("windows", $"{kind}_open.png"), eye, Quaternion.LookRotation(aim - eye), false, 0);
+                    ProjectSetup.Shot(System.IO.Path.Combine("windows", $"{kind}_open_out.png"), outside, Quaternion.LookRotation(aim - outside), false, 0);
                     k.Close();
                     k.TakeHit(5, kt.TransformPoint(new Vector3(0, 1, 2)));
                     ProjectSetup.Shot(System.IO.Path.Combine("windows", $"{kind}_broken.png"), eye, Quaternion.LookRotation(aim - eye), false, 0);
                 }
                 finally { Reset(k); }
             }
+            File.WriteAllText(System.IO.Path.Combine(ProjectSetup.ScreenshotFolder, "windows", "sash_split.txt"), info.ToString());
         }
 
         static string Path(Transform t)
