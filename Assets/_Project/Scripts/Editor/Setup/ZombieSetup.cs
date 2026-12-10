@@ -685,12 +685,13 @@ namespace SyntyGame.Editor.Setup
                 for (int r = 0; r < rows.Count; r++)
                 {
                     // Only this row showing, so the rows in front don't block the view.
-                    for (int o = 0; o < rows.Count; o++) foreach (var go in rows[o]) go.SetActive(o == r);
+                    // (renderers only: deactivating an Animator would undo the sampled pose)
+                    for (int o = 0; o < rows.Count; o++) foreach (var go in rows[o]) foreach (var rd in go.GetComponentsInChildren<Renderer>()) rd.enabled = o == r;
                     float z = r * RowGap;
                     var cam = new Vector3(0f, 1.3f, z - dist);
                     ProjectSetup.Shot($"{ShotDir}/gallery_row{r + 1:00}.png", cam, Quaternion.LookRotation(new Vector3(0f, 0.95f, z) - cam), false, 0f);
                 }
-                foreach (var row in rows) foreach (var go in row) go.SetActive(true);
+                foreach (var row in rows) foreach (var go in row) foreach (var rd in go.GetComponentsInChildren<Renderer>()) rd.enabled = true;
                 // Whole line-up from above and behind the first row
                 var over = new Vector3(0f, rows.Count * 2.2f + 4f, -rows.Count * 2.5f - 4f);
                 ProjectSetup.Shot($"{ShotDir}/gallery_all.png", over, Quaternion.LookRotation(new Vector3(0f, 0f, (rows.Count - 1) * RowGap * 0.5f) - over), false, 0f);
