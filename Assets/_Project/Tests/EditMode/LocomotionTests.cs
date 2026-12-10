@@ -68,9 +68,9 @@ namespace SyntyGame.Tests
         public void AlongPath_HitsEndsAndMidpoint()
         {
             var path = new[] { Vector3.zero, new Vector3(0, 1, 0), new Vector3(0, 1, 1) };
-            Assert.AreEqual(Vector3.zero, SurvivorController.AlongPath(path, 0f));
-            Assert.AreEqual(new Vector3(0, 1, 1), SurvivorController.AlongPath(path, 1f));
-            Assert.That(Vector3.Distance(new Vector3(0, 1, 0), SurvivorController.AlongPath(path, 0.5f)), Is.LessThan(1e-4f));
+            Assert.AreEqual(Vector3.zero, CharacterMotor.AlongPath(path, 0f));
+            Assert.AreEqual(new Vector3(0, 1, 1), CharacterMotor.AlongPath(path, 1f));
+            Assert.That(Vector3.Distance(new Vector3(0, 1, 0), CharacterMotor.AlongPath(path, 0.5f)), Is.LessThan(1e-4f));
         }
     }
 }

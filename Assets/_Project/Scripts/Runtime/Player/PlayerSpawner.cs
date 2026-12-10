@@ -17,7 +17,7 @@ namespace SyntyGame.Player
         static void AutoSpawn()
         {
             if (Object.FindFirstObjectByType<DebugWalkCamera>() != null) return;
-            if (Object.FindFirstObjectByType<SurvivorController>() != null) return;
+            if (Object.FindFirstObjectByType<PlayerController>() != null) return;
             var builder = Object.FindFirstObjectByType<NeighborhoodBuilder>();
             if (builder == null) return;
 

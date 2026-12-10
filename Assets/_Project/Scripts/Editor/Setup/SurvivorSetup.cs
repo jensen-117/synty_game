@@ -323,7 +323,8 @@ namespace SyntyGame.Editor.Setup
             try
             {
                 root.AddComponent<CharacterController>();
-                root.AddComponent<SurvivorController>();
+                root.AddComponent<CharacterMotor>();
+                root.AddComponent<PlayerController>();
                 var model = (GameObject)PrefabUtility.InstantiatePrefab(survivorPrefab, root.transform);
                 model.transform.localPosition = Vector3.zero;
                 model.transform.localRotation = Quaternion.identity;
@@ -332,7 +333,7 @@ namespace SyntyGame.Editor.Setup
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                var sa = animator.gameObject.AddComponent<SurvivorAnimator>();
+                var sa = animator.gameObject.AddComponent<CharacterAnimator>();
                 sa.climbClipLength = climbLength;
                 FixMaterials(model);
                 foreach (var c in model.GetComponentsInChildren<Collider>()) UnityEngine.Object.DestroyImmediate(c);
