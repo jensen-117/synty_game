@@ -30,10 +30,14 @@ namespace SyntyGame.Player
         [Tooltip("Default movement when not sprinting: walk (quiet) or run. V toggles it.")]
         public bool walkByDefault;
         DebugWalkCamera debugCam;
+        SyntyGame.Zombies.SenseTarget senseTarget;
 
         void Awake()
         {
             motor = GetComponent<CharacterMotor>();
+            // Zombies look for this.
+            senseTarget = GetComponent<SyntyGame.Zombies.SenseTarget>();
+            if (senseTarget == null) senseTarget = gameObject.AddComponent<SyntyGame.Zombies.SenseTarget>();
             interaction.ActionRunning += (c, p, a) => motor.NotifyUsed(c, p);
             motor.ClimbStarted += () => wantCrouch = false; // the climb stands you up
 
@@ -55,6 +59,7 @@ namespace SyntyGame.Player
 
         void Update()
         {
+            senseTarget.visibility = motor.Crouched ? 0.5f : 1f;
             if (Input.GetKeyDown(KeyCode.F1)) { SwapToDebugCamera(); return; }
             if (Input.GetKeyDown(KeyCode.F2)) { interaction.Clear(); SyntyGame.Zombies.ZombiePlay.Toggle(this); return; }
             if (Input.GetMouseButtonDown(0)) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }

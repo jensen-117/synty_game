@@ -60,11 +60,13 @@ namespace SyntyGame.Zombies
 
         float actionT, actionLength, downTimer;
         bool hitDone, onBack;
+        ZombieBrain brain;
         readonly HashSet<IHittable> struck = new HashSet<IHittable>();
 
         void Awake()
         {
             Motor = GetComponent<CharacterMotor>();
+            brain = GetComponent<ZombieBrain>();
             Health = maxHealth;
         }
 
@@ -149,6 +151,7 @@ namespace SyntyGame.Zombies
                 if (col.transform.IsChildOf(transform)) continue;
                 var h = col.GetComponentInParent<IHittable>();
                 if (h == null || ReferenceEquals(h, this) || !struck.Add(h)) continue;
+                if (h is ZombieBody && brain != null) continue; // AI zombies don't fight each other
                 bool building = h is ModularWindow;
                 h.TakeHit(building ? 1 : a == ZombieAction.Bite ? biteDamage : attackDamage, transform.position);
                 Connected?.Invoke(a, h as Component);

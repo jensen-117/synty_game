@@ -1,0 +1,217 @@
+using System.Collections.Generic;
+using SyntyGame.Interaction;
+using SyntyGame.World;
+using UnityEngine;
+
+namespace SyntyGame.Zombies
+{
+    /// <summary>Something zombies want: the survivor now, NPC survivors and animals later.</summary>
+    public class SenseTarget : MonoBehaviour
+    {
+        static readonly List<SenseTarget> all = new List<SenseTarget>();
+        public static IReadOnlyList<SenseTarget> All => all;
+
+        [Tooltip("How easy it is to see: 1 standing, lower crouched (set by whoever owns it).")]
+        public float visibility = 1f;
+        IInteractor body;
+
+        public Vector3 Feet => body != null ? body.FeetPosition : transform.position;
+        /// <summary>The point zombies look at: the eyes (head) of whoever this is.</summary>
+        public Vector3 Head => body != null ? body.EyePosition : transform.position + Vector3.up * 1.6f;
+        public Vector3 Chest => Vector3.Lerp(Feet, Head, 0.75f);
+
+        void Awake() => body = GetComponent<IInteractor>();
+        void OnEnable() { if (!all.Contains(this)) all.Add(this); }
+        void OnDisable() => all.Remove(this);
+    }
+
+    /// <summary>The sums behind seeing and hearing, kept free of Unity objects so they can be tested.</summary>
+    public static class Senses
+    {
+        /// <summary>
+        /// Whether a point is where the eyes could see it (ignoring walls): inside the range and the view cone, or
+        /// close enough to be noticed whatever the angle.
+        /// </summary>
+        public static bool InView(Vector3 eye, Vector3 forward, Vector3 point, float range, float halfAngle, float closeRange)
+        {
+            var to = point - eye;
+            float d = to.magnitude;
+            if (d > range) return false;
+            if (d <= closeRange) return true;
+            var flat = new Vector3(to.x, 0f, to.z);
+            var fwd = new Vector3(forward.x, 0f, forward.z);
+            if (flat.sqrMagnitude < 1e-6f || fwd.sqrMagnitude < 1e-6f) return true;
+            return Vector3.Angle(fwd, flat) <= halfAngle;
+        }
+
+        /// <summary>
+        /// How fast awareness of a seen target builds per second: fastest close up and straight ahead, slower at
+        /// the edges of range and view, scaled by how visible the target is.
+        /// </summary>
+        public static float AwarenessRate(float distance, float range, float angle, float halfAngle, float visibility, float baseRate)
+        {
+            if (range <= 0f || distance > range) return 0f;
+            float near = 1f - distance / range;               // 1 at the eyes, 0 at the limit
+            float centre = halfAngle <= 0f ? 1f : 1f - 0.5f * Mathf.Clamp01(angle / halfAngle); // edges count half
+            return baseRate * visibility * centre * (0.25f + 2.75f * near * near);
+        }
+
+        /// <summary>
+        /// How loud a noise is where the zombie stands, 0 (not heard) to 1 (right next to it). Walls in the way
+        /// halve the distance it carries.
+        /// </summary>
+        public static float Loudness(float distance, float radius, float hearing, bool muffled)
+        {
+            float r = radius * hearing * (muffled ? 0.5f : 1f);
+            if (r <= 0f || distance >= r) return 0f;
+            return 1f - distance / r;
+        }
+    }
+
+    /// <summary>
+    /// A zombie's eyes and ears. Sight checks a few times a second (staggered across the crowd) for any
+    /// <see cref="SenseTarget"/> in the view cone with nothing solid in between, and builds awareness of it rather
+    /// than spotting it at once. Hearing listens for <see cref="Noise"/> events. The brain reads the results.
+    /// </summary>
+    public class ZombieSenses : MonoBehaviour
+    {
+        [Header("Sight (day / night)")]
+        public float sightRange = 12f;
+        public float nightSightRange = 22f;
+        [Tooltip("Half the width of the view cone, degrees.")]
+        public float halfViewAngle = 65f;
+        [Tooltip("Noticed at any angle this close (they smell you).")]
+        public float closeRange = 2.5f;
+        [Tooltip("Awareness per second, before distance and angle; 1 = fully aware in about a second, close up.")]
+        public float awarenessRate = 0.6f, nightAwarenessRate = 1.4f;
+        [Tooltip("Awareness lost per second when it can't see the target.")]
+        public float awarenessDecay = 0.25f;
+        public float checkInterval = 0.2f;
+
+        [Header("Hearing")]
+        [Tooltip("Multiplies every noise radius.")]
+        public float hearing = 0.8f, nightHearing = 1.3f;
+
+        /// <summary>Target being watched (the most noticed one), or null.</summary>
+        public SenseTarget Target { get; private set; }
+        /// <summary>0..1: at 1 it has seen the target for sure.</summary>
+        public float Awareness { get; private set; }
+        /// <summary>Whether the target was in sight at the last check.</summary>
+        public bool CanSee { get; private set; }
+        public Vector3 LastSeen { get; private set; }
+        public float LastSeenTime { get; private set; } = -999f;
+
+        /// <summary>Loudest noise heard since the brain last took it: where, how loud (0..1), and when.</summary>
+        public bool HeardSomething { get; private set; }
+        public Vector3 HeardAt { get; private set; }
+        public float HeardLoudness { get; private set; }
+
+        public float SightRange => WorldClock.Night ? nightSightRange : sightRange;
+        public Vector3 Eye => transform.position + Vector3.up * (body != null && (body.Crawling || body.Down) ? 0.5f : 1.6f);
+
+        ZombieBody body;
+        float timer;
+        static readonly RaycastHit[] hits = new RaycastHit[8];
+
+        void Awake()
+        {
+            body = GetComponent<ZombieBody>();
+            timer = Random.value * checkInterval; // spread the crowd's checks over frames
+        }
+
+        void OnEnable() => Noise.Emitted += OnNoise;
+        void OnDisable() => Noise.Emitted -= OnNoise;
+
+        /// <summary>Hands the loudest recent noise to the brain and forgets it.</summary>
+        public bool TakeNoise(out Vector3 at, out float loudness)
+        {
+            at = HeardAt; loudness = HeardLoudness;
+            bool had = HeardSomething;
+            HeardSomething = false; HeardLoudness = 0f;
+            return had;
+        }
+
+        /// <summary>Forget what it was watching (lost interest).</summary>
+        public void Forget() { Awareness = 0f; Target = null; CanSee = false; }
+
+        void OnNoise(Vector3 at, float radius)
+        {
+            if (body != null && body.Dead) return;
+            var ear = Eye;
+            float d = Vector3.Distance(ear, at);
+            float h = WorldClock.Night ? nightHearing : hearing;
+            if (d >= radius * h) return; // too far even in the open: skip the wall check
+            bool muffled = Blocked(at + Vector3.up * 0.5f, ear);
+            float loud = Senses.Loudness(d, radius, h, muffled);
+            if (loud <= 0f || loud < HeardLoudness) return;
+            HeardSomething = true;
+            HeardAt = at;
+            HeardLoudness = loud;
+        }
+
+        void Update()
+        {
+            if (body != null && body.Dead) { Forget(); return; }
+            timer -= Time.deltaTime;
+            if (timer > 0f) return;
+            float dt = checkInterval - timer;
+            timer = checkInterval;
+            Look(dt);
+        }
+
+        void Look(float dt)
+        {
+            var eye = Eye;
+            float range = SightRange;
+            float rate = WorldClock.Night ? nightAwarenessRate : awarenessRate;
+            SenseTarget best = null;
+            float bestGain = 0f;
+            foreach (var t in SenseTarget.All)
+            {
+                if (t == null) continue;
+                var head = t.Head;
+                if (!Senses.InView(eye, transform.forward, head, range, halfViewAngle, closeRange)) continue;
+                if (Blocked(eye, t.Chest, t.transform) && Blocked(eye, head, t.transform)) continue;
+                var to = head - eye;
+                float angle = Vector3.Angle(new Vector3(transform.forward.x, 0f, transform.forward.z), new Vector3(to.x, 0f, to.z));
+                float gain = Senses.AwarenessRate(to.magnitude, range, angle, halfViewAngle, t.visibility, rate);
+                if (to.magnitude <= closeRange) gain = Mathf.Max(gain, rate * 2f);
+                if (gain > bestGain) { bestGain = gain; best = t; }
+            }
+
+            if (best != null)
+            {
+                if (best != Target && Target != null && CanSee) Awareness *= 0.5f; // switching targets
+                Target = best;
+                CanSee = true;
+                Awareness = Mathf.Clamp01(Awareness + bestGain * dt);
+                LastSeen = best.Feet;
+                LastSeenTime = Time.time;
+            }
+            else
+            {
+                CanSee = false;
+                Awareness = Mathf.Max(0f, Awareness - awarenessDecay * dt);
+                if (Awareness <= 0f) Target = null;
+            }
+        }
+
+        /// <summary>Anything solid between two points, other than this zombie, other zombies and <paramref name="ignore"/>.</summary>
+        bool Blocked(Vector3 from, Vector3 to, Transform ignore = null)
+        {
+            var dir = to - from;
+            float len = dir.magnitude;
+            if (len < 0.01f) return false;
+            int n = Physics.RaycastNonAlloc(from, dir / len, hits, len, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = hits[i].collider;
+                if (c.transform.IsChildOf(transform)) continue;
+                if (ignore != null && c.transform.IsChildOf(ignore)) continue;
+                if (c is CharacterController) continue; // people and zombies don't block sight or sound
+                return true;
+            }
+            return false;
+        }
+    }
+}
