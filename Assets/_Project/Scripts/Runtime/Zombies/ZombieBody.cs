@@ -176,7 +176,7 @@ namespace SyntyGame.Zombies
                 var h = col.GetComponentInParent<IHittable>();
                 if (h == null || ReferenceEquals(h, this) || !struck.Add(h)) continue;
                 if (h is ZombieBody && GetComponent<ZombieBrain>() != null) continue; // AI zombies don't fight each other
-                bool building = h is ModularWindow;
+                bool building = h is IBreachable; // windows, boards, doors: one hit each
                 h.TakeHit(building ? 1 : a == ZombieAction.Bite ? biteDamage : attackDamage, transform.position);
                 Connected?.Invoke(a, h as Component);
             }

@@ -114,6 +114,8 @@ namespace SyntyGame.Zombies
         /// <summary>Whether the target was in sight at the last check.</summary>
         public bool CanSee { get; private set; }
         public Vector3 LastSeen { get; private set; }
+        /// <summary>The window or beaten-through door it saw the target through at the last sighting, or null.</summary>
+        public IBreachable SeenThrough { get; private set; }
         public float LastSeenTime { get; private set; } = -999f;
 
         /// <summary>Loudest noise heard since the brain last took it: where, how loud (0..1), and when.</summary>
@@ -183,18 +185,21 @@ namespace SyntyGame.Zombies
             float range = SightRange;
             float rate = WorldClock.Night ? nightAwarenessRate : awarenessRate;
             SenseTarget best = null;
+            IBreachable bestThrough = null;
             float bestGain = 0f;
             foreach (var t in SenseTarget.All)
             {
                 if (t == null) continue;
                 var head = t.Head;
                 if (!Senses.InView(eye, transform.forward, head, range, halfViewAngle, closeRange)) continue;
+                seenThrough = null;
                 if (Blocked(eye, t.Chest, t.transform) && Blocked(eye, head, t.transform)) continue;
+                var through = seenThrough;
                 var to = head - eye;
                 float angle = Vector3.Angle(new Vector3(transform.forward.x, 0f, transform.forward.z), new Vector3(to.x, 0f, to.z));
                 float gain = Senses.AwarenessRate(to.magnitude, range, angle, halfViewAngle, t.visibility, rate);
                 if (to.magnitude <= closeRange) gain = Mathf.Max(gain, rate * 2f);
-                if (gain > bestGain) { bestGain = gain; best = t; }
+                if (gain > bestGain) { bestGain = gain; best = t; bestThrough = through; }
             }
 
             if (best != null)
@@ -204,6 +209,7 @@ namespace SyntyGame.Zombies
                 CanSee = true;
                 Awareness = Mathf.Clamp01(Awareness + bestGain * dt);
                 LastSeen = best.Feet;
+                SeenThrough = bestThrough;
                 LastSeenTime = Time.time;
             }
             else
@@ -212,6 +218,18 @@ namespace SyntyGame.Zombies
                 Awareness = Mathf.Max(0f, Awareness - awarenessDecay * dt);
                 if (Awareness <= 0f) Target = null;
             }
+        }
+
+        /// <summary>The window pane or door leaf this collider belongs to, if sight gets through it; else null.</summary>
+        static IBreachable SeeThrough(Collider c)
+        {
+            if (c.gameObject.name == "PaneBlocker")
+            {
+                var w = c.GetComponentInParent<ModularWindow>();
+                return w != null && w.SeeThrough ? w : null;
+            }
+            var d = c.GetComponentInParent<ModularDoor>();
+            return d != null && d.SeeThrough ? d : null;
         }
 
         /// <summary>How many separate solid things (fences, walls) lie between two points, up to 2.</summary>
@@ -226,12 +244,20 @@ namespace SyntyGame.Zombies
             {
                 var c = hits[i].collider;
                 if (c.transform.IsChildOf(transform) || c is CharacterController) continue;
+                var d = c.GetComponentInParent<ModularDoor>();
+                if (d != null && d.SeeThrough) continue; // beaten through: sound gets out
                 count++;
             }
             return count;
         }
 
-        /// <summary>Anything solid between two points, other than this zombie, other zombies and <paramref name="ignore"/>.</summary>
+        IBreachable seenThrough;
+
+        /// <summary>
+        /// Anything solid between two points, other than this zombie, other zombies and <paramref name="ignore"/>.
+        /// Window glass and beaten-through doors don't block sight (boards and whole doors do); the one seen through
+        /// is noted in seenThrough.
+        /// </summary>
         bool Blocked(Vector3 from, Vector3 to, Transform ignore = null)
         {
             var dir = to - from;
@@ -244,6 +270,8 @@ namespace SyntyGame.Zombies
                 if (c.transform.IsChildOf(transform)) continue;
                 if (ignore != null && c.transform.IsChildOf(ignore)) continue;
                 if (c is CharacterController) continue; // people and zombies don't block sight or sound
+                var see = SeeThrough(c);
+                if (see != null) { seenThrough = see; continue; }
                 return true;
             }
             return false;

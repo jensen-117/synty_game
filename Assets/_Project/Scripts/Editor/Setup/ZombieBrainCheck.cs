@@ -88,7 +88,7 @@ namespace SyntyGame.Editor.Setup
                     var t = d.transform;
                     if (ZombieNav.Snap(t.position + t.forward * 1.5f, 1.2f, out var a) && ZombieNav.Snap(t.position - t.forward * 1.5f, 1.2f, out var b) && ZombieNav.Path(a, b, corners)) inside++;
                 }
-                report.AppendLine($"Doorways walkable straight through: {inside}/{doors} (doors closed by default, so few is expected)");
+                report.AppendLine($"Doorways walkable straight through: {inside}/{doors} (leaves are left out of the bake; in play a shut door cuts itself back out)");
 
                 // Draw the mesh for the screenshots.
                 var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };

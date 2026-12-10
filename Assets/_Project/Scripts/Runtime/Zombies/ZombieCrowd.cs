@@ -242,7 +242,7 @@ namespace SyntyGame.Zombies
                 style.normal.textColor = b.Current == ZombieBrain.State.Hunt ? Color.red
                     : b.Current == ZombieBrain.State.Breach ? new Color(1f, 0.5f, 0f)
                     : b.Current == ZombieBrain.State.Investigate || b.Current == ZombieBrain.State.Search ? Color.yellow : Color.white;
-                string extra = b.Current == ZombieBrain.State.Breach ? $" {b.BreachHits}/{b.breachPatience}" : "";
+                string extra = b.Current == ZombieBrain.State.Breach ? $" {b.BreachHits}/{b.Patience}" : "";
                 GUI.Label(new Rect(sp.x - 100, Screen.height - sp.y - 10, 200, 20), $"{b.Current}{extra}{aware}", style);
             }
         }

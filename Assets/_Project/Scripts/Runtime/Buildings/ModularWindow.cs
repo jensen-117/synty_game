@@ -16,7 +16,7 @@ namespace SyntyGame.World
     ///  - insert frame x -1.861..-0.639, y 0.31..2.31, z -0.136..0.352; glass x -1.685..-0.794, y 0.709..2.193 at z 0.07.
     /// </summary>
     [DisallowMultipleComponent]
-    public class ModularWindow : MonoBehaviour, IInteractable, IHittable
+    public class ModularWindow : MonoBehaviour, IInteractable, IHittable, IBreachable
     {
         public const float HoleX0 = -1.781f, HoleX1 = -0.719f, HoleY0 = 0.587f, HoleY1 = 2.279f;
         public const float CentreX = -1.25f;
@@ -168,6 +168,16 @@ namespace SyntyGame.World
 
         public WindowSide SideOf(Vector3 worldPos) =>
             transform.InverseTransformPoint(worldPos).z > 0.1f ? WindowSide.Outside : WindowSide.Inside;
+
+        // IBreachable: glass you can see through until it's boarded; climb through once it's open or broken.
+        public Vector3 Through { get { var f = transform.forward; f.y = 0f; return f.sqrMagnitude > 1e-6f ? f.normalized : Vector3.forward; } }
+        public bool SameSide(Vector3 a, Vector3 b) => SideOf(a) == SideOf(b);
+        public bool Passable => logic.Passable;
+        public bool SeeThrough => !logic.Boarded;
+        public int HitsLeft
+        {
+            get { int n = logic.pane == PaneState.Closed ? logic.glassHP : 0; foreach (var b in logic.boards) n += b; return n; }
+        }
 
         public Vector3 Centre => transform.TransformPoint(new Vector3(CentreX, (HoleY0 + HoleY1) * 0.5f, 0.1f));
 
