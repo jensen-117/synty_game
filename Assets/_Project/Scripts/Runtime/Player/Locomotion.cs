@@ -14,7 +14,7 @@ namespace SyntyGame.Player
         public float crouchSpeed = 1.4f;
         [Tooltip("How fast speed changes, m/s per second.")] public float acceleration = 14f;
         [Tooltip("Degrees per second the body turns towards where it's going (not aiming).")] public float turnSpeed = 600f;
-        [Tooltip("Knee-bend before lift-off on a standing jump (the clip's crouch is fitted into this).")] public float standingJumpAnticipation = 0.24f;
+        [Tooltip("Knee-bend before lift-off on a standing jump (the clip's crouch is fitted into this).")] public float standingJumpAnticipation = 0.3f;
         [Tooltip("Lead-in before lift-off on a running/sprinting jump, so it stays snappy.")] public float movingJumpAnticipation = 0.08f;
         [Tooltip("Upward launch speed for a standing jump. With gravity 20: 4.0 m/s = 0.4 m high, 0.4 s in the air (about what the clip shows).")] public float standingJumpSpeed = 4.0f;
         [Tooltip("Upward launch speed for a running/sprinting jump. 4.4 m/s = 0.48 m high, 0.44 s in the air.")] public float movingJumpSpeed = 4.4f;

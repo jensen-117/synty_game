@@ -543,8 +543,11 @@ namespace SyntyGame.Editor.Setup
                 UnityEngine.Object.DestroyImmediate(go);
             }
 
-            float ground = feet.Min();
-            const float off = 0.05f;
+            // Ground = where the feet sit most of the time (a low percentile, not the minimum: a deep knee-bend
+            // drops the ankles a few cm, which would make the whole landed stance look airborne).
+            var sorted = feet.OrderBy(f => f).ToArray();
+            float ground = sorted[(int)(sorted.Length * 0.35f)];
+            const float off = 0.06f;
             int bestStart = -1, bestLen = 0;
             for (int i = 0; i <= N;)
             {
@@ -560,6 +563,9 @@ namespace SyntyGame.Editor.Setup
                 return prof;
             }
             int takeoff = bestStart, landing = Mathf.Min(N, bestStart + bestLen);
+            float flight = (float)(landing - takeoff) / N * clip.length;
+            if (landing >= N || flight > 0.9f)
+                Debug.LogWarning($"[Survivor] {clip.name}: flight looks wrong ({flight:F2}s, touch-down at the clip end?) - check jump_frames.png");
             prof.takeoff = (float)takeoff / N;
             prof.landing = (float)landing / N;
 
@@ -707,7 +713,7 @@ namespace SyntyGame.Editor.Setup
                 }
                 AnimationMode.EndSampling();
                 Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, "survivor"));
-                ProjectSetup.Shot("survivor/poses.png", new Vector3(0f, 1.4f, -9.5f), Quaternion.Euler(5f, 0f, 0f), false, 0f);
+                ProjectSetup.Shot("survivor/poses.png", new Vector3(0f, 1.4f, -12f), Quaternion.Euler(5f, 0f, 0f), false, 0f);
                 // Close-up of the crouched survivor's feet (index 4) to verify zero ankle/foot deformation
                 var crouchPos = instances[4].transform.position;
                 ProjectSetup.Shot("survivor/crouch_feet.png", crouchPos + new Vector3(0.4f, 0.75f, -2.0f), Quaternion.Euler(14f, -12f, 0f), false, 0f);
