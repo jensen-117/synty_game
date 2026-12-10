@@ -208,11 +208,12 @@ namespace SyntyGame.Editor.Procgen
             kit.stairRailLeft = FindPrefab("SM_Bld_House_Interior_StairsRail_Left_01");
             kit.stairRailRight = FindPrefab("SM_Bld_House_Interior_StairsRail_Right_01");
             kit.landingRail = FindPrefab("SM_Bld_House_Interior_Rail_01");
-            kit.stairSideLeft = FindPrefab("SM_Bld_House_Interior_StairsSide_Left_01");
-            kit.stairSideRight = FindPrefab("SM_Bld_House_Interior_StairsSide_Right_01");
+            kit.landingRailShort = FindPrefab("SM_Bld_House_Interior_Rail_04");
+            kit.landingRailEnd = FindPrefab("SM_Bld_House_Interior_Rail_02");
+            kit.railPost = FindPrefab("SM_Bld_House_Interior_StairsRail_Post_01");
             kit.floorFiller = FindPrefab("SM_Bld_House_InteriorWall_UpperFloorFiller_01");
-            if (kit.bathroomFloor == null) kit.bathroomFloor = FloorFinishMaterials.Bathroom();
-            if (kit.kitchenFloor == null) kit.kitchenFloor = FloorFinishMaterials.Kitchen();
+            kit.bathroomFloor = FindMaterial("PolygonTown_04_B");
+            kit.kitchenFloor = FindMaterial("PolygonTown_01_B");
             kit.deck = FindPrefab("SM_Bld_House_Deck_01");
             kit.deckEnd = FindPrefab("SM_Bld_House_Deck_End_01");
             kit.deckPost = FindPrefab("SM_Bld_House_Deck_Post_01");
@@ -239,7 +240,7 @@ namespace SyntyGame.Editor.Procgen
         /// Fills only the kit fields added after the kit was first made (L-shape valley, porch pieces), leaving every
         /// other assignment as it is. Empty fields whose Town piece isn't imported stay empty.
         /// </summary>
-        static void FillNewerModularPieces(ModularHouseKit kit)
+        internal static void FillNewerModularPieces(ModularHouseKit kit)
         {
             bool changed = false;
             void Fill(ref GameObject field, string name)
@@ -264,14 +265,17 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.stairRailLeft, "SM_Bld_House_Interior_StairsRail_Left_01");
             Fill(ref kit.stairRailRight, "SM_Bld_House_Interior_StairsRail_Right_01");
             Fill(ref kit.landingRail, "SM_Bld_House_Interior_Rail_01");
-            Fill(ref kit.stairSideLeft, "SM_Bld_House_Interior_StairsSide_Left_01");
-            Fill(ref kit.stairSideRight, "SM_Bld_House_Interior_StairsSide_Right_01");
+            Fill(ref kit.landingRailShort, "SM_Bld_House_Interior_Rail_04");
+            Fill(ref kit.landingRailEnd, "SM_Bld_House_Interior_Rail_02");
+            Fill(ref kit.railPost, "SM_Bld_House_Interior_StairsRail_Post_01");
             Fill(ref kit.floorFiller, "SM_Bld_House_InteriorWall_UpperFloorFiller_01");
-            if (kit.bathroomFloor == null || kit.kitchenFloor == null)
+            // Floor materials: Town's own atlas variants. Replaces the overlay tiles an earlier version generated.
+            bool Generated(Material m) => m != null && AssetDatabase.GetAssetPath(m).StartsWith("Assets/_Project/Materials/Floors");
+            if (kit.bathroomFloor == null || kit.kitchenFloor == null || Generated(kit.bathroomFloor) || Generated(kit.kitchenFloor))
             {
                 if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
-                if (kit.bathroomFloor == null) kit.bathroomFloor = FloorFinishMaterials.Bathroom();
-                if (kit.kitchenFloor == null) kit.kitchenFloor = FloorFinishMaterials.Kitchen();
+                if (kit.bathroomFloor == null || Generated(kit.bathroomFloor)) kit.bathroomFloor = FindMaterial("PolygonTown_04_B");
+                if (kit.kitchenFloor == null || Generated(kit.kitchenFloor)) kit.kitchenFloor = FindMaterial("PolygonTown_01_B");
                 changed = true;
             }
             if (kit.upperWalls == null || kit.upperWalls.Length == 0)
@@ -311,6 +315,13 @@ namespace SyntyGame.Editor.Procgen
 
         static GameObject FindPrefab(string exactName) =>
             FindPrefabs(exactName).FirstOrDefault(g => g.name == exactName);
+
+        static Material FindMaterial(string exactName) =>
+            AssetDatabase.FindAssets(exactName + " t:Material")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p => Path.GetFileNameWithoutExtension(p) == exactName)
+                .Select(AssetDatabase.LoadAssetAtPath<Material>)
+                .FirstOrDefault(m => m != null);
 
         // ---------------------------------------------------------------- One-click scene setup
 

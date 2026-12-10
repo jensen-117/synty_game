@@ -51,12 +51,6 @@ namespace SyntyGame.Editor.Setup
             {
                 foreach (var door in doors.OrderBy(d => Path(d.transform)))
                 {
-                    // The under-stair closet is shallower than a walk-through; it only has to open.
-                    if (door.transform.parent != null && door.transform.parent.name.StartsWith("ClosetDoor"))
-                    {
-                        sb.AppendLine($"SKIP {Path(door.transform.parent)} (closet)");
-                        continue;
-                    }
                     total++;
                     var piece = door.transform.parent;
                     var fwd = piece.forward; fwd.y = 0; fwd.Normalize();

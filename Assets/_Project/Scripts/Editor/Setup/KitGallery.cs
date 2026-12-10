@@ -153,6 +153,7 @@ namespace SyntyGame.Editor.Setup
             var guid = AssetDatabase.FindAssets("t:ModularHouseKit").FirstOrDefault();
             var kit = guid == null ? null : AssetDatabase.LoadAssetAtPath<ModularHouseKit>(AssetDatabase.GUIDToAssetPath(guid));
             if (kit == null) { Debug.LogWarning("[Gallery] No Modular House Kit asset; run Build once first."); return null; }
+            if (kit.MissingNewerPieces) SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.FillNewerModularPieces(kit);
             var two = TwoStoreyGenerator.Generate(7, 3, 12345);
             var warnings = new List<string>();
             var house = ModularHouseBuilder.Build(two, kit, 12345, null, warnings);
