@@ -40,6 +40,7 @@ namespace SyntyGame.Editor.Setup
         const string SurvivorFolder = "Assets/Synty/SidekickCharacters/Characters/ApocalypseSurvivors";
         const string LocomotionZip = "ANIMATION_Base_Locomotion_SourceFiles_v3.zip";
         const string ClimbFbx = "X Bot@Climbing(Through Window).fbx";
+        const string VaultFbx = "X Bot@Vault Over Box.fbx";
 
         static readonly string[] Directions = { "FwdStrafeF", "FwdStrafeFL", "FwdStrafeFR", "FwdStrafeL", "FwdStrafeR", "BckStrafeB", "BckStrafeBL", "BckStrafeBR" };
 
@@ -171,9 +172,12 @@ namespace SyntyGame.Editor.Setup
                 return;
             }
 
-            // 2. Clips
+            // 2. Clips (use the Sidekick survivor's real Avatar so locomotion feet never deform from an animated rest pose)
+            var survivorAnim = survivorPrefab.GetComponentInChildren<Animator>();
+            SurvivorClipImporter.SidekickAvatar = survivorAnim != null ? survivorAnim.avatar : null;
             var clipPaths = CopyClips(o);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            ReimportAllClips(clipPaths);
 
             // 3. Animator controller
             var controller = BuildController(o, clipPaths, out float climbLength);
@@ -181,15 +185,26 @@ namespace SyntyGame.Editor.Setup
             // 4. Prefab
             BuildPrefab(survivorPrefab, controller, climbLength);
 
-            // 5. Pose check
+            // 5. Pose & diagnostic checks
             CapturePoses(clipPaths);
+        }
+
+        static void ReimportAllClips(ClipSet set)
+        {
+            var all = new List<string> { set.idle, set.crouchIdle, set.fallShort, set.fallLarge, set.sprint, set.jumpIdle, set.jumpRun, set.jumpSprint, set.landSoft, set.landHard, set.climb, set.vault };
+            all.AddRange(set.walk.Values);
+            all.AddRange(set.run.Values);
+            all.AddRange(set.crouch.Values);
+            foreach (var p in all)
+                if (!string.IsNullOrEmpty(p) && File.Exists(p))
+                    AssetDatabase.ImportAsset(p, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         }
 
         // ------------------------------------------------------------------ 2. Clips
 
         class ClipSet
         {
-            public string idle, crouchIdle, fall, sprint, climb;
+            public string idle, crouchIdle, fallShort, fallLarge, sprint, jumpIdle, jumpRun, jumpSprint, landSoft, landHard, climb, vault;
             public readonly Dictionary<string, string> walk = new Dictionary<string, string>(), run = new Dictionary<string, string>(), crouch = new Dictionary<string, string>();
         }
 
@@ -212,7 +227,13 @@ namespace SyntyGame.Editor.Setup
             }
             set.idle = Want($"Idles/A_MOD_BL_Idle_Standing_{sx}.fbx");
             set.crouchIdle = Want($"Idles/A_MOD_BL_Idle_Crouching_{sx}.fbx");
-            set.fall = Want($"InAir/A_MOD_BL_InAir_FallLarge_{sx}.fbx");
+            set.fallShort = Want($"InAir/A_MOD_BL_InAir_FallShort_{sx}.fbx");
+            set.fallLarge = Want($"InAir/A_MOD_BL_InAir_FallLarge_{sx}.fbx");
+            set.jumpIdle = Want($"InAir/A_MOD_BL_Jump_Idle_{sx}.fbx");
+            set.jumpRun = Want($"InAir/A_MOD_BL_Jump_Running_{sx}.fbx");
+            set.jumpSprint = Want($"InAir/A_MOD_BL_Jump_Sprinting_{sx}.fbx");
+            set.landSoft = Want($"InAir/A_MOD_BL_Land_IdleSoft_{sx}.fbx");
+            set.landHard = Want($"InAir/A_MOD_BL_Land_IdleMedium_{sx}.fbx");
             set.sprint = Want($"Locomotion/Sprint/A_MOD_BL_Sprint_F_RM_{sx}.fbx");
             foreach (var d in Directions)
             {
@@ -240,7 +261,11 @@ namespace SyntyGame.Editor.Setup
                 if (File.Exists(climbSrc)) File.Copy(climbSrc, climbDst);
                 else Debug.LogWarning($"[Survivor] {ClimbFbx} not found in {o.syntyGame}: window climbs will play the standing idle.");
             }
+            string vaultSrc = Path.Combine(o.syntyGame, VaultFbx);
+            string vaultDst = $"{ClipFolder}/Mixamo/{VaultFbx}";
+            if (!File.Exists(vaultDst) && File.Exists(vaultSrc)) File.Copy(vaultSrc, vaultDst);
             set.climb = File.Exists(climbDst) ? climbDst : null;
+            set.vault = File.Exists(vaultDst) ? vaultDst : null;
             Debug.Log($"[Survivor] {wanted.Count} locomotion clips in {dst}");
             return set;
         }
@@ -263,7 +288,13 @@ namespace SyntyGame.Editor.Setup
             ctrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("AirTime", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Climb", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("Climbing", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("ClimbSpeed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Jump", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("JumpKind", AnimatorControllerParameterType.Int);
+            ctrl.AddParameter("JumpPending", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Land", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("HardLand", AnimatorControllerParameterType.Bool);
             var gp = ctrl.parameters;
             foreach (var p in gp) if (p.name == "Grounded") p.defaultBool = true; else if (p.name == "ClimbSpeed") p.defaultFloat = 1f;
             ctrl.parameters = gp;
@@ -274,21 +305,51 @@ namespace SyntyGame.Editor.Setup
             var sm = ctrl.layers[0].stateMachine;
 
             var stand = ctrl.CreateBlendTreeInController("Stand", out var standTree, 0);
+            stand.iKOnFeet = true;
             SetupTree(standTree, LoadClip(set.idle));
             AddDirectional(standTree, set.walk, 1.4f, "walk");
             AddDirectional(standTree, set.run, 3.5f, "run");
             AddClip(standTree, LoadClip(set.sprint), "F", 6f, "sprint");
 
             var crouch = ctrl.CreateBlendTreeInController("Crouch", out var crouchTree, 0);
+            crouch.iKOnFeet = true;
             SetupTree(crouchTree, LoadClip(set.crouchIdle));
             AddDirectional(crouchTree, set.crouch, 1.2f, "crouch");
 
-            var air = sm.AddState("Fall");
-            air.motion = LoadClip(set.fall);
+            // Jump takeoff states (clips are trimmed to coil -> liftoff -> airborne tuck; speeds sync takeoff
+            // right onto CharacterMotor's 0.16s standing / 0.05s moving jump anticipation).
+            var jumpIdle = sm.AddState("JumpIdle");
+            jumpIdle.motion = LoadClip(set.jumpIdle);
+            jumpIdle.speed = 1.35f;
+            var jumpRun = sm.AddState("JumpRun");
+            jumpRun.motion = LoadClip(set.jumpRun);
+            jumpRun.speed = 1.45f;
+            var jumpSprint = sm.AddState("JumpSprint");
+            jumpSprint.motion = LoadClip(set.jumpSprint);
+            jumpSprint.speed = 1.45f;
 
+            var air = sm.AddState("Fall");
+            air.motion = LoadClip(set.fallShort) ?? LoadClip(set.fallLarge);
+            var fallHeavy = sm.AddState("FallHeavy");
+            fallHeavy.motion = LoadClip(set.fallLarge);
+
+            var landSoft = sm.AddState("LandSoft");
+            landSoft.iKOnFeet = true;
+            landSoft.motion = LoadClip(set.landSoft);
+            landSoft.speed = 1.25f;
+
+            var landHard = sm.AddState("LandHard");
+            landHard.iKOnFeet = true;
+            landHard.motion = LoadClip(set.landHard);
+            landHard.speed = 1.1f;
+
+            // Use Vault Over Box (trimmed to takeoff -> clear sill -> land on both feet) when available:
+            // it faces straight forward (+Z) and completes the full sill traversal, whereas Mixamo's
+            // Climbing(Through Window) turns 90° left and cuts off mid-step.
             var climb = sm.AddState("Climb");
-            var climbClip = LoadClip(set.climb);
+            var climbClip = LoadClip(set.vault) ?? LoadClip(set.climb);
             climb.motion = climbClip != null ? climbClip : LoadClip(set.idle);
+            climb.iKOnFeet = false;
             climb.speedParameterActive = true;
             climb.speedParameter = "ClimbSpeed";
             climbLength = climbClip != null ? climbClip.length : 1f;
@@ -298,28 +359,96 @@ namespace SyntyGame.Editor.Setup
             // Stand <-> Crouch
             Transition(stand, crouch, 0.2f).AddCondition(AnimatorConditionMode.If, 0, "Crouched");
             Transition(crouch, stand, 0.2f).AddCondition(AnimatorConditionMode.IfNot, 0, "Crouched");
-            // Into the air only after a moment, so steps and kerbs don't flicker it
+
+            // Weighty Jump takeoff: Stand -> JumpIdle (0), JumpRun (1), JumpSprint (2)
+            var toJumpIdle = Transition(stand, jumpIdle, 0.05f);
+            toJumpIdle.AddCondition(AnimatorConditionMode.If, 0, "Jump");
+            toJumpIdle.AddCondition(AnimatorConditionMode.Equals, 0, "JumpKind");
+
+            var toJumpRun = Transition(stand, jumpRun, 0.05f);
+            toJumpRun.AddCondition(AnimatorConditionMode.If, 0, "Jump");
+            toJumpRun.AddCondition(AnimatorConditionMode.Equals, 1, "JumpKind");
+
+            var toJumpSprint = Transition(stand, jumpSprint, 0.05f);
+            toJumpSprint.AddCondition(AnimatorConditionMode.If, 0, "Jump");
+            toJumpSprint.AddCondition(AnimatorConditionMode.Equals, 2, "JumpKind");
+
+            // Jump -> FallShort once past takeoff (so the character shows real airborne posture),
+            // or straight to Land / Stand if touching down early onto a higher ledge.
+            foreach (var j in new[] { jumpIdle, jumpRun, jumpSprint })
+            {
+                var jToFall = j.AddTransition(air);
+                jToFall.hasExitTime = true;
+                jToFall.exitTime = 0.72f;
+                jToFall.duration = 0.14f;
+                jToFall.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
+
+                var jToLand = Transition(j, landSoft, 0.08f);
+                jToLand.AddCondition(AnimatorConditionMode.If, 0, "Land");
+
+                var jToStand = j.AddTransition(stand);
+                jToStand.hasExitTime = true;
+                jToStand.exitTime = 0.78f;
+                jToStand.duration = 0.12f;
+                jToStand.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
+                jToStand.AddCondition(AnimatorConditionMode.IfNot, 0, "JumpPending");
+            }
+
+            // Walking off a ledge -> FallShort after brief AirTime grace so steps/kerbs don't flicker
             foreach (var from in new[] { stand, crouch })
             {
-                var t = Transition(from, air, 0.25f);
+                var t = Transition(from, air, 0.2f);
                 t.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
-                t.AddCondition(AnimatorConditionMode.Greater, 0.3f, "AirTime");
+                t.AddCondition(AnimatorConditionMode.Greater, 0.24f, "AirTime");
             }
-            var land = Transition(air, stand, 0.15f);
-            land.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
-            land.AddCondition(AnimatorConditionMode.IfNot, 0, "Crouched");
-            var landCrouch = Transition(air, crouch, 0.15f);
-            landCrouch.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
-            landCrouch.AddCondition(AnimatorConditionMode.If, 0, "Crouched");
-            // Window climb from anywhere, then back to standing when the clip ends
+
+            // Long drops escalate from tucked FallShort -> full FallHeavy
+            var toHeavyFall = Transition(air, fallHeavy, 0.2f);
+            toHeavyFall.AddCondition(AnimatorConditionMode.Greater, 0.65f, "AirTime");
+
+            // Fall / FallHeavy -> LandSoft / LandHard on touchdown
+            foreach (var f in new[] { air, fallHeavy })
+            {
+                var fToSoft = Transition(f, landSoft, 0.07f);
+                fToSoft.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
+                fToSoft.AddCondition(AnimatorConditionMode.IfNot, 0, "HardLand");
+
+                var fToHard = Transition(f, landHard, 0.07f);
+                fToHard.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
+                fToHard.AddCondition(AnimatorConditionMode.If, 0, "HardLand");
+            }
+
+            foreach (var l in new[] { landSoft, landHard })
+            {
+                var lToStand = l.AddTransition(stand);
+                lToStand.hasExitTime = true;
+                lToStand.exitTime = l == landHard ? 0.55f : 0.35f;
+                lToStand.duration = 0.14f;
+                lToStand.AddCondition(AnimatorConditionMode.IfNot, 0, "Crouched");
+
+                var lToCrouch = l.AddTransition(crouch);
+                lToCrouch.hasExitTime = true;
+                lToCrouch.exitTime = 0.35f;
+                lToCrouch.duration = 0.14f;
+                lToCrouch.AddCondition(AnimatorConditionMode.If, 0, "Crouched");
+
+                // Allow immediate re-jump out of landing recovery
+                var lToJump0 = Transition(l, jumpIdle, 0.05f);
+                lToJump0.AddCondition(AnimatorConditionMode.If, 0, "Jump");
+                lToJump0.AddCondition(AnimatorConditionMode.Equals, 0, "JumpKind");
+
+                var lToJump1 = Transition(l, jumpRun, 0.05f);
+                lToJump1.AddCondition(AnimatorConditionMode.If, 0, "Jump");
+                lToJump1.AddCondition(AnimatorConditionMode.Greater, 0, "JumpKind");
+            }
+
+            // Window climb from anywhere, synced with motor.Climbing so the clip never lingers or cuts early
             var toClimb = sm.AddAnyStateTransition(climb);
-            toClimb.duration = 0.15f;
+            toClimb.duration = 0.12f;
             toClimb.canTransitionToSelf = false;
             toClimb.AddCondition(AnimatorConditionMode.If, 0, "Climb");
-            var outClimb = climb.AddTransition(stand);
-            outClimb.hasExitTime = true;
-            outClimb.exitTime = 0.92f;
-            outClimb.duration = 0.15f;
+            var outClimb = Transition(climb, stand, 0.14f);
+            outClimb.AddCondition(AnimatorConditionMode.IfNot, 0, "Climbing");
 
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
@@ -461,10 +590,10 @@ namespace SyntyGame.Editor.Setup
                 ("walk", LoadClip(set.walk["FwdStrafeF"]), 0.25f),
                 ("run", LoadClip(set.run["FwdStrafeF"]), 0.25f),
                 ("sprint", LoadClip(set.sprint), 0.25f),
-                ("run left", LoadClip(set.run["FwdStrafeL"]), 0.25f),
                 ("crouch", LoadClip(set.crouch["FwdStrafeF"]), 0.25f),
-                ("fall", LoadClip(set.fall), 0.3f),
-                ("climb", LoadClip(set.climb), 0.45f),
+                ("jump pre", LoadClip(set.jumpIdle), 0.12f),
+                ("land", LoadClip(set.landSoft), 0.25f),
+                ("climb", LoadClip(set.vault) ?? LoadClip(set.climb), 0.38f),
             };
             var instances = new List<GameObject>();
             AnimationMode.StartAnimationMode();
@@ -484,7 +613,91 @@ namespace SyntyGame.Editor.Setup
                 AnimationMode.EndSampling();
                 Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, "survivor"));
                 ProjectSetup.Shot("survivor/poses.png", new Vector3(0f, 1.4f, -9.5f), Quaternion.Euler(5f, 0f, 0f), false, 0f);
+                // Close-up of the crouched survivor's feet (index 4) to verify zero ankle/foot deformation
+                var crouchPos = instances[4].transform.position;
+                ProjectSetup.Shot("survivor/crouch_feet.png", crouchPos + new Vector3(0.4f, 0.75f, -2.0f), Quaternion.Euler(14f, -12f, 0f), false, 0f);
                 Debug.Log("[Survivor] Poses: " + string.Join(", ", poses.Select(p => p.label + (p.clip == null ? " (missing)" : ""))));
+
+                // Climb frame strip (t = 0.0 .. 1.0) with hips height & facing diagnostics
+                foreach (var go in instances) UnityEngine.Object.DestroyImmediate(go);
+                instances.Clear();
+                var climbClip = LoadClip(set.climb);
+                if (climbClip != null)
+                {
+                    float[] ts = { 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
+                    AnimationMode.BeginSampling();
+                    for (int i = 0; i < ts.Length; i++)
+                    {
+                        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                        go.transform.position = new Vector3((i - (ts.Length - 1) * 0.5f) * 1.6f, 0f, 0f);
+                        go.transform.rotation = Quaternion.identity; // facing +Z (away from camera at -Z, viewed from side-front)
+                        instances.Add(go);
+                        var anim = go.GetComponentInChildren<Animator>();
+                        AnimationMode.SampleAnimationClip(anim.gameObject, climbClip, climbClip.length * ts[i]);
+                        var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                        var head = anim.GetBoneTransform(HumanBodyBones.Head);
+                        if (hips != null)
+                        {
+                            var relHips = go.transform.InverseTransformPoint(hips.position);
+                            var hipsFwd = go.transform.InverseTransformDirection(hips.forward);
+                            Debug.Log($"[Survivor] Climb t={ts[i]:F1}: hipsLocal=({relHips.x:F2}, {relHips.y:F2}, {relHips.z:F2}) headY={(head != null ? go.transform.InverseTransformPoint(head.position).y : 0f):F2} hipsFwd=({hipsFwd.x:F2}, {hipsFwd.z:F2})");
+                        }
+                    }
+                    AnimationMode.EndSampling();
+                    ProjectSetup.Shot("survivor/climb_frames.png", new Vector3(0f, 1.35f, -7.8f), Quaternion.Euler(6f, 0f, 0f), false, 0f);
+                }
+
+                foreach (var go in instances) UnityEngine.Object.DestroyImmediate(go);
+                instances.Clear();
+                var vaultClip = LoadClip(set.vault);
+                if (vaultClip != null)
+                {
+                    float[] ts = { 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
+                    AnimationMode.BeginSampling();
+                    for (int i = 0; i < ts.Length; i++)
+                    {
+                        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                        go.transform.position = new Vector3((i - (ts.Length - 1) * 0.5f) * 1.6f, 0f, 0f);
+                        go.transform.rotation = Quaternion.Euler(0f, 90f, 0f); // side view: +Z goes right
+                        instances.Add(go);
+                        var anim = go.GetComponentInChildren<Animator>();
+                        AnimationMode.SampleAnimationClip(anim.gameObject, vaultClip, vaultClip.length * ts[i]);
+                        var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                        var head = anim.GetBoneTransform(HumanBodyBones.Head);
+                        if (hips != null)
+                        {
+                            var relHips = go.transform.InverseTransformPoint(hips.position);
+                            var hipsFwd = go.transform.InverseTransformDirection(hips.forward);
+                            Debug.Log($"[Survivor] Vault ({vaultClip.length:F2}s) t={ts[i]:F1}: hipsLocal=({relHips.x:F2}, {relHips.y:F2}, {relHips.z:F2}) headY={(head != null ? go.transform.InverseTransformPoint(head.position).y : 0f):F2} hipsFwd=({hipsFwd.x:F2}, {hipsFwd.z:F2})");
+                        }
+                    }
+                    AnimationMode.EndSampling();
+                    ProjectSetup.Shot("survivor/vault_frames.png", new Vector3(0f, 1.35f, -7.8f), Quaternion.Euler(6f, 0f, 0f), false, 0f);
+                }
+
+                // Jump_Idle frame strip to verify exact precursor crouch -> extension -> air tuck timing
+                foreach (var go in instances) UnityEngine.Object.DestroyImmediate(go);
+                instances.Clear();
+                var jumpClip = LoadClip(set.jumpIdle);
+                if (jumpClip != null)
+                {
+                    float[] ts = { 0f, 0.15f, 0.30f, 0.50f, 0.75f, 1f };
+                    AnimationMode.BeginSampling();
+                    for (int i = 0; i < ts.Length; i++)
+                    {
+                        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                        go.transform.position = new Vector3((i - (ts.Length - 1) * 0.5f) * 1.4f, 0f, 0f);
+                        go.transform.rotation = Quaternion.Euler(0f, 110f, 0f);
+                        instances.Add(go);
+                        var anim = go.GetComponentInChildren<Animator>();
+                        AnimationMode.SampleAnimationClip(anim.gameObject, jumpClip, jumpClip.length * ts[i]);
+                        var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+                        if (hips != null)
+                            Debug.Log($"[Survivor] JumpIdle ({jumpClip.length:F2}s) t={ts[i]:F2} ({jumpClip.length * ts[i]:F2}s): hipsY={go.transform.InverseTransformPoint(hips.position).y:F2}");
+                    }
+                    AnimationMode.EndSampling();
+                    ProjectSetup.Shot("survivor/jump_frames.png", new Vector3(0f, 1.35f, -7.4f), Quaternion.Euler(6f, 0f, 0f), false, 0f);
+                }
             }
             finally
             {
@@ -510,15 +723,36 @@ namespace SyntyGame.Editor.Setup
     /// </summary>
     public class SurvivorClipImporter : AssetPostprocessor
     {
+        public static Avatar SidekickAvatar;
+
         bool Ours => assetPath.StartsWith(SurvivorSetup.ClipFolder + "/");
         bool IsClimb => assetPath.Contains("/Mixamo/");
+        bool IsVault => assetPath.Contains("Vault Over Box");
+        bool IsOneShot => IsClimb || assetPath.Contains("_Jump_") || assetPath.Contains("_Land_");
+
+        static Avatar ResolveSidekickAvatar()
+        {
+            if (SidekickAvatar != null) return SidekickAvatar;
+            SidekickAvatar = AssetDatabase.LoadAssetAtPath<Avatar>(
+                "Assets/Synty/SidekickCharacters/Characters/ApocalypseSurvivors/ApocalypseSurvivor_01/Meshes/ApocalypseSurvivor_01-avatar.asset");
+            return SidekickAvatar;
+        }
 
         void OnPreprocessModel()
         {
             if (!Ours) return;
             var mi = (ModelImporter)assetImporter;
             mi.animationType = ModelImporterAnimationType.Human;
-            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            var sidekickAvatar = !IsClimb ? ResolveSidekickAvatar() : null;
+            if (sidekickAvatar != null)
+            {
+                mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                mi.sourceAvatar = sidekickAvatar;
+            }
+            else
+            {
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            }
             mi.importAnimation = true;
             mi.materialImportMode = ModelImporterMaterialImportMode.None;
             mi.importCameras = false;
@@ -531,13 +765,39 @@ namespace SyntyGame.Editor.Setup
             var mi = (ModelImporter)assetImporter;
             var clips = mi.defaultClipAnimations;
             bool climb = IsClimb;
+            bool vault = IsVault;
+            bool oneShot = IsOneShot;
             foreach (var c in clips)
             {
-                c.loopTime = !climb && !assetPath.Contains("Land");
+                if (vault)
+                {
+                    // Trim Mixamo's Vault Over Box right after both feet land (skip the long crouch-hide tail).
+                    float span = c.lastFrame - c.firstFrame;
+                    c.lastFrame = c.firstFrame + Mathf.Round(span * 0.56f);
+                }
+                else if (assetPath.Contains("_Jump_Idle_"))
+                {
+                    // Synty's Jump_Idle is a 2.2s full sequence (idle -> 0.33s deep squat -> 0.66s liftoff -> 1.1s air tuck -> land).
+                    // Trim to squat -> liftoff -> air tuck so liftoff aligns with standingJumpAnticipation (0.16s) and hands off to FallShort/Land.
+                    float span = c.lastFrame - c.firstFrame;
+                    float f0 = c.firstFrame;
+                    c.firstFrame = f0 + Mathf.Round(span * 0.09f);
+                    c.lastFrame = f0 + Mathf.Round(span * 0.56f);
+                }
+                else if (assetPath.Contains("_Jump_Running_") || assetPath.Contains("_Jump_Sprinting_"))
+                {
+                    // Trim moving jumps past their pre-takeoff stride and cut before their baked-in landing tail.
+                    float span = c.lastFrame - c.firstFrame;
+                    float f0 = c.firstFrame;
+                    c.firstFrame = f0 + Mathf.Round(span * 0.12f);
+                    c.lastFrame = f0 + Mathf.Round(span * 0.56f);
+                }
+                c.loopTime = !oneShot;
                 c.lockRootRotation = true;
                 c.keepOriginalOrientation = true;
-                c.lockRootHeightY = !climb;
+                c.lockRootHeightY = true;
                 c.keepOriginalPositionY = true;
+                c.heightFromFeet = !climb && !assetPath.Contains("_Jump_") && !assetPath.Contains("_InAir_");
                 c.lockRootPositionXZ = false;
             }
             mi.clipAnimations = clips;

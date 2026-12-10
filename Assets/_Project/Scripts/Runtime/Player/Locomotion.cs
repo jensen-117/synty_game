@@ -14,8 +14,13 @@ namespace SyntyGame.Player
         public float crouchSpeed = 1.4f;
         [Tooltip("How fast speed changes, m/s per second.")] public float acceleration = 14f;
         [Tooltip("Degrees per second the body turns towards where it's going (not aiming).")] public float turnSpeed = 600f;
-        public float jumpSpeed = 4.2f;
-        public float gravity = 20f;
+        [Tooltip("Precursor knee-bend before liftoff on a standing jump, so it feels weighty.")] public float standingJumpAnticipation = 0.16f;
+        [Tooltip("Short takeoff anticipation on a running/sprinting jump so it stays snappy.")] public float movingJumpAnticipation = 0.05f;
+        [Tooltip("Upward launch speed for a standing jump (clears waist-high ledges ~1.15 m).")] public float standingJumpSpeed = 6.5f;
+        [Tooltip("Upward launch speed for a running/sprinting jump (clears obstacles & traps ~1.1 m).")] public float movingJumpSpeed = 6.2f;
+        [Tooltip("Forward speed multiplier applied at liftoff when jumping while moving, for clearing gaps.")] public float movingJumpBoost = 1.15f;
+        public float gravity = 17.5f;
+        [Tooltip("Air time (s) above which landing triggers a heavier compression.")] public float hardLandAirTime = 0.95f;
 
         [Header("Noise radius (m) of footsteps, for zombies")]
         public float crouchNoise = 1.5f;

@@ -19,6 +19,12 @@ namespace SyntyGame.Player
         public static readonly int AirTimeParam = Animator.StringToHash("AirTime");
         public static readonly int ClimbTrigger = Animator.StringToHash("Climb");
         public static readonly int ClimbSpeedParam = Animator.StringToHash("ClimbSpeed");
+        public static readonly int ClimbingParam = Animator.StringToHash("Climbing");
+        public static readonly int JumpTrigger = Animator.StringToHash("Jump");
+        public static readonly int JumpKindParam = Animator.StringToHash("JumpKind");
+        public static readonly int JumpPendingParam = Animator.StringToHash("JumpPending");
+        public static readonly int LandTrigger = Animator.StringToHash("Land");
+        public static readonly int HardLandParam = Animator.StringToHash("HardLand");
 
         [Tooltip("Length in seconds of the climb-through-window clip at speed 1 (filled in by the setup).")]
         public float climbClipLength = 2f;
@@ -46,6 +52,8 @@ namespace SyntyGame.Player
         {
             if (survivor == null) return;
             survivor.ClimbStarted += OnClimbStarted;
+            survivor.JumpStarted += OnJumpStarted;
+            survivor.Landed += OnLanded;
             survivor.Used += OnUsed;
         }
 
@@ -53,21 +61,38 @@ namespace SyntyGame.Player
         {
             if (survivor == null) return;
             survivor.ClimbStarted -= OnClimbStarted;
+            survivor.JumpStarted -= OnJumpStarted;
+            survivor.Landed -= OnLanded;
             survivor.Used -= OnUsed;
         }
 
         void OnClimbStarted()
         {
             reachT = -1f;
+            animator.SetBool(ClimbingParam, true);
             animator.SetFloat(ClimbSpeedParam, climbClipLength / Mathf.Max(0.2f, survivor.ClimbSeconds));
             animator.SetTrigger(ClimbTrigger);
+        }
+
+        void OnJumpStarted(int kind)
+        {
+            reachT = -1f;
+            animator.SetInteger(JumpKindParam, kind);
+            animator.SetBool(JumpPendingParam, true);
+            animator.SetTrigger(JumpTrigger);
+        }
+
+        void OnLanded(bool hard)
+        {
+            animator.SetBool(HardLandParam, hard);
+            animator.SetTrigger(LandTrigger);
         }
 
         void OnUsed(Component target, Vector3 point)
         {
             if (target == null) return;
             reachPoint = point == Vector3.zero ? target.transform.position + Vector3.up : point;
-            reachRight = Vector3.Dot(reachPoint - transform.position, transform.right) >= 0f; // pick the hand once
+            reachRight = Vector3.Dot(reachPoint - transform.position, transform.right) >= -0.05f; // prefer right hand when facing straight on
             reachT = 0f;
         }
 
@@ -80,6 +105,8 @@ namespace SyntyGame.Player
             animator.SetFloat(MoveZ, blend.y, moveDamping, dt);
             animator.SetBool(CrouchedParam, survivor.Crouched);
             animator.SetBool(GroundedParam, survivor.Grounded || survivor.Climbing);
+            animator.SetBool(ClimbingParam, survivor.Climbing);
+            animator.SetBool(JumpPendingParam, survivor.JumpPending);
             animator.SetFloat(AirTimeParam, survivor.Climbing ? 0f : survivor.AirTime);
             if (reachT >= 0f) { reachT += dt / Mathf.Max(0.1f, reachSeconds); if (reachT >= 1f) reachT = -1f; }
         }
@@ -103,17 +130,32 @@ namespace SyntyGame.Player
             animator.SetLookAtWeight(lookWeight, bodyWeight, 0.9f, 0f, 0.5f);
             animator.SetLookAtPosition(aim);
 
-            // Hand reach towards the thing being used
-            float w = reachT >= 0f && !climbing ? Mathf.Sin(reachT * Mathf.PI) * 0.85f : 0f;
+            // Hand reach towards the thing being used — gated on facing so the arm never bends backwards behind the spine.
+            float facingGate = 0f;
+            if (reachT >= 0f && !climbing)
+            {
+                var flatToReach = reachPoint - transform.position;
+                flatToReach.y = 0f;
+                float frontDot = flatToReach.sqrMagnitude > 0.001f ? Vector3.Dot(flatToReach.normalized, transform.forward) : 1f;
+                facingGate = Mathf.SmoothStep(0.25f, 0.72f, frontDot);
+                // Once turned towards the target, keep the closer hand (slight right-hand preference).
+                if (frontDot > 0.55f)
+                    reachRight = Vector3.Dot(flatToReach, transform.right) >= -0.08f;
+            }
+            float w = reachT >= 0f && !climbing ? Mathf.Sin(reachT * Mathf.PI) * 0.85f * facingGate : 0f;
             bool right = reachRight;
             var goal = right ? AvatarIKGoal.RightHand : AvatarIKGoal.LeftHand;
             var other = right ? AvatarIKGoal.LeftHand : AvatarIKGoal.RightHand;
             animator.SetIKPositionWeight(other, 0f);
             animator.SetIKPositionWeight(goal, w);
-            if (w <= 0f) return;
+            if (w <= 0.001f) return;
             var shoulder = animator.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
             var from = shoulder != null ? shoulder.position : transform.position + Vector3.up * 1.4f;
-            animator.SetIKPosition(goal, from + Vector3.ClampMagnitude(reachPoint - from, 0.6f));
+            // Safety clamp in local space so the hand goal can never fall behind the chest plane.
+            var localGoal = transform.InverseTransformPoint(reachPoint);
+            localGoal.z = Mathf.Max(0.22f, localGoal.z);
+            var clampedPoint = transform.TransformPoint(localGoal);
+            animator.SetIKPosition(goal, from + Vector3.ClampMagnitude(clampedPoint - from, 0.6f));
         }
     }
 }

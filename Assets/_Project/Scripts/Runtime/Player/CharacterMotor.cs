@@ -44,6 +44,7 @@ namespace SyntyGame.Player
         public float AirTime { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool Climbing => climbPath != null;
+        public bool JumpPending => jumpTimer > 0f;
         public float ClimbProgress => climbT;
         public float ClimbSeconds => climbSeconds;
         public bool HasLook => command.hasLook;
@@ -53,6 +54,10 @@ namespace SyntyGame.Player
 
         /// <summary>Raised when a climb starts (the animator plays the climb clip).</summary>
         public event System.Action ClimbStarted;
+        /// <summary>Raised when a jump begins its anticipation crouch (0 = standing, 1 = running, 2 = sprinting).</summary>
+        public event System.Action<int> JumpStarted;
+        /// <summary>Raised on touchdown after a jump or drop (arg = heavy landing).</summary>
+        public event System.Action<bool> Landed;
         /// <summary>Raised when the body uses something: what, where. Brains call <see cref="NotifyUsed"/>.</summary>
         public event System.Action<Component, Vector3> Used;
 
@@ -60,6 +65,12 @@ namespace SyntyGame.Player
         MotorCommand command;
         Vector3 planar;
         float verticalVelocity;
+        float jumpTimer;
+        int pendingJumpKind; // 0 = standing, 1 = running, 2 = sprinting
+        float peakAirTime;
+        float coyoteTimer;
+        float faceTargetYaw;
+        float faceTargetTimer;
         float noiseTimer;
         Vector3[] climbPath;
         float climbT, climbSeconds;
@@ -93,30 +104,100 @@ namespace SyntyGame.Player
             Gait = Locomotion.ChooseGait(new Vector2(local.x, local.z), Crouched, Aiming, c.walk, c.sprint);
             if (Gait == Gait.Sprint && Crouched) Gait = Gait.Run;
             var wish = Vector3.ClampMagnitude(flat, 1f) * Locomotion.Speed(Gait, tuning);
-            planar = Vector3.MoveTowards(planar, wish, tuning.acceleration * Time.deltaTime);
+            // Keep air control gentler so running/sprinting jumps carry their forward momentum across gaps.
+            float accel = Grounded ? tuning.acceleration : tuning.acceleration * 0.35f;
+            planar = Vector3.MoveTowards(planar, wish, accel * Time.deltaTime);
 
-            // Facing: the aim yaw when aiming, otherwise where we're going.
+            // Facing: aim yaw when aiming, movement direction when moving, or interaction target briefly when using something.
             Quaternion want = transform.rotation;
-            if (Aiming) want = Quaternion.Euler(0f, c.aimYaw, 0f);
-            else if (planar.sqrMagnitude > 0.04f) want = Quaternion.LookRotation(planar);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, want, (Aiming ? 900f : tuning.turnSpeed) * Time.deltaTime);
+            float turnRate = tuning.turnSpeed;
+            if (Aiming)
+            {
+                faceTargetTimer = 0f;
+                want = Quaternion.Euler(0f, c.aimYaw, 0f);
+                turnRate = 900f;
+            }
+            else if (planar.sqrMagnitude > 0.35f)
+            {
+                faceTargetTimer = 0f;
+                want = Quaternion.LookRotation(planar);
+            }
+            else if (faceTargetTimer > 0f)
+            {
+                faceTargetTimer = Mathf.Max(0f, faceTargetTimer - Time.deltaTime);
+                want = Quaternion.Euler(0f, faceTargetYaw, 0f);
+                turnRate = 900f;
+            }
+            else if (planar.sqrMagnitude > 0.04f)
+            {
+                want = Quaternion.LookRotation(planar);
+            }
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, want, turnRate * Time.deltaTime);
 
+            bool wasGrounded = Grounded;
             if (controller.isGrounded)
             {
-                verticalVelocity = -2f;
-                if (c.jump && !Crouched) verticalVelocity = tuning.jumpSpeed;
+                coyoteTimer = 0.12f;
+                if (verticalVelocity < 0f) verticalVelocity = -2f;
             }
-            else verticalVelocity -= tuning.gravity * Time.deltaTime;
+            else
+            {
+                coyoteTimer = Mathf.Max(0f, coyoteTimer - Time.deltaTime);
+                verticalVelocity -= tuning.gravity * Time.deltaTime;
+            }
+
+            // Weighty jump: brief precursor crouch (longer for standing, snappy for running/sprinting) before liftoff.
+            // Coyote timer stops 1-frame sidewalk seam flickers from cancelling the pending jump.
+            if (jumpTimer > 0f)
+            {
+                if (coyoteTimer <= 0f)
+                {
+                    jumpTimer = 0f; // walked off a high ledge during wind-up
+                }
+                else
+                {
+                    jumpTimer -= Time.deltaTime;
+                    if (jumpTimer <= 0f) LaunchJump(pendingJumpKind);
+                }
+            }
+            else if (c.jump && coyoteTimer > 0f && !Crouched)
+            {
+                pendingJumpKind = Gait == Gait.Sprint ? 2 : planar.sqrMagnitude > 0.5f ? 1 : 0;
+                JumpStarted?.Invoke(pendingJumpKind);
+                float windup = pendingJumpKind == 0 ? tuning.standingJumpAnticipation : tuning.movingJumpAnticipation;
+                if (windup > 0.001f) jumpTimer = windup;
+                else LaunchJump(pendingJumpKind);
+            }
             command.jump = false; // one-shot
 
             var before = transform.position;
             controller.Move((planar + Vector3.up * verticalVelocity) * Time.deltaTime);
             Velocity = Time.deltaTime > 0f ? (transform.position - before) / Time.deltaTime : Vector3.zero;
-            Grounded = controller.isGrounded;
-            AirTime = Grounded ? 0f : AirTime + Time.deltaTime;
+            Grounded = controller.isGrounded && verticalVelocity <= 0.1f;
+            if (!Grounded)
+            {
+                AirTime += Time.deltaTime;
+                if (AirTime > peakAirTime) peakAirTime = AirTime;
+            }
+            else
+            {
+                if (!wasGrounded && peakAirTime > 0.25f)
+                    Landed?.Invoke(peakAirTime >= tuning.hardLandAirTime);
+                AirTime = 0f;
+                peakAirTime = 0f;
+            }
 
             EmitFootstepNoise();
             if (transform.position.y < -50f) Teleport(transform.position + Vector3.up * 60f, transform.rotation); // fell through the world
+        }
+
+        void LaunchJump(int kind)
+        {
+            verticalVelocity = kind == 0 ? tuning.standingJumpSpeed : tuning.movingJumpSpeed;
+            if (kind > 0 && planar.sqrMagnitude > 0.1f)
+                planar *= tuning.movingJumpBoost;
+            coyoteTimer = 0f;
+            Grounded = false;
         }
 
         void SetHeight(float h)
@@ -155,6 +236,9 @@ namespace SyntyGame.Player
         public void Teleport(Vector3 feet, Quaternion rotation)
         {
             climbPath = null; // a teleport ends any climb in progress
+            jumpTimer = 0f;
+            faceTargetTimer = 0f;
+            peakAirTime = 0f;
             controller.enabled = false;
             transform.SetPositionAndRotation(feet, rotation);
             controller.enabled = true;
@@ -162,7 +246,20 @@ namespace SyntyGame.Player
             verticalVelocity = 0f;
         }
 
-        public void NotifyUsed(Component what, Vector3 point) => Used?.Invoke(what, point);
+        public void NotifyUsed(Component what, Vector3 point)
+        {
+            if (!Climbing && point != Vector3.zero)
+            {
+                var d = point - transform.position;
+                d.y = 0f;
+                if (d.sqrMagnitude > 0.01f)
+                {
+                    faceTargetYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                    faceTargetTimer = 0.55f;
+                }
+            }
+            Used?.Invoke(what, point);
+        }
 
         // ------------------------------------------------------------------ IInteractor
 
@@ -176,6 +273,9 @@ namespace SyntyGame.Player
             if (feetPath == null || feetPath.Length < 2) return;
             climbPath = feetPath;
             climbT = 0f;
+            jumpTimer = 0f;
+            faceTargetTimer = 0f;
+            peakAirTime = 0f;
             climbSeconds = Mathf.Max(0.2f, seconds);
             controller.enabled = false;
             // Stand up: the window already checked there's standing room where we land.
@@ -195,7 +295,14 @@ namespace SyntyGame.Player
         void UpdateClimb()
         {
             climbT = Mathf.Min(1f, climbT + Time.deltaTime / climbSeconds);
-            transform.position = AlongPath(climbPath, climbT);
+            // Move smoothly across the window horizontally while blending start floor -> landing floor Y.
+            // The vault/climb clip itself carries the vertical leg/hip lift over the 0.59 m sill, so we
+            // don't double-lift the root transform into the top window lintel.
+            var p = AlongPath(climbPath, climbT);
+            float startY = climbPath[0].y;
+            float endY = climbPath[climbPath.Length - 1].y;
+            p.y = Mathf.Lerp(startY, endY, Mathf.SmoothStep(0f, 1f, climbT));
+            transform.position = p;
             if (climbT < 1f) return;
             climbPath = null;
             controller.enabled = true;
