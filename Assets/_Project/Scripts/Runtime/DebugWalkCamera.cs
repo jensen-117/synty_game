@@ -128,6 +128,7 @@ namespace SyntyGame
 
             if (Input.GetKeyDown(KeyCode.F)) { flying = !flying; verticalVelocity = 0; }
             if (!flying) UpdateInteraction(); else { target = null; actions.Clear(); }
+            if (climbPath != null) return; // an action just started a climb: the controller is off this frame
 
             var input = new Vector3(
                 (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), 0,
