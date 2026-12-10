@@ -60,12 +60,58 @@ namespace SyntyGame.Editor.Setup
             if (!string.IsNullOrEmpty(scene)) EditorSceneManager.OpenScene(scene);
         }
 
-        /// <summary>Entry point for -executeMethod. Exits 0 on success, 1 on failure.</summary>
+        /// <summary>
+        /// Entry point for -executeMethod. Exits 0 on success, 1 on failure. In batch mode a package import only
+        /// happens after this method returns, so when the survivors pack is missing it starts the import, returns,
+        /// and carries on with the build when Unity reports the import finished.
+        /// </summary>
         public static void BatchBuild()
+        {
+            var o = Options.FromCommandLine();
+            try
+            {
+                if (SurvivorPrefab(o) == null)
+                {
+                    string pkg = PackagePath(o);
+                    Debug.Log($"[Survivor] Importing {SurvivorPackage}; the build continues when it finishes");
+                    AssetDatabase.importPackageCompleted += _ => { Unhook(); BatchFinish(o); };
+                    AssetDatabase.importPackageFailed += (_, err) => { Unhook(); Debug.LogError($"[Survivor] Import failed: {err}"); EditorApplication.Exit(1); };
+                    AssetDatabase.importPackageCancelled += _ => { Unhook(); Debug.LogError("[Survivor] Import cancelled"); EditorApplication.Exit(1); };
+                    double deadline = EditorApplication.timeSinceStartup + 900;
+                    watchdog = () =>
+                    {
+                        if (EditorApplication.timeSinceStartup < deadline) return;
+                        Unhook();
+                        Debug.LogError("[Survivor] Import didn't finish in 15 minutes");
+                        EditorApplication.Exit(1);
+                    };
+                    EditorApplication.update += watchdog;
+                    AssetDatabase.ImportPackage(pkg, false);
+                    return;
+                }
+                BatchFinish(o);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        static EditorApplication.CallbackFunction watchdog;
+
+        static void Unhook()
+        {
+            if (watchdog != null) EditorApplication.update -= watchdog;
+            watchdog = null;
+        }
+
+        static void BatchFinish(Options o)
         {
             try
             {
-                Build(Options.FromCommandLine());
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                Build(o);
                 Debug.Log("[Survivor] Done.");
                 EditorApplication.Exit(0);
             }
@@ -74,6 +120,16 @@ namespace SyntyGame.Editor.Setup
                 Debug.LogException(e);
                 EditorApplication.Exit(1);
             }
+        }
+
+        static string SurvivorPrefabPath(Options o) => $"{SurvivorFolder}/ApocalypseSurvivor_{o.survivor}/ApocalypseSurvivor_{o.survivor}.prefab";
+        static GameObject SurvivorPrefab(Options o) => AssetDatabase.LoadAssetAtPath<GameObject>(SurvivorPrefabPath(o));
+
+        static string PackagePath(Options o)
+        {
+            string pkg = Path.Combine(o.syntyGame, SurvivorPackage);
+            if (!File.Exists(pkg)) throw new FileNotFoundException("Sidekick survivors package not found", pkg);
+            return pkg;
         }
 
         public class Options
@@ -105,20 +161,15 @@ namespace SyntyGame.Editor.Setup
             EnsureFolder(LocalRoot + "/Resources");
             EnsureFolder(ClipFolder);
 
-            // 1. Survivor pack
-            string survivorPrefabPath = $"{SurvivorFolder}/ApocalypseSurvivor_{o.survivor}/ApocalypseSurvivor_{o.survivor}.prefab";
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(survivorPrefabPath) == null)
-            {
-                string pkg = Path.Combine(o.syntyGame, SurvivorPackage);
-                if (!File.Exists(pkg)) throw new FileNotFoundException("Sidekick survivors package not found", pkg);
-                Debug.Log($"[Survivor] Importing {SurvivorPackage}");
-                AssetDatabase.ImportPackage(pkg, false);
-                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            }
-            var survivorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(survivorPrefabPath);
+            // 1. Survivor pack (the menu imports it in place; BatchBuild imports it before calling this)
+            var survivorPrefab = SurvivorPrefab(o);
             if (survivorPrefab == null)
-                throw new Exception($"{survivorPrefabPath} is missing after the import. If the import was still running, run this again; " +
-                                    "or pass -importPackage \"<SyntyGame>\\" + SurvivorPackage + "\" on the command line.");
+            {
+                if (Application.isBatchMode) throw new Exception($"{SurvivorPrefabPath(o)} is missing");
+                Debug.Log($"[Survivor] Importing {SurvivorPackage}. Run Build Survivor Player again once the import finishes.");
+                AssetDatabase.ImportPackage(PackagePath(o), false);
+                return;
+            }
 
             // 2. Clips
             var clipPaths = CopyClips(o);
@@ -358,22 +409,36 @@ namespace SyntyGame.Editor.Setup
                     var m = mats[i];
                     if (m == null || (m.shader != null && m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader")) continue;
                     string path = $"{CharacterFolder}/{m.name}_URP.mat";
-                    var lit = AssetDatabase.LoadAssetAtPath<Material>(path);
-                    if (lit == null)
-                    {
-                        lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                        var tex = m.HasProperty("_ColorMap") ? m.GetTexture("_ColorMap") : null;
-                        if (tex == null && m.HasProperty("_MainTex")) tex = m.GetTexture("_MainTex");
-                        lit.SetTexture("_BaseMap", tex);
-                        lit.SetFloat("_Smoothness", 0.15f);
-                        AssetDatabase.CreateAsset(lit, path);
-                        Debug.Log($"[Survivor] {m.name}: Sidekick shader not installed, using URP Lit fallback {path}");
-                    }
+                    AssetDatabase.DeleteAsset(path);
+                    var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    var tex = SavedTexture(m, "_ColorMap") ?? SavedTexture(m, "_MainTex");
+                    lit.SetTexture("_BaseMap", tex);
+                    lit.SetTexture("_MainTex", tex);
+                    lit.SetFloat("_Smoothness", 0.15f);
+                    AssetDatabase.CreateAsset(lit, path);
+                    Debug.Log($"[Survivor] {m.name}: Sidekick shader not installed, using URP Lit fallback {path} with colour map {(tex != null ? tex.name : "MISSING")}");
                     mats[i] = lit;
                     changed = true;
                 }
                 if (changed) r.sharedMaterials = mats;
             }
+        }
+
+        /// <summary>
+        /// A texture the material has saved, read from the serialized data: with its shader missing, Unity's
+        /// Material API can't see properties like _ColorMap even though they're still stored.
+        /// </summary>
+        static Texture SavedTexture(Material m, string property)
+        {
+            var envs = new SerializedObject(m).FindProperty("m_SavedProperties.m_TexEnvs");
+            if (envs == null) return null;
+            for (int i = 0; i < envs.arraySize; i++)
+            {
+                var e = envs.GetArrayElementAtIndex(i);
+                if (e.FindPropertyRelative("first")?.stringValue != property) continue;
+                return e.FindPropertyRelative("second.m_Texture")?.objectReferenceValue as Texture;
+            }
+            return null;
         }
 
         // ------------------------------------------------------------------ 5. Pose check
