@@ -230,7 +230,7 @@ namespace SyntyGame.Zombies
                     case ZombieBrain.State.Breach: breach++; break;
                 }
             GUI.Label(new Rect(10, Screen.height - 26, 1400, 22),
-                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}, breaking in {breach}    hordes {Horde.All.Count} (biggest {biggest}, join {horde.joinRange:0.#} m, howl every {horde.howlCooldown:0} s)    N day/night, F9 labels, F7 new crowd, F8 hide");
+                $"{(WorldClock.Night ? "NIGHT" : "DAY")}  zombies {ZombieBrain.All.Count}: idle {idle}, wander {wander}, investigate {investigate}, search {search}, hunt {hunt}, breaking in {breach}    hordes {Horde.All.Count} (biggest {biggest}, join {horde.joinRange:0.#} m, howl cooldown {horde.howlCooldown:0} s)    N day/night, F9 labels, F7 new crowd, F8 hide");
             if (!labels) return;
             var cam = Camera.main;
             if (cam == null) return;

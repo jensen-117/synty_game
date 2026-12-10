@@ -87,6 +87,7 @@ namespace SyntyGame.Zombies
         /// <summary>How far the worst straggler is from its place (m).</summary>
         public float Lag { get; private set; }
         float nextHowl, nextMerge;
+        bool howlOwed; // a howl was due but nobody could let it out (all busy): try again
 
         Horde() { Id = ++nextId; all.Add(this); }
 
@@ -186,6 +187,7 @@ namespace SyntyGame.Zombies
                 lag = Mathf.Max(lag, d.magnitude);
             }
             Lag = lag;
+            if (howlOwed) Howl();
 
             // Two hordes that meet become one (the bigger one keeps its way).
             if (Time.time < nextMerge) return;
@@ -234,11 +236,16 @@ namespace SyntyGame.Zombies
                 if (list[i] != null) list[i].SearchAround(at, Tuning.arriveSpread, list.Count);
         }
 
+        /// <summary>
+        /// Howls (on forming, a sighting, and growing past a size milestone: Joseph's rule, so a travelling pack
+        /// recruits quietly rather than calling the whole map in). Cooldown-guarded; retried if nobody could.
+        /// </summary>
         public void Howl()
         {
-            if (Time.time < nextHowl) return;
+            if (Time.time < nextHowl) { howlOwed = false; return; }
             foreach (var m in members)
-                if (m != null && m.Howl()) { nextHowl = Time.time + Tuning.howlCooldown; return; }
+                if (m != null && m.Howl()) { nextHowl = Time.time + Tuning.howlCooldown; howlOwed = false; return; }
+            howlOwed = true;
         }
 
         void Disband()
