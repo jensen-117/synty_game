@@ -515,7 +515,8 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.Piano,              0f, "SM_Prop_Piano_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.StereoSpeaker,      0f, "SM_Prop_Stereo_Speaker_Tall_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.StereoUnit,         0f, "SM_Prop_Stereo_Unit_01", "SM_Prop_Stereo_01"),
-                Entry(SyntyGame.Procgen.FurnitureKind.WallPoster,         0f, "SM_Prop_Flag_Wall_01", "SM_Prop_Sign_MissingPapers_01", "SM_Prop_Sign_MissingPapers_02"),
+                // No SM_Prop_Flag_Wall_01: it is a big outdoor flag and looked wrong hung in a room (Joseph, 2026-12-11).
+                Entry(SyntyGame.Procgen.FurnitureKind.WallPoster,         0f, "SM_Prop_Sign_MissingPapers_01", "SM_Prop_Sign_MissingPapers_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.ArtStanding,        0f, "SM_Prop_Art_Standing_01", "SM_Prop_Art_Standing_02", "SM_Prop_Art_Standing_03", "SM_Prop_Blackboard_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Flowers,            0f, "SM_Prop_Flowers_01", "SM_Prop_Flowers_02", "SM_Prop_Flowers_03"),
                 Entry(SyntyGame.Procgen.FurnitureKind.StudyLamp,          0f, "SM_Prop_Study_Lamp_01", "SM_Prop_Lamp_01", "SM_Prop_Lamp_02"),
