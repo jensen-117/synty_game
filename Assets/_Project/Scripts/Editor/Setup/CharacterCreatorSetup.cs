@@ -460,10 +460,15 @@ namespace SyntyGame.Editor.Setup
             foreach (var go in gos)
             {
                 if (go == null) continue;
+                // Height from the meshes, width from a body-sized column at the root: the bind pose's
+                // outstretched arms shouldn't push the camera back.
                 foreach (var r in go.GetComponentsInChildren<Renderer>())
                 {
-                    if (!any) { bounds = r.bounds; any = true; }
-                    else bounds.Encapsulate(r.bounds);
+                    var rb = r.bounds;
+                    var p = go.transform.position;
+                    var col = new Bounds(new Vector3(p.x, rb.center.y, p.z), new Vector3(0.6f, rb.size.y, 0.6f));
+                    if (!any) { bounds = col; any = true; }
+                    else bounds.Encapsulate(col);
                 }
             }
             return any;

@@ -62,6 +62,22 @@ namespace SyntyGame.Editor.Setup
 
                 LogMaterial(matA);
 
+                // Same lit shot with the Sidekick shader's dark (cavity) and dirt masks turned off one at a time.
+                void Masks(float dark, float dirt)
+                {
+                    foreach (var m in new[] { matA, matB }) { m.SetFloat("_DarkAmount", dark); m.SetFloat("_DirtAmount", dirt); }
+                }
+                float dark0 = matA.GetFloat("_DarkAmount"), dirt0 = matA.GetFloat("_DirtAmount");
+                Masks(0f, dirt0);
+                CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_nodark.png", cam, look, fit: false);
+                Masks(dark0, 0f);
+                CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_nodirt.png", cam, look, fit: false);
+                Masks(0f, 0f);
+                CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_nomasks.png", cam, look, fit: false);
+                Masks(dark0, dirt0);
+                LogUv2(DayOneCatalog.BaseHips);
+                LogUv2(DayOneCatalog.BaseLegLeft);
+
                 // Same shot with only the colour map (no lighting): dark here = texture, not here = shading/normals.
                 var unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
                 foreach (var (go, mat) in new[] { (goA, matA), (goB, matB) })
@@ -154,11 +170,27 @@ namespace SyntyGame.Editor.Setup
             Debug.Log(sb.ToString());
         }
 
+        static void LogUv2(string part)
+        {
+            var mesh = LoadMesh(part);
+            if (mesh == null) return;
+            var lists = new List<Vector2>();
+            var sb = new StringBuilder($"[SkinDiag] {part} uv channels:");
+            for (int ch = 0; ch < 8; ch++)
+            {
+                mesh.GetUVs(ch, lists);
+                if (lists.Count == 0) continue;
+                Vector2 mn = lists.Aggregate(Vector2.positiveInfinity, Vector2.Min), mx = lists.Aggregate(Vector2.negativeInfinity, Vector2.Max);
+                sb.Append($" uv{ch} {mn}..{mx};");
+            }
+            Debug.Log(sb.ToString());
+        }
+
         // Faces whose stored normals point well away from their geometric normal show as dark/light facets under lights.
         static void LogNormals()
         {
-            var sb = new StringBuilder("[SkinDiag] normals vs face direction (knee band 0.35-0.65 m)\n");
-            foreach (var part in new[] { DayOneCatalog.BaseLegLeft, DayOneCatalog.BaseLegRight })
+            var sb = new StringBuilder("[SkinDiag] normals vs face direction (knee band 0.30-0.60 m)\n");
+            foreach (var part in new[] { DayOneCatalog.BaseLegLeft, DayOneCatalog.BaseHips })
             {
                 var mesh = LoadMesh(part);
                 if (mesh == null) continue;
@@ -168,7 +200,7 @@ namespace SyntyGame.Editor.Setup
                 {
                     int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
                     float y = (v[i0].y + v[i1].y + v[i2].y) / 3f;
-                    if (y < 0.35f || y > 0.65f) continue;
+                    if (y < 0.30f || y > 0.60f) continue;
                     band++;
                     Vector3 face = Vector3.Cross(v[i1] - v[i0], v[i2] - v[i0]).normalized;
                     foreach (int i in new[] { i0, i1, i2 })
