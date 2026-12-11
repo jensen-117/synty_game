@@ -65,8 +65,9 @@ namespace SyntyGame.World
                     case PieceKind.Floor:
                     {
                         var go = Place(kit.floor, floors, instantiate, pos, pc.yaw);
-                        // Town varies floors by swapping the atlas material on the same tile (demo: kitchen 01_B, bathroom 04_B).
-                        var mat = pc.roomA == (int)RoomType.Kitchen ? kit.kitchenFloor : pc.roomA == (int)RoomType.Bathroom ? kit.bathroomFloor : null;
+                        // Town varies floors by swapping the material on the same tile (demo: kitchen 01_B, bathroom 04_B);
+                        // bedrooms keep the tile's own carpet.
+                        var mat = FloorMaterial(kit, (RoomType)pc.roomA);
                         if (mat != null)
                             foreach (var r in go.GetComponentsInChildren<Renderer>())
                             {
@@ -156,6 +157,18 @@ namespace SyntyGame.World
                     case PieceKind.LandingRailShort: if (kit.landingRailShort != null) Place(kit.landingRailShort, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.LandingRailEnd: if (kit.landingRailEnd != null) Place(kit.landingRailEnd, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.RailPost: if (kit.railPost != null) Place(kit.railPost, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofFlat: if (kit.roofFlat != null) Stretch(Place(kit.roofFlat, roof, instantiate, pos, pc.yaw), pc); break;
+                    case PieceKind.RoofFlatLip: if (kit.roofFlatLip != null) Place(kit.roofFlatLip, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofFlatLipCorner: if (kit.roofFlatLipCorner != null) Place(kit.roofFlatLipCorner, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.GarageFloor: if (kit.garageFloor != null) Stretch(Place(kit.garageFloor, floors, instantiate, pos, pc.yaw), pc); break;
+                    case PieceKind.GarageDoorWall:
+                    {
+                        var prefab = kit.garageDoorWall != null ? kit.garageDoorWall : wall;
+                        var go = Place(prefab, walls, instantiate, pos, pc.yaw);
+                        go.name = $"{prefab.name}_{pc.edge}";
+                        if (kit.garageDoorWall == null) Place(wall, walls, instantiate, pos + Quaternion.Euler(0, pc.yaw, 0) * new Vector3(-Cell, 0, 0), pc.yaw);
+                        break;
+                    }
                 }
             }
 
@@ -242,6 +255,20 @@ namespace SyntyGame.World
             var box = ramp.AddComponent<BoxCollider>();
             box.size = new Vector3(1.55f, 0.2f, len + 0.1f);
         }
+
+        static Material FloorMaterial(ModularHouseKit kit, RoomType type)
+        {
+            switch (type)
+            {
+                case RoomType.Kitchen: case RoomType.Pantry: case RoomType.Utility: return kit.kitchenFloor;
+                case RoomType.Bathroom: return kit.bathroomFloor;
+                case RoomType.Living: case RoomType.Den: case RoomType.Hall: case RoomType.MudRoom: return kit.woodFloor;
+                default: return null;
+            }
+        }
+
+        static void Stretch(GameObject go, Piece pc) =>
+            go.transform.localScale = new Vector3(pc.sx > 0f ? pc.sx : 1f, 1f, pc.sz > 0f ? pc.sz : 1f);
 
         static GameObject Place(GameObject prefab, Transform parent, NeighborhoodSceneBuilder.InstantiateFn instantiate, Vector3 pos, float yaw)
         {

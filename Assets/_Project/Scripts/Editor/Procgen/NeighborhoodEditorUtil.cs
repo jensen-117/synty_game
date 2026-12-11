@@ -274,6 +274,11 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.floorFiller, "SM_Bld_House_InteriorWall_UpperFloorFiller_01");
             Fill(ref kit.windowBoard, "SM_Gen_Prop_Plank_01");
             Fill(ref kit.interiorWallCap, "SM_Bld_House_InteriorWall_Cap_01");
+            Fill(ref kit.roofFlat, "SM_Bld_House_Roof_Flat_01");
+            Fill(ref kit.roofFlatLip, "SM_Bld_House_Roof_FlatLip_01");
+            Fill(ref kit.roofFlatLipCorner, "SM_Bld_House_Roof_FlatLip_Corner_01");
+            Fill(ref kit.garageDoorWall, "SM_Bld_House_ExteriorWall_GarageDoor_01");
+            Fill(ref kit.garageFloor, "SM_Bld_House_Garage_Floor_01");
             // Floor materials: Town's own atlas variants. Replaces the overlay tiles an earlier version generated.
             bool Generated(Material m) => m != null && AssetDatabase.GetAssetPath(m).StartsWith("Assets/_Project/Materials/Floors");
             if (kit.bathroomFloor == null || kit.kitchenFloor == null || Generated(kit.bathroomFloor) || Generated(kit.kitchenFloor))
@@ -282,6 +287,16 @@ namespace SyntyGame.Editor.Procgen
                 if (kit.bathroomFloor == null || Generated(kit.bathroomFloor)) kit.bathroomFloor = FindMaterial("PolygonTown_04_B");
                 if (kit.kitchenFloor == null || Generated(kit.kitchenFloor)) kit.kitchenFloor = FindMaterial("PolygonTown_01_B");
                 changed = true;
+            }
+            if (kit.woodFloor == null)
+            {
+                var wood = WoodFloorMaterial();
+                if (wood != null)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.woodFloor = wood;
+                    changed = true;
+                }
             }
             if (kit.upperWalls == null || kit.upperWalls.Length == 0)
             {
@@ -320,6 +335,29 @@ namespace SyntyGame.Editor.Procgen
 
         static GameObject FindPrefab(string exactName) =>
             FindPrefabs(exactName).FirstOrDefault(g => g.name == exactName);
+
+        const string WoodFloorPath = "Assets/_Project/Materials/HouseFloors/Floor_Wood.mat";
+
+        /// <summary>
+        /// Wooden floorboards: PolygonGeneric's Generic_Wood texture through its Triplanar_Basic shader, so the boards are laid
+        /// out in world space and run on across floor tiles. Made once in our Materials folder; null if PolygonGeneric is missing.
+        /// </summary>
+        internal static Material WoodFloorMaterial()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(WoodFloorPath);
+            if (existing != null) return existing;
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Synty/PolygonGeneric/Shaders/Triplanar_Basic.shadergraph");
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Synty/PolygonGeneric/Textures/Generic_Wood.png");
+            if (shader == null || tex == null) return null;
+            var m = new Material(shader) { name = "Floor_Wood" };
+            m.SetTexture("_Albedo_Map", tex);
+            m.SetFloat("_Albedo_Tiling", 2.5f); // boards about 20 cm wide
+            m.SetFloat("_Overlay_Intensity", 0f);
+            m.SetFloat("_Smoothness", 0.25f);
+            Directory.CreateDirectory(Path.GetDirectoryName(WoodFloorPath));
+            AssetDatabase.CreateAsset(m, WoodFloorPath);
+            return m;
+        }
 
         static Material FindMaterial(string exactName) =>
             AssetDatabase.FindAssets(exactName + " t:Material")
