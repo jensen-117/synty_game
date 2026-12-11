@@ -41,6 +41,7 @@ namespace SyntyGame.StormTools
             "Assets/Synty/PolygonNature/Shaders/SyntyStudios_Moss.shadergraph",
             "Assets/Synty/PolygonNature/Shaders/SyntyStudios_Trees.shadergraph",
             "Assets/Synty/PolygonNature/Shaders/SyntyStudios_Vines.shadergraph",
+            "Assets/Synty/PNB_Core/Shaders/Foliage.shadergraph",
         };
 
         const string StormIndirectGuid = "2774973d1b0c49049bdd0ca1c5d6684c"; // Storm/Scripts/Shaders/Storm_Indirect.shadersubgraph

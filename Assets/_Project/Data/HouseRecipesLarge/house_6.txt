@@ -1,0 +1,16 @@
+name: house_6
+# Expanded (~+43% floor area) urban bungalow with N-S hip roof spine and full-size bedroom, den, and kitchen.
+grid:
+  MMMLLL
+  MMMLLL
+  BBWKKK
+  DDFKKK
+  DDFNNN
+  ...NNN
+rooms: M=Bedroom L=Living B=Bathroom W=Closet K=Kitchen D=Den F=Hall N=Living
+doors: F-N F-D F-K N-K K-L L-M M-B M-W W-B
+front: F
+back: L
+porch: F
+roof: hip 3 0 6 6
+nowindows: W

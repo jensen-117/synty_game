@@ -1,0 +1,19 @@
+name: house_3
+# Expanded (~+43% floor area) courtyard luxury ranch with 3x3 garage, recessed portico, and full-scale suites.
+grid:
+  KKLLLMMM
+  KKLLLMMM
+  KKLLLMMM
+  DDDFFAAW
+  DDDFFAAW
+  GGGFFBBB
+  GGGFFEEE
+  GGG..EEE
+rooms: K=Kitchen L=Living M=Bedroom D=Den F=Hall A=Bathroom W=Closet B=Bathroom E=Bedroom G=Garage
+doors: F-L F-D F-A F-B F-E D-G L-K L-M M-A A-W
+front: F
+back: L
+porch: F
+garagedoor: G
+roof: hip 0 0 8 3
+nowindows: W

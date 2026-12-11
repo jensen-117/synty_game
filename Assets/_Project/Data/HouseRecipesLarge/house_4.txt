@@ -1,0 +1,17 @@
+name: house_4
+# Expanded (~+43% floor area) wide suburban ranch with 3x3 front-left garage and spacious 5x3 great room.
+grid:
+  EEECCHBBMMM
+  EEECCHKKMMM
+  UUUWWHKKMMM
+  GGGDDFLLLLL
+  GGGDDFLLLLL
+  GGG...LLLLL
+rooms: E=Bedroom C=Bedroom H=Hall B=Bathroom M=Bedroom K=Kitchen U=Utility W=Bathroom G=Garage D=Den F=Hall L=Living
+doors: F-H F-D F-L H-C H-W H-B H-K W-U U-E U-G K-L K-M
+front: F
+back: H
+porch: F
+garagedoor: G
+roof: hip 0 0 11 3
+nowindows: H U

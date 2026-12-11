@@ -1,0 +1,16 @@
+name: house_5
+# Expanded (~+56% floor area) starter ranch with 3x3 back-left garage and full-size bedrooms/living/kitchen.
+grid:
+  GGGUKKCCC
+  GGGPKKCCC
+  GGGPKKHBB
+  ...LLLMMM
+  ...LLLMMM
+rooms: G=Garage U=Utility P=Pantry K=Kitchen C=Bedroom H=Hall B=Bathroom L=Living M=Bedroom
+doors: L-K K-P P-G P-U K-H H-C H-B H-M L-M
+front: L
+back: K
+porch: L
+garagedoor: G
+roof: hip 0 0 9 3
+nowindows: P U

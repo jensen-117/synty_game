@@ -1,0 +1,16 @@
+name: house_1
+# Expanded (~+58% floor area) Craftsman cottage on 2.5 m grid for true 1.0x Synty furniture scale.
+grid:
+  BBHHUU
+  MMKKKP
+  MMKKKP
+  NNELLL
+  NNELLL
+  ...LLL
+rooms: B=Bathroom H=Hall U=Utility M=Bedroom K=Kitchen P=Pantry N=Den E=Hall L=Living
+doors: E-L E-K E-N L-K K-P K-M K-H H-U H-B
+front: E
+back: H
+porch: E
+roof: hip 0 0 6 3
+nowindows: P
