@@ -25,6 +25,17 @@ namespace SyntyGame.Editor.Setup
         public const string LayoutPath = NeighborhoodEditorUtil.DataFolder + "/NeighborhoodLayout_Hash.asset";
         const string SetPath = NeighborhoodEditorUtil.DataFolder + "/NeighborhoodPrefabSet_Town.asset";
         static string Out => Path.Combine(ProjectSetup.ScreenshotFolder, "hash");
+        /// <summary>Place the exterior dressing (trees, park, yards, street furniture) after building.</summary>
+        public static bool Dress = true;
+
+        [MenuItem("SyntyGame/Neighborhood/Re-dress #| Neighborhood (keep houses)")]
+        public static void RedressMenu()
+        {
+            var builder = UnityEngine.Object.FindFirstObjectByType<NeighborhoodBuilder>();
+            if (builder == null) { Debug.LogError("[Hash] Open Neighborhood_Hash first."); return; }
+            HashDressing.Dress(builder, builder.layoutAsset != null ? builder.layoutAsset.seed : 1);
+            EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
+        }
 
         public static void BatchRun()
         {
@@ -70,6 +81,7 @@ namespace SyntyGame.Editor.Setup
             builder.layoutAsset = layout;
             builder.prefabSet = set;
             NeighborhoodEditorUtil.Build(builder);
+            if (Dress) HashDressing.Dress(builder, layout.seed);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
