@@ -363,7 +363,6 @@ MonoBehaviour:
   - kind: 70
     frontYawOffset: 0
     prefabs:
-    - {fileID: 1809342329730654, guid: 2e527ef26ea95ff4fbcf4e84c955a852, type: 3}
     - {fileID: 1062879852269242, guid: c0b87f43a49598f41978f75f0d3265d3, type: 3}
     - {fileID: 1594367157951434, guid: 048454fe11121074491722e03ee748e8, type: 3}
   - kind: 71
