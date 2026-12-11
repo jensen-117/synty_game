@@ -17,7 +17,9 @@ namespace SyntyGame.Editor.Setup
     ///  - Street trees in the grass strip of the verges, clear of driveways, lamps and crossings.
     ///  - Yards: bushes and flowers along the house front, trees and back-yard clutter (BBQ, chairs, play things).
     ///  - The eye's park: a ring of trees, benches facing in, bins, a picnic table, flowers; the gates stay clear.
-    ///  - Back-lot pockets: overgrown (grass tufts, bushes, a few trees) with junk (tyres, pallets, barrels).
+    ///  - Back-lot pockets: overgrown (tall grass, bushes, wildflowers, trees) with junk, flies, and two thickets.
+    ///  - Thickets: chest-high brush with no colliders that slows you and rustles (World.Thicket); in pockets and the woods.
+    ///  - Unmown growth along every fence run; lawn tufts; butterflies here and there.
     ///  - A belt of woods round the map edge, and roadblocks where the streets run off the map.
     ///  - Street furniture: a mailbox and a bin at each lot, street signs at crossings, a few for-sale signs,
     ///    a few abandoned cars at the kerb.
@@ -45,7 +47,11 @@ namespace SyntyGame.Editor.Setup
             ("tree", @"^SM_(Env_|Generic_)?Tree_", @"Snow|Dead|Stump|Log|Branch|Giant|Burnt|Fallen|Palm|Dry|Cactus|Billboard|LOD|Trunk|Base|DirtPile|Framed|Patch"),
             ("bush", @"^SM_(Env_|Plant_)?(Bush|Shrub|Hedge)", @"Snow|Dead|Large|Tall|Burnt"),
             ("flower", @"^SM_(Env_|Plant_|Prop_)?Flower", @"Pot|Vase|Snow"),
-            ("grass", @"^SM_(Gen_)?(Env_|Plant_)?Grass", @"Snow|Patch_Large|Dry|Field"),
+            ("grass", @"^SM_(Gen_)?(Env_|Plant_)?Grass", @"Snow|Large|Plane|Blob|Patch|Dry|Field|Tall|Med|Bush"),
+            // Meadow Forest / Generic tall and medium clumps: unmown edges, pockets, woods, thickets.
+            ("tallgrass", @"^SM_(Gen_)?Env_Grass_(Tall|Med)", @"Plane"),
+            ("wildflower", @"^SM_Env_(Wildflowers|Flowers_Flat)", @""),
+            ("fern", @"^SM_(Plant_Fern|Env_Ground_Cover|Env_Grass_Bush)", @""),
             ("bench", @"^SM_(Prop|Env|Gen_Prop)_(Park_?)?Bench", @"Broken|Workbench|Weight|Gym"),
             ("bin", @"^SM_(Prop|Gen_Prop)_(RubbishBin|Bin|Trash_?Can|WheelieBin)(_\d+)?$", @"Small|Lid|Kitchen|Recycl|Bread|Laundry"),
             ("picnic", @"^SM_Prop_(Playground_Table|Picnic|Outdoor_Table)", @"Broken"),
@@ -56,7 +62,15 @@ namespace SyntyGame.Editor.Setup
             ("yard", @"^SM_(Prop|Gen_Prop)_(BBQ|Barbecue|Outdoor_?Chair|Outdoor_Table|Deck_?Chair|Garden_?Chair|Lawn_?Chair|Sun_?Lounger|Trampoline|Swing|Clothes_?Line|Washing_?Line|Kennel|Doghouse|Paddling|Wheelbarrow|Garden_?Table|Patio|HoseReel)", @"Broken|Burnt|Interior"),
             ("junk", @"^SM_(Prop|Gen_Prop|Gen_Env|Env)_(Tyre|Tire|Pallet|Barrel|Crate|Junk|Trash_?Pile|TrashBag|Rubbish_?Pile|Scrap|Cardboard_?Box|Plank|Leaves_Pile)", @"Stack_Large|Interior|Ammo|Weapon|Gold|Treasure|Preset|Tyremarks"),
             ("car", @"^SM_(Gen_)?Veh_(Car|Sedan|Hatch|Hatchback|SUV|Ute|Pickup|Station|Wagon|Van|Muscle|Coupe|Compact|Small|Convertable|Convertible)", @"Police|Taxi|Ambulance|Fire|Bus|Truck|Interior|Wheel|Door|LOD"),
-            ("wreck", @"^SM_(Veh|Prop|Env)_.*(Wreck|Burnt|Destroyed|Rusted|Abandoned)", @"Wheel|Door|Plane|Heli|Boat|Interior"),
+            ("wreck", @"^SM_Prop_Car_Wrecked_", @"Wheel|Stack|Bus|Squished|Tarp"),
+            ("hydrant", @"^SM_Prop_Hydrant", @""),
+            ("trashbag", @"^SM_Prop_TrashBag_", @""),
+            // Apocalypse street barriers for the front row of a roadblock.
+            ("barrier", @"^SM_Prop_(Barrier_Concrete_0|Barrier_Concrete_Bare_0|Road_Barrier|Barricade_Concrete|Barricade_Metal|Barricade_Corrugated)", @""),
+            // Polygon Nature particle effects.
+            ("fx_butterflies", @"^FX_Butterlies", @""),
+            ("fx_flies", @"^FX_Flies", @""),
+            ("fx_leaves", @"^FX_Leaves_(Green|Orange)", @"Solo"),
             // No barricade pieces in the imported packs: a roadblock is a pile-up of barrels, crates, boxes and planks.
             ("roadblock", @"^SM_(Prop|Env|Gen_Prop)_(Barricade|Roadblock|Road_?Block|Concrete_?Barrier|Jersey|Sawhorse|Traffic_?Barrier|Barrel_Metal|Crate_0|Cardboard_?Box_0|Plank)", @"Window|Door|Plank_Wall|Wall_|Preset"),
         };
@@ -101,6 +115,56 @@ namespace SyntyGame.Editor.Setup
             }
             float Yaw() => (float)rng.NextDouble() * 360f;
             float Rnd(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            Pool Or(params string[] names) { foreach (var n in names) if (pools[n].Any) return pools[n]; return pools[names[0]]; }
+            // Undergrowth: tall grass, ferns, wildflowers, low bushes; whichever of them the packs have.
+            Pool Undergrowth()
+            {
+                double x = rng.NextDouble();
+                return x < 0.45 ? Or("tallgrass", "grass", "bush") : x < 0.65 ? Or("fern", "tallgrass", "bush") : x < 0.8 ? Or("wildflower", "flower", "grass") : Or("bush", "tallgrass");
+            }
+            GameObject Spawn(GameObject prefab, Transform parent, Vector2 at, float yaw, float scale)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                go.transform.SetPositionAndRotation(new Vector3(at.x, 0f, at.y), Quaternion.Euler(0f, yaw, 0f));
+                go.transform.localScale = Vector3.one * scale;
+                go.isStatic = true;
+                return go;
+            }
+            // A thicket: a box of chest-high brush with no colliders that slows and rustles (see Thicket).
+            bool MakeThicket(Transform parent, Vector2 c, Vector2 half, float yaw)
+            {
+                var plants = new[] { pools["bush"], pools["tallgrass"], pools["fern"] }.Where(x => x.Any).ToArray();
+                if (plants.Length == 0) return false;
+                var rot = Quaternion.Euler(0f, yaw, 0f);
+                var corners = new[] { new Vector3(-half.x, 0, -half.y), new Vector3(half.x, 0, -half.y), new Vector3(-half.x, 0, half.y), new Vector3(half.x, 0, half.y) }
+                    .Select(v => rot * v).Select(v => new Vector2(c.x + v.x, c.y + v.z)).ToArray();
+                if (!occ.Free(c, Math.Min(half.x, half.y)) || corners.Any(k => !occ.Free(k, 0.3f))) return false;
+                var t = new GameObject("Thicket").transform;
+                t.SetParent(parent, false);
+                t.SetPositionAndRotation(new Vector3(c.x, 0f, c.y), rot);
+                var th = t.gameObject.AddComponent<SyntyGame.World.Thicket>();
+                th.halfSize = half;
+                int n = Mathf.RoundToInt(half.x * half.y * 1.6f);
+                for (int k = 0; k < n; k++)
+                {
+                    var lp = rot * new Vector3(Rnd(-half.x, half.x) * 0.92f, 0f, Rnd(-half.y, half.y) * 0.92f);
+                    var pool = plants[rng.Next(plants.Length)];
+                    var go = Spawn(pool.Pick(rng), t, new Vector2(c.x + lp.x, c.y + lp.z), Yaw(), pool == pools["bush"] ? Rnd(1.3f, 1.8f) : Rnd(1.4f, 2.1f));
+                    go.isStatic = false; // they shake
+                    foreach (var col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false; // push-through
+                }
+                occ.Block(Rect.MinMaxRect(corners.Min(k => k.x), corners.Min(k => k.y), corners.Max(k => k.x), corners.Max(k => k.y)));
+                Count("thicket");
+                counts["thicket plant"] = (counts.TryGetValue("thicket plant", out var m) ? m : 0) + n;
+                return true;
+            }
+            void Fx(Pool pool, Transform parent, Vector2 at, float height, string what)
+            {
+                if (!pool.Any) return;
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pool.Pick(rng), parent);
+                go.transform.position = new Vector3(at.x, height, at.y);
+                Count(what);
+            }
 
             // --- Street trees in the verge grass strip -------------------------------------------------
             {
@@ -126,12 +190,16 @@ namespace SyntyGame.Editor.Setup
                 foreach (var lot in layout.lots)
                 {
                     // Front: bushes / flowers in the front yard, near the house front and the lot sides.
-                    for (int k = 0; k < 4; k++)
+                    for (int k = 0; k < 7; k++)
                     {
                         float u = Rnd(1.2f, lot.width - 1.2f), v = Rnd(1.6f, Math.Max(1.7f, lot.setback - 0.8f));
                         var p = W(lot, u, v);
-                        Place(k % 2 == 0 ? pools["bush"] : (pools["flower"].Any ? pools["flower"] : pools["bush"]), parent, p, Yaw(), Rnd(0.8f, 1.15f), 0.9f, "front planting");
+                        Place(k % 3 == 0 ? pools["bush"] : k % 3 == 1 ? Or("flower", "wildflower", "bush") : Or("wildflower", "flower", "bush"), parent, p, Yaw(), Rnd(0.8f, 1.15f), 0.8f, "front planting");
                     }
+                    // A few tufts on the lawn, front and back.
+                    for (int k = 0; k < 10; k++)
+                        Place(Or("grass", "tallgrass"), parent, W(lot, Rnd(1f, lot.width - 1f), Rnd(1.2f, lot.depth - 1f)), Yaw(), Rnd(0.7f, 1.1f), 0.3f, "lawn tuft");
+                    if (rng.NextDouble() < 0.12) Fx(pools["fx_butterflies"], parent, W(lot, lot.width * 0.5f, Math.Max(2f, lot.setback * 0.5f)), 1.2f, "butterflies");
                     // Back: trees and clutter, sampled over the whole lot behind the house front line.
                     int trees = 1 + rng.Next(3);
                     for (int k = 0, tries = 0; k < trees && tries < 30; tries++)
@@ -141,6 +209,21 @@ namespace SyntyGame.Editor.Setup
                         if (Place(pools["yard"], parent, W(lot, Rnd(2f, lot.width - 2f), Rnd(lot.setback + 4f, lot.depth - 2f)), Yaw(), 1f, 1.6f, "yard clutter") != null) k++;
                     for (int k = 0; k < 3; k++)
                         Place(pools["bush"], parent, W(lot, Rnd(1f, lot.width - 1f), lot.depth - Rnd(0.8f, 1.5f)), Yaw(), Rnd(0.8f, 1.2f), 0.9f, "back fence bush");
+                }
+                // Unmown growth along the fences: tall grass, ferns, wildflowers and bushes either side of each run.
+                var edges = G("FenceGrowth");
+                foreach (var f in layout.fences)
+                {
+                    var a = new Vector2(f.a.x, f.a.z); var e = new Vector2(f.b.x, f.b.z);
+                    float len = Vector2.Distance(a, e);
+                    if (len < 1f) continue;
+                    var dir = (e - a) / len; var n = new Vector2(-dir.y, dir.x);
+                    for (float d = 0.8f; d < len - 0.8f; d += 1.1f)
+                        foreach (var sgn in new[] { -1f, 1f })
+                        {
+                            if (rng.NextDouble() > 0.55) continue;
+                            Place(Undergrowth(), edges, a + dir * (d + Rnd(-0.3f, 0.3f)) + n * sgn * Rnd(0.95f, 1.4f), Yaw(), Rnd(0.85f, 1.3f), 0.3f, "fence growth");
+                        }
                 }
             }
 
@@ -179,8 +262,9 @@ namespace SyntyGame.Editor.Setup
                     occ.Add(at, 1.8f);
                     Count("playground piece");
                 }
+                for (int k = 0; k < 2; k++) Fx(pools["fx_butterflies"], parent, c + new Vector2(Rnd(-6f, 6f), Rnd(-6f, 6f)), 1.2f, "butterflies");
                 for (int k = 0; k < 14; k++)
-                    Place(pools["flower"].Any ? pools["flower"] : pools["bush"], parent,
+                    Place(Or("flower", "wildflower", "bush"), parent,
                           new Vector2(Rnd(r.xMin + 4f, r.xMax - 4f), Rnd(r.zMin + 4f, r.zMax - 4f)), Yaw(), Rnd(0.8f, 1.2f), 1f, "park flowers");
             }
 
@@ -191,20 +275,47 @@ namespace SyntyGame.Editor.Setup
                 var r = pocket.rect;
                 Vector2 Any(float m) => new Vector2(Rnd(r.xMin + m, r.xMax - m), Rnd(r.zMin + m, r.zMax - m));
                 if (rng.NextDouble() < 0.6) Place(pools["wreck"].Any ? pools["wreck"] : pools["car"], parent, Any(4f), Yaw(), 1f, 3.2f, "pocket wreck");
-                for (int k = 0; k < 12; k++) Place(pools["tree"], parent, Any(2f), Yaw(), Rnd(0.8f, 1.2f), 1.8f, "pocket tree");
-                for (int k = 0; k < 14; k++) Place(pools["junk"], parent, Any(1.2f), Yaw(), 1f, 0.8f, "pocket junk");
-                for (int k = 0; k < 14; k++) Place(pools["bush"], parent, Any(1f), Yaw(), Rnd(0.9f, 1.4f), 1f, "pocket bush");
-                for (int k = 0; k < 70; k++) Place(pools["grass"], parent, Any(0.5f), Yaw(), Rnd(0.9f, 1.5f), 0.35f, "pocket grass");
+                // Two thickets to push through (or hide in), before the rest takes the space.
+                for (int k = 0, tries = 0; k < 2 && tries < 25; tries++)
+                    if (MakeThicket(parent, Any(4.5f), new Vector2(Rnd(2.5f, 3.8f), Rnd(2.5f, 3.8f)), Yaw())) k++;
+                for (int k = 0; k < 14; k++) Place(pools["tree"], parent, Any(2f), Yaw(), Rnd(0.8f, 1.2f), 1.8f, "pocket tree");
+                for (int k = 0; k < 14; k++)
+                {
+                    var j = Place(pools["junk"], parent, Any(1.2f), Yaw(), 1f, 0.8f, "pocket junk");
+                    if (j != null && k < 2) Fx(pools["fx_flies"], parent, new Vector2(j.transform.position.x, j.transform.position.z), 0.8f, "flies");
+                }
+                for (int k = 0; k < 20; k++) Place(pools["bush"], parent, Any(1f), Yaw(), Rnd(0.9f, 1.4f), 1f, "pocket bush");
+                for (int k = 0; k < 12; k++) Place(Or("wildflower", "flower"), parent, Any(1f), Yaw(), Rnd(0.9f, 1.3f), 0.6f, "pocket flowers");
+                for (int k = 0; k < 160; k++) Place(k % 2 == 0 ? Or("tallgrass", "grass") : Or("grass", "tallgrass"), parent, Any(0.5f), Yaw(), Rnd(0.9f, 1.5f), 0.35f, "pocket grass");
             }
 
             // --- Woods round the map edge, roadblocks where streets leave it ----------------------------------
             {
                 var parent = G("EdgeWoods");
                 var b = layout.bounds;
-                for (int k = 0; k < 900; k++)
+                Vector2 Band(float dMin, float dMax)
                 {
-                    // A band 2-18 m outside the boundary.
-                    float d = Rnd(2f, 18f), t = (float)rng.NextDouble();
+                    float d = Rnd(dMin, dMax), t = (float)rng.NextDouble();
+                    switch (rng.Next(4))
+                    {
+                        case 0: return new Vector2(Mathf.Lerp(b.xMin - dMax, b.xMax + dMax, t), b.zMax + d);
+                        case 1: return new Vector2(b.xMax + d, Mathf.Lerp(b.zMin - dMax, b.zMax + dMax, t));
+                        case 2: return new Vector2(Mathf.Lerp(b.xMin - dMax, b.xMax + dMax, t), b.zMin - d);
+                        default: return new Vector2(b.xMin - d, Mathf.Lerp(b.zMin - dMax, b.zMax + dMax, t));
+                    }
+                }
+                // Thickets first, in the near edge of the woods.
+                for (int k = 0, tries = 0; k < 12 && tries < 120; tries++)
+                {
+                    var p = Band(5f, 14f);
+                    if (NearRoadEnd(layout, p, 12f)) continue;
+                    if (MakeThicket(parent, p, new Vector2(Rnd(3f, 5f), Rnd(2.5f, 4f)), Yaw())) k++;
+                }
+                for (int k = 0; k < 6; k++) Fx(pools["fx_leaves"], parent, Band(4f, 16f), 4f, "falling leaves");
+                for (int k = 0; k < 1500; k++)
+                {
+                    // A band 2-24 m outside the boundary.
+                    float d = Rnd(2f, 24f), t = (float)rng.NextDouble();
                     int side = rng.Next(4);
                     Vector2 p = side switch
                     {
@@ -217,6 +328,13 @@ namespace SyntyGame.Editor.Setup
                     if (rng.NextDouble() < 0.7) Place(pools["tree"], parent, p, Yaw(), Rnd(0.9f, 1.4f), 2.4f, "edge tree");
                     else Place(pools["bush"], parent, p, Yaw(), Rnd(1f, 1.5f), 1.2f, "edge bush");
                 }
+                // Undergrowth between the trees.
+                for (int k = 0; k < 1400; k++)
+                {
+                    var p = Band(1.5f, 24f);
+                    if (NearRoadEnd(layout, p, 10f)) continue;
+                    Place(Undergrowth(), parent, p, Yaw(), Rnd(0.9f, 1.5f), 0.5f, "edge undergrowth");
+                }
                 var blocks = G("Roadblocks");
                 foreach (var road in layout.roads)
                     foreach (var (end, across) in RoadEnds(layout, road))
@@ -224,6 +342,9 @@ namespace SyntyGame.Editor.Setup
                         float half = (across.x != 0 ? road.rect.Width : road.rect.Depth) * 0.5f;
                         float yaw = Mathf.Atan2(across.x, across.y) * Mathf.Rad2Deg + 90f;
                         var inward = DirIn(layout, road, end);
+                        if (pools["barrier"].Any)
+                            for (float o = -half + 1.4f; o <= half - 1.2f; o += 2.5f)
+                                Place(pools["barrier"], blocks, end - inward * 1.2f + across * (o + Rnd(-0.2f, 0.2f)), yaw + Rnd(-8f, 8f), 1f, 0.5f, "roadblock barrier", force: true);
                         for (int row = 0; row < 2; row++)
                             for (float o = -half + 0.9f + row * 0.8f; o <= half - 0.8f; o += 1.6f)
                                 Place(pools["roadblock"], blocks, end + inward * (row * 1.4f) + across * (o + Rnd(-0.3f, 0.3f)), yaw + Rnd(-25f, 25f), 1f, 0.5f, "roadblock piece", force: true);
@@ -252,6 +373,14 @@ namespace SyntyGame.Editor.Setup
                     float yaw = Mathf.Atan2(fwd.x, fwd.y) * Mathf.Rad2Deg;
                     Place(pools["mailbox"], parent, onLine + right * (half + 1.6f), yaw, 1f, 0.3f, "mailbox", force: true);
                     Place(pools["bin"], parent, onLine - right * (half + 1.6f), yaw + Rnd(-15f, 15f), 1f, 0.4f, "wheelie bin", force: true);
+                    if (rng.NextDouble() < 0.5) Place(pools["trashbag"], parent, onLine - right * (half + 2.6f) + fwd * Rnd(-0.3f, 0.3f), Yaw(), 1f, 0.35f, "trash bag");
+                    // A hydrant every few lots, on the verge (the grass strip ~1.6 m in from the kerb).
+                    if (lot.id % 3 == 1)
+                    {
+                        var h = front + fwd * (layout.sidewalks.Count > 0 ? layout.sidewalks[0].size - 1.6f : 3.4f) + right * (along + half + 4f);
+                        if (occ.ClearOfProps(h, 1.2f) && !InAny(layout.lots.Select(l => l.driveway), h, 1.5f))
+                            Place(pools["hydrant"], parent, h, yaw, 1f, 0.4f, "hydrant", force: true);
+                    }
                     if (rng.NextDouble() < 0.15) Place(pools["forsale"], parent, onLine - right * (half + 3f) - fwd * 1.5f, yaw, 1f, 0.5f, "for sale sign");
                 }
                 foreach (var lamp in layout.lamps)
@@ -342,6 +471,8 @@ namespace SyntyGame.Editor.Setup
             readonly List<Rect> rects = new List<Rect>();
             public void Add(Vector2 c, float r) => circles.Add((c, r));
             public void Block(Rect r) => rects.Add(r);
+            /// <summary>Only the placed props (circles) are checked, not the blocked areas.</summary>
+            public bool ClearOfProps(Vector2 p, float r) => circles.All(x => (p - x.c).sqrMagnitude >= (r + x.r) * (r + x.r));
             /// <param name="allow">A blocked rectangle to ignore (a parked car may stand on its own road).</param>
             /// <param name="rectR">Clearance from blocked rectangles, if it differs from <paramref name="r"/>.</param>
             public bool Free(Vector2 p, float r, Rect? allow = null, float rectR = -1f)

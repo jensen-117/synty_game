@@ -135,9 +135,11 @@ namespace SyntyGame.Player
             Gait = Locomotion.ChooseGait(new Vector2(local.x, local.z), Crouched, Aiming, c.walk, c.sprint);
             if (Gait == Gait.Sprint && Crouched) Gait = Gait.Run;
             var wish = Vector3.ClampMagnitude(flat, 1f) * Locomotion.Speed(Gait, tuning);
+            wish *= SyntyGame.World.Thicket.SpeedFactorAt(transform.position); // heavy brush slows everyone
             // Keep air control gentler so running/sprinting jumps carry their forward momentum across gaps.
             float accel = Grounded ? tuning.acceleration : tuning.acceleration * 0.35f;
             planar = Vector3.MoveTowards(planar, wish, accel * Time.deltaTime);
+            if (Grounded) SyntyGame.World.Thicket.Brush(transform.position, planar);
 
             // Facing: aim yaw when aiming, movement direction when moving, or interaction target briefly when using something.
             Quaternion want = transform.rotation;
@@ -354,7 +356,7 @@ namespace SyntyGame.Player
             noiseTimer -= Time.deltaTime;
             if (noiseTimer > 0f) return;
             noiseTimer = tuning.noiseInterval;
-            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait, tuning), this);
+            Noise.Emit(transform.position, Locomotion.NoiseRadius(Gait, tuning) * SyntyGame.World.Thicket.NoiseFactorAt(transform.position), this); // brush rustles
         }
 
         /// <summary>Teleports the body (no sweep), e.g. when swapping back from the debug camera.</summary>

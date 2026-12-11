@@ -262,6 +262,7 @@ namespace SyntyGame.Editor.Setup
                 cam.nearClipPlane = ortho ? 1f : 0.1f;
                 cam.farClipPlane = ortho ? pos.y + 50f : 2000f;
                 cam.clearFlags = CameraClearFlags.Skybox;
+                UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true; // a scene's volume, if it has one
                 cam.targetTexture = rt;
                 cam.Render();
 

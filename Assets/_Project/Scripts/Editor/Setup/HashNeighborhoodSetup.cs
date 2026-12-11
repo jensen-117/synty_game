@@ -34,6 +34,7 @@ namespace SyntyGame.Editor.Setup
             var builder = UnityEngine.Object.FindFirstObjectByType<NeighborhoodBuilder>();
             if (builder == null) { Debug.LogError("[Hash] Open Neighborhood_Hash first."); return; }
             HashDressing.Dress(builder, builder.layoutAsset != null ? builder.layoutAsset.seed : 1);
+            HashAtmosphere.Apply();
             EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
         }
 
@@ -82,6 +83,7 @@ namespace SyntyGame.Editor.Setup
             builder.prefabSet = set;
             NeighborhoodEditorUtil.Build(builder);
             if (Dress) HashDressing.Dress(builder, layout.seed);
+            Debug.Log("[Hash] Atmosphere:\n" + HashAtmosphere.Apply());
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -103,6 +105,9 @@ namespace SyntyGame.Editor.Setup
             // 1600 x 1200 frame: fit the taller of the two extents (plus margin).
             float ortho = Mathf.Max(b.Depth * 0.5f, b.Width * 0.5f * 0.75f) + 8f;
 
+            // Fog is tuned for eye level; from the air it would wash everything out, so the overview shots go without.
+            bool fog = RenderSettings.fog;
+            RenderSettings.fog = false;
             // The first render after a build draws flat placeholder colours while shaders compile: warm up first.
             ProjectSetup.Shot(F("_warmup.png"), c + Vector3.up * 300f, Quaternion.Euler(90, 0, 0), true, ortho);
             File.Delete(Path.Combine(ProjectSetup.ScreenshotFolder, F("_warmup.png")));
@@ -116,6 +121,7 @@ namespace SyntyGame.Editor.Setup
             ProjectSetup.Shot(F("oblique_se.png"), obl, Quaternion.LookRotation(c - obl), false, 0);
             var obl2 = c + new Vector3(-b.Width * 0.7f, 140f, b.Depth * 0.6f);
             ProjectSetup.Shot(F("oblique_nw.png"), obl2, Quaternion.LookRotation(c - obl2), false, 0);
+            RenderSettings.fog = fog;
 
             // The eye and its park, from above one corner.
             var eye = l.pockets.FirstOrDefault(p => p.kind == PocketKind.Park);
@@ -132,6 +138,15 @@ namespace SyntyGame.Editor.Setup
                 var pc = new Vector3(pocket.rect.Center.x, 0, pocket.rect.Center.z);
                 var pp = pc + new Vector3(25f, 22f, -25f);
                 ProjectSetup.Shot(F("pocket.png"), pp, Quaternion.LookRotation(pc - pp), false, 0);
+            }
+
+            // A thicket from head height, a few metres out.
+            var thicket = UnityEngine.Object.FindObjectsByType<SyntyGame.World.Thicket>(FindObjectsSortMode.None).OrderBy(t => t.transform.position.x).ThenBy(t => t.transform.position.z).FirstOrDefault();
+            if (thicket != null)
+            {
+                var tc = thicket.transform.position;
+                var tp = tc + new Vector3(thicket.halfSize.x + 5f, 1.7f, -thicket.halfSize.y - 5f);
+                ProjectSetup.Shot(F("thicket.png"), tp, Quaternion.LookRotation(tc + Vector3.up * 0.8f - tp), false, 0);
             }
 
             // Street level: down each # street from its south / west end, and up the main road.
