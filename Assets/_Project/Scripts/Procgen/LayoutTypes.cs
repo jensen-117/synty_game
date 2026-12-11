@@ -127,6 +127,11 @@ namespace SyntyGame.Procgen
         public float lawnStart;      // v where the private front yard begins (> 0 when a court sidewalk cuts in)
 
         public int houseVariant;     // index into the prefab set's house list (wrapped)
+        /// <summary>Floorplan recipe to build here (Data/HouseRecipes/&lt;recipe&gt;.txt); empty = use the prefab set.</summary>
+        public string recipe;
+        public bool mirror;          // build the recipe mirrored left-right
+        public int houseSeed;        // seed for the recipe house's look (siding, roof colour, windows)
+        public string cell;          // which cell of a # layout the lot is in, e.g. "top-left", "eye"
         public bool drivewayOnLowU;  // driveway at the u=0 side of the lot (else u=width side)
         public bool hasShed;
         public bool hasGarage;
@@ -188,6 +193,8 @@ namespace SyntyGame.Procgen
         public List<FenceData> fences = new List<FenceData>();
         public List<SidewalkTile> sidewalks = new List<SidewalkTile>();
         public List<LampData> lamps = new List<LampData>();
+        /// <summary>Unowned land inside a cell (# layouts): back-lot pockets and the eye's park.</summary>
+        public List<PocketData> pockets = new List<PocketData>();
         public List<string> warnings = new List<string>();
     }
 }

@@ -58,6 +58,13 @@ namespace SyntyGame.World
                 }
             }
 
+            if (layout.pockets != null)
+                foreach (var p in layout.pockets)
+                {
+                    Gizmos.color = p.kind == PocketKind.Park ? new Color(0.2f, 0.8f, 0.3f, 0.5f) : new Color(0.7f, 0.6f, 0.2f, 0.5f);
+                    FillRect(p.rect, 0.06f);
+                }
+
             if (drawFences)
             {
                 Gizmos.color = new Color(0.55f, 0.35f, 0.2f, 1f);
