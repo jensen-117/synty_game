@@ -178,6 +178,31 @@ namespace SyntyGame.Editor.Setup
                 }
             RenderSettings.skybox = keep;
             DynamicGI.UpdateEnvironment();
+
+            // The day/night cycle from the same spot: each station and the fades between, plus a storm by day and night.
+            var cycle = UnityEngine.Object.FindFirstObjectByType<SyntyGame.World.SkyCycle>();
+            if (cycle != null && main != null)
+            {
+                var mc = main.rect.Center;
+                bool along = main.rect.Depth > main.rect.Width;
+                var cp = along ? new Vector3(mc.x + 1.5f, 2.2f, main.rect.zMin + 30f) : new Vector3(main.rect.xMin + 30f, 2.2f, mc.z + 1.5f);
+                var cd = along ? new Vector3(0.25f, 0.06f, 1f) : new Vector3(1f, 0.06f, 0.25f);
+                var stages = new[] { (5.5f, 0f), (7f, 0f), (10f, 0f), (13f, 0f), (17.5f, 0f), (19f, 0f), (20.25f, 0f), (22f, 0f), (2f, 0f), (13f, 1f), (22f, 1f) };
+                foreach (var (hour, storm) in stages)
+                {
+                    cycle.Apply(hour, storm);
+                    if (cycle.rain != null)
+                    {
+                        cycle.rain.transform.position = cp + Vector3.up * 12f;
+                        if (storm > 0f) cycle.rain.Simulate(2f, true, true);
+                        else cycle.rain.Clear(true);
+                    }
+                    int hh = Mathf.FloorToInt(hour), mm = Mathf.RoundToInt((hour - hh) * 60f);
+                    ProjectSetup.Shot(F($"cycle_{hh:00}{mm:00}{(storm > 0f ? "_storm" : "")}.png"), cp, Quaternion.LookRotation(cd), false, 0);
+                }
+                if (cycle.rain != null) cycle.rain.Clear(true);
+                cycle.Apply(cycle.startHour, 0f);
+            }
             Debug.Log($"[Hash] Screenshots in {Path.GetFullPath(Path.Combine(ProjectSetup.ScreenshotFolder, folder))}");
         }
 
