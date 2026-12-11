@@ -86,7 +86,9 @@ namespace SyntyGame.Editor.Setup
                 {
                     doors++;
                     var t = d.transform;
-                    if (ZombieNav.Snap(t.position + t.forward * 1.5f, 1.2f, out var a) && ZombieNav.Snap(t.position - t.forward * 1.5f, 1.2f, out var b) && ZombieNav.Path(a, b, corners)) inside++;
+                    var at = d.rollUp ? d.Centre : t.position;
+                    var fwd = d.rollUp ? d.Through : t.forward;
+                    if (ZombieNav.Snap(at + fwd * 1.5f, 1.2f, out var a) && ZombieNav.Snap(at - fwd * 1.5f, 1.2f, out var b) && ZombieNav.Path(a, b, corners)) inside++;
                 }
                 report.AppendLine($"Doorways walkable straight through: {inside}/{doors} (leaves are left out of the bake; in play a shut door cuts itself back out)");
 
