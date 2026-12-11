@@ -90,6 +90,9 @@ namespace SyntyGame.Interaction
         /// <summary>Status line, action list and hold bar under the screen centre.</summary>
         public void DrawPrompts(Vector2 centre)
         {
+            if (World.LootContainer.LastNotice != null && Time.time < World.LootContainer.LastNoticeUntil)
+                GUI.Label(new Rect(centre.x - 240, centre.y - 44, 480, 22), World.LootContainer.LastNotice);
+
             if (Target == null) return;
             float y = centre.y + 30;
             if (Target is IInteractable it && it.Status != null) { GUI.Label(new Rect(centre.x - 200, y, 400, 22), it.Status); y += 22; }

@@ -236,6 +236,13 @@ namespace SyntyGame.World
             Rooms(plan, kit.floorHeight, "");
             if (two != null) Rooms(two.upper, kit.floorHeight + kit.storeyHeight, "Upper");
 
+            if (kit.furnishRooms && kit.furnitureKit != null)
+            {
+                var furnitureGroup = Group(root, "Furniture");
+                FurnishStorey(plan, kit.floorHeight, seed, two, kit.furnitureKit, furnitureGroup, instantiate);
+                if (two != null) FurnishStorey(two.upper, kit.floorHeight + kit.storeyHeight, seed + 503, null, kit.furnitureKit, furnitureGroup, instantiate);
+            }
+
             // Apply exterior siding & roof atlas variants cleanly to porch and roof (walls already received
             // exteriorMat on their outside submesh and per-room paint/wallpaper/tile on their inside submesh).
             if (exteriorMat != null)
@@ -608,6 +615,84 @@ namespace SyntyGame.World
             var mesh = InteriorWallMeshSplit.GetCornerPostMesh(mf.sharedMesh, planar);
             if (mesh != null && mesh != mf.sharedMesh) mf.sharedMesh = mesh;
             mr.sharedMaterial = roomMat;
+        }
+
+        static void FurnishStorey(
+            FloorPlan plan, float floorY, int seed, TwoStoreyPlan two,
+            HouseFurnitureKit fkit, Transform furnitureGroup,
+            NeighborhoodSceneBuilder.InstantiateFn instantiate)
+        {
+            var placements = RoomFurnisher.Plan(plan, floorY, seed, two);
+            float lastTvCabinetTopY = floorY + 0.65f;
+            for (int i = 0; i < placements.Count; i++)
+            {
+                var p = placements[i];
+                var prefab = fkit.PickFurniture(p.kind, p.seed, out float yawOffset);
+                if (prefab == null) continue;
+
+                float targetY = p.kind == FurnitureKind.FlatTV ? lastTvCabinetTopY : p.y;
+                var go = instantiate(prefab, furnitureGroup);
+                go.name = $"{p.kind}_{p.roomType}_{i:00}";
+                go.isStatic = false;
+                go.transform.localRotation = Quaternion.Euler(0f, p.yaw + yawOffset, 0f);
+                go.transform.localPosition = new Vector3(p.x, targetY, p.z);
+                go.transform.localScale = Vector3.one;
+
+                float topY = targetY + p.surfaceHeight;
+                var rs = go.GetComponentsInChildren<Renderer>(true);
+                if (rs.Length > 0)
+                {
+                    // Measure the placed object's actual world bounds (house root is at origin/identity during Build).
+                    var b = rs[0].bounds;
+                    for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
+
+                    // Gently scale down uniformly if the prefab slightly exceeds the reserved footprint so it never clips walls or doorways.
+                    bool rot90 = Mathf.Abs(((p.yaw % 180f) + 180f) % 180f - 90f) < 1f;
+                    float allowX = rot90 ? p.depth : p.width;
+                    float allowZ = rot90 ? p.width : p.depth;
+                    float sx = b.size.x > 0.01f ? allowX / b.size.x : 1f;
+                    float sz = b.size.z > 0.01f ? allowZ / b.size.z : 1f;
+                    float fit = Mathf.Min(1f, Mathf.Min(sx, sz));
+                    if (fit < 0.99f && fit > 0.35f)
+                    {
+                        go.transform.localScale = Vector3.one * fit;
+                        b = rs[0].bounds;
+                        for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
+                    }
+
+                    // Seat bottom center dead-flush at (p.x, targetY, p.z).
+                    float yLift = (p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug) ? 0.005f : 0f;
+                    go.transform.localPosition += new Vector3(p.x - b.center.x, (targetY + yLift) - b.min.y, p.z - b.center.z);
+                    topY = targetY + b.size.y;
+                }
+                if (p.kind == FurnitureKind.TVCabinet) lastTvCabinetTopY = topY;
+
+                if (p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug)
+                {
+                    foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+                }
+                else if (p.isContainer)
+                {
+                    var lc = go.GetComponent<LootContainer>();
+                    if (lc == null) lc = go.AddComponent<LootContainer>();
+                    lc.Init(p.containerKind, p.roomType, p.seed, fkit);
+                }
+
+                if (!string.IsNullOrEmpty(p.surfaceLootItemId))
+                {
+                    var def = ItemManifest.Get(p.surfaceLootItemId);
+                    var itemPrefab = def != null ? fkit.FindItemPrefab(def.worldPrefab) : null;
+                    if (itemPrefab != null)
+                    {
+                        float yawItem = (Mathf.Abs(p.seed) % 360);
+                        WorldItemPickup.Spawn(
+                            itemPrefab, def.id, 1,
+                            new Vector3(p.x, topY, p.z),
+                            Quaternion.Euler(0f, yawItem, 0f),
+                            furnitureGroup, instantiate);
+                    }
+                }
+            }
         }
     }
 }

@@ -445,6 +445,11 @@ namespace SyntyGame.StormTools
                     Debug.LogWarning($"[ProbeExp2] Door#{i} ({d.name} parent={d.transform.parent?.name}) NOT hit by ray! active={d.gameObject.activeInHierarchy}");
             }
             Debug.Log($"[ProbeExp2] Summary: active={activeDoors}/{doors.Length}, rollUp={rollUpDoors}, withCollider={activeColliders}, withEnabledRenderer={visibleRenderers}, rayHit={rayFound}/{doors.Length}");
+            var containers = UnityEngine.Object.FindObjectsByType<LootContainer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int activeContainers = containers.Count(c => c.gameObject.activeInHierarchy);
+            var pickups = UnityEngine.Object.FindObjectsByType<WorldItemPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int activePickups = pickups.Count(p => p.gameObject.activeInHierarchy);
+            Debug.Log($"[ProbeExp2] Loot: containers={activeContainers}/{containers.Length}, loosePickups={activePickups}/{pickups.Length}");
             // Verify zero Door / Window / Stairs pieces leaked into STORM tiles (which would spawn solid prefab BoxColliders in Play Mode).
             int leakedOpeningLayers = 0;
             foreach (var tile in UnityEngine.Object.FindObjectsByType<StormTile>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -1355,7 +1360,19 @@ namespace SyntyGame.StormTools
                 // Bedroom M (house_1 cell x=0, z=1..2 -> local x=-5..-2.5, z=-3.75..+1.25)
                 Shoot(Path.Combine(dir, "interior_bedroom_house1.png"),
                     h6.transform.TransformPoint(new Vector3(-3.3f, 1.65f, 0.6f)),
-                    h6.transform.TransformPoint(new Vector3(-4.5f, 1.35f, -3.2f)));
+                    h6.transform.TransformPoint(new Vector3(-4.5f, 1.15f, -3.2f)));
+                // Bathroom B (house_1 cell x=0, z=0 -> local x=-5..-2.5, z=-6.25..-3.75)
+                Shoot(Path.Combine(dir, "interior_bath_house1.png"),
+                    h6.transform.TransformPoint(new Vector3(-2.9f, 1.60f, -4.1f)),
+                    h6.transform.TransformPoint(new Vector3(-4.7f, 1.00f, -5.9f)));
+            }
+            var h1 = GameObject.Find("House_01_house_2");
+            if (h1 != null)
+            {
+                // Garage G in house_2 (width 5, depth 8 -> X0=-6.25, Z0=-10; G is x=0..1, z=4..6 -> local x=-6.25..-1.25, z=0..+7.5)
+                Shoot(Path.Combine(dir, "interior_garage_house2.png"),
+                    h1.transform.TransformPoint(new Vector3(-2.0f, 1.75f, 6.2f)),
+                    h1.transform.TransformPoint(new Vector3(-5.2f, 1.05f, 1.2f)));
             }
         }
 

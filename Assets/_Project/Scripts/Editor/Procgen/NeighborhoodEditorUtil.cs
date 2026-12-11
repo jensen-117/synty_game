@@ -395,9 +395,108 @@ namespace SyntyGame.Editor.Procgen
                 if (kit.garageWallMaterial == null) kit.garageWallMaterial = bundle.garageDrywall;
                 changed = true;
             }
+            if (kit.furnitureKit == null || !kit.furnitureKit.IsPopulated)
+            {
+                var fk = EnsureFurnitureKit();
+                if (fk != null && fk.IsPopulated)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.furnitureKit = fk;
+                    kit.furnishRooms = true;
+                    changed = true;
+                }
+            }
             if (!changed) return;
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
+        }
+
+        const string FurnitureKitPath = DataFolder + "/HouseFurnitureKit_Town.asset";
+
+        /// <summary>
+        /// Creates or refreshes <c>HouseFurnitureKit_Town.asset</c> from imported POLYGON Town / Generic prefabs,
+        /// mapping every <see cref="SyntyGame.Procgen.FurnitureKind"/> and every <see cref="SyntyGame.Procgen.ItemManifest"/>
+        /// world-item prefab.
+        /// </summary>
+        public static HouseFurnitureKit EnsureFurnitureKit()
+        {
+            if (FindPrefab("SM_Prop_Kitchen_Fridge_01") == null) return null;
+            EnsureFolder(DataFolder);
+            var fk = LoadOrCreate<HouseFurnitureKit>(FurnitureKitPath);
+            Undo.RecordObject(fk, "Auto-fill House Furniture Kit");
+
+            HouseFurnitureKit.FurnitureEntry Entry(SyntyGame.Procgen.FurnitureKind kind, float yawOffset, params string[] names) =>
+                new HouseFurnitureKit.FurnitureEntry { kind = kind, frontYawOffset = yawOffset, prefabs = Prefabs(names) };
+
+            fk.furniture = new[]
+            {
+                // Kitchen
+                Entry(SyntyGame.Procgen.FurnitureKind.Fridge,             0f, "SM_Prop_Kitchen_Fridge_01", "SM_Prop_Kitchen_Fridge_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Oven,               0f, "SM_Prop_Oven_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.KitchenCounter,     0f, "SM_Prop_Kitchen_Counter_01", "SM_Prop_Kitchen_Counter_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.KitchenSinkCounter, 0f, "SM_Prop_Kitchen_CounterSink_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.DiningTable,        0f, "SM_Prop_DiningTable_01", "SM_Prop_DiningTable_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.DiningChair,        0f, "SM_Prop_DiningChair_01", "SM_Prop_DiningChair_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.RubbishBin,         0f, "SM_Prop_RubbishBin_Small_01"),
+
+                // Living / Den
+                Entry(SyntyGame.Procgen.FurnitureKind.Couch,              0f, "SM_Prop_Couch_01", "SM_Prop_Couch_02", "SM_Prop_Couch_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Armchair,           0f, "SM_Prop_Chair_01", "SM_Prop_Chair_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.CoffeeTable,        0f, "SM_Prop_CoffeeTable_01", "SM_Prop_CoffeeTable_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.TVCabinet,          0f, "SM_Prop_TVCabinet_01", "SM_Prop_TVCabinet_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.FlatTV,             0f, "SM_Prop_Television_Flat_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Bookshelf,          0f, "SM_Prop_Bookshelf_01", "SM_Prop_Bookshelf_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Desk,               0f, "SM_Prop_Desk_01", "SM_Prop_Desk_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.DeskChair,          0f, "SM_Prop_DeskChair_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Rug,                0f, "SM_Prop_Rug_01", "SM_Prop_Rug_02", "SM_Prop_Rug_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.FloorLamp,          0f, "SM_Prop_LampStanding_01", "SM_Prop_LampStanding_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Safe,               0f, "SM_Prop_Safe_01"),
+
+                // Bedroom
+                Entry(SyntyGame.Procgen.FurnitureKind.DoubleBed,          0f, "SM_Prop_Bed_Double_01", "SM_Prop_Bed_Double_02", "SM_Prop_Bed_Double_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.SingleBed,          0f, "SM_Prop_Bed_Single_01", "SM_Prop_Bed_Single_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BedsideTable,       0f, "SM_Prop_BedsideTable_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Dresser,            0f, "SM_Prop_Dresser_01", "SM_Prop_Dresser_02", "SM_Prop_Dresser_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Wardrobe,           0f, "SM_Prop_Wardrobe_01", "SM_Prop_Wardrobe_02"),
+
+                // Bathroom
+                Entry(SyntyGame.Procgen.FurnitureKind.Toilet,             0f, "SM_Prop_Toilet_01", "SM_Prop_Toilet_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BathroomSink,       0f, "SM_Prop_BathroomSink_01", "SM_Prop_BathroomSink_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BathTub,            0f, "SM_Prop_Bath_01", "SM_Prop_Bath_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Shower,             0f, "SM_Prop_Shower_01", "SM_Prop_Shower_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BathroomCabinet,    0f, "SM_Prop_Cabinet_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BathroomRug,        0f, "SM_Prop_BathroomRug_01", "SM_Prop_BathroomRug_02"),
+
+                // Utility / Pantry / Closet
+                Entry(SyntyGame.Procgen.FurnitureKind.Washer,             0f, "SM_Prop_Laundry_WasherFront_01", "SM_Prop_Laundry_WasherTop_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.LaundryBin,         0f, "SM_Prop_LaundryBin_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ClosetShelf,        0f, "SM_Prop_Shelf_01"),
+
+                // Garage
+                Entry(SyntyGame.Procgen.FurnitureKind.Workbench,          0f, "SM_Prop_Workbench_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ToolCabinet,        0f, "SM_Prop_ToolCabinet_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WorkShelf,          0f, "SM_Prop_WorkShelf_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.GarageCrate,        0f, "SM_Gen_Prop_Crate_01", "SM_Gen_Prop_Crate_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.StorageBox,         0f, "SM_Prop_CardboardBox_01", "SM_Prop_CardboardBox_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Cooler,             0f, "SM_Prop_Cooler_01"),
+            };
+
+            var itemNames = SyntyGame.Procgen.ItemManifest.All
+                .Select(d => d.worldPrefab)
+                .Distinct(System.StringComparer.OrdinalIgnoreCase)
+                .OrderBy(s => s)
+                .ToArray();
+            var itemEntries = new System.Collections.Generic.List<HouseFurnitureKit.WorldItemEntry>(itemNames.Length);
+            foreach (var name in itemNames)
+            {
+                var p = FindPrefab(name);
+                if (p != null) itemEntries.Add(new HouseFurnitureKit.WorldItemEntry { prefabName = name, prefab = p });
+            }
+            fk.worldItems = itemEntries.ToArray();
+
+            EditorUtility.SetDirty(fk);
+            AssetDatabase.SaveAssetIfDirty(fk);
+            return fk;
         }
 
         static Material[] Materials(params string[] names) =>
