@@ -445,6 +445,25 @@ namespace SyntyGame.StormTools
                     Debug.LogWarning($"[ProbeExp2] Door#{i} ({d.name} parent={d.transform.parent?.name}) NOT hit by ray! active={d.gameObject.activeInHierarchy}");
             }
             Debug.Log($"[ProbeExp2] Summary: active={activeDoors}/{doors.Length}, rollUp={rollUpDoors}, withCollider={activeColliders}, withEnabledRenderer={visibleRenderers}, rayHit={rayFound}/{doors.Length}");
+            // Verify zero Door / Window / Stairs pieces leaked into STORM tiles (which would spawn solid prefab BoxColliders in Play Mode).
+            int leakedOpeningLayers = 0;
+            foreach (var tile in UnityEngine.Object.FindObjectsByType<StormTile>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var lists = tile.GetComponentsInChildren<StormTransformList>(true);
+                foreach (var l in lists)
+                {
+                    string ln = l.gameObject.name;
+                    if (ln.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        ln.IndexOf("Window", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        ln.IndexOf("Stairs", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        leakedOpeningLayers++;
+                        Debug.LogError($"[ProbeExp2] Opening piece leaked into STORM tile {tile.name}: {ln}");
+                    }
+                }
+            }
+            Debug.Log($"[ProbeExp2] StormTile leaked opening layers={leakedOpeningLayers}");
+
             int doorFails = SyntyGame.Editor.Setup.DoorwayTest.Run();
             Debug.Log($"[ProbeExp2] DoorwayTest failed={doorFails}");
             // Reset all doors back to shut (DoorwayTest opens them all) and re-save scene cleanly!
@@ -488,13 +507,12 @@ namespace SyntyGame.StormTools
             if (shaderFails > 0) Debug.LogWarning($"[StormTown] {shaderFails} ShaderGraph patch issue(s); check log.");
             UpgradePolygonNatureMaterialsToURP();
 
-            var kit = EnsureTownHouseKit();
-            if (kit == null) throw new Exception("No ModularHouseKit available; import POLYGON Town first.");
-
             Directory.CreateDirectory(OutFolder);
             AssetDatabase.Refresh();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var kit = EnsureTownHouseKit();
+            if (kit == null) throw new Exception("No ModularHouseKit available; import POLYGON Town first.");
             var sun = UnityEngine.Object.FindAnyObjectByType<Light>();
             if (sun != null)
             {
@@ -1323,6 +1341,22 @@ namespace SyntyGame.StormTools
             Shoot(Path.Combine(dir, "street.png"), new Vector3(198f, plateauY + 3.2f, 134f), new Vector3(200f, plateauY + 2.8f, 215f));
             Shoot(Path.Combine(dir, "culdesac.png"), new Vector3(222f, plateauY + 14f, 185f), new Vector3(culDeSacCenter.x + 8f, plateauY + 2f, culDeSacCenter.y + 4f));
             Shoot(Path.Combine(dir, "closeup_house.png"), new Vector3(198f, plateauY + 4.0f, 166f), new Vector3(178f, plateauY + 3.0f, 168f));
+            var h6 = GameObject.Find("House_06_house_1");
+            if (h6 != null)
+            {
+                // Living Room looking at corner (1,4) + Entry/Kitchen doors + porch window
+                Shoot(Path.Combine(dir, "interior_corner_house1.png"),
+                    h6.transform.TransformPoint(new Vector3(0.4f, 1.65f, 4.2f)),
+                    h6.transform.TransformPoint(new Vector3(-2.5f, 1.35f, 3.1f)));
+                // Kitchen (house_1 cells x=1..2, z=1..2 -> local x=-2.5..+2.5, z=-3.75..+1.25)
+                Shoot(Path.Combine(dir, "interior_kitchen_house1.png"),
+                    h6.transform.TransformPoint(new Vector3(1.8f, 1.65f, 0.5f)),
+                    h6.transform.TransformPoint(new Vector3(-2.2f, 1.35f, -3.2f)));
+                // Bedroom M (house_1 cell x=0, z=1..2 -> local x=-5..-2.5, z=-3.75..+1.25)
+                Shoot(Path.Combine(dir, "interior_bedroom_house1.png"),
+                    h6.transform.TransformPoint(new Vector3(-3.3f, 1.65f, 0.6f)),
+                    h6.transform.TransformPoint(new Vector3(-4.5f, 1.35f, -3.2f)));
+            }
         }
 
         static void Shoot(string outPath, Vector3 pos, Vector3 lookAt)

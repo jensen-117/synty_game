@@ -88,6 +88,20 @@ namespace SyntyGame.World
         [Tooltip("Standing-seam metal, slate and shingle PolygonTown_* atlas variants swapped onto roofs.")]
         public Material[] roofPalettes = new Material[0];
 
+        [Header("Interior wall finishes (per-room; mixes Town paint atlases + procedural wallpaper & tile)")]
+        [Tooltip("Synty PolygonTown_* solid-color wainscoted paint palettes for living rooms, halls, dens and bedrooms.")]
+        public Material[] interiorPaintPalettes = new Material[0];
+        [Tooltip("Stylized procedural wallpaper materials (stripes, damask) for bedrooms, living rooms and dens.")]
+        public Material[] interiorWallpaperPalettes = new Material[0];
+        [Tooltip("Stylized ceramic tile materials for kitchens.")]
+        public Material[] kitchenWallTiles = new Material[0];
+        [Tooltip("Stylized ceramic tile materials for bathrooms.")]
+        public Material[] bathroomWallTiles = new Material[0];
+        [Tooltip("Unfinished drywall/concrete material for attached garages.")]
+        public Material garageWallMaterial;
+        [Tooltip("Crisp white trim material (PolygonTown_01_A) kept on interior door casings when wall faces are split.")]
+        public Material interiorTrimMaterial;
+
         [Header("Floor materials (Town atlas variants on the same floor tile; empty = default)")]
         [Tooltip("Town demo bathroom: PolygonTown_04_B; kitchen: PolygonTown_01_B")]
         public Material bathroomFloor;
@@ -172,7 +186,12 @@ namespace SyntyGame.World
                                           railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null || interiorWallCap == null ||
                                           roofFlatLip == null || garageDoorWall == null || woodFloor == null ||
                                           exteriorPalettes == null || exteriorPalettes.Length == 0 ||
-                                          roofPalettes == null || roofPalettes.Length == 0;
+                                          roofPalettes == null || roofPalettes.Length == 0 ||
+                                          interiorPaintPalettes == null || interiorPaintPalettes.Length == 0 ||
+                                          interiorWallpaperPalettes == null || interiorWallpaperPalettes.Length == 0 ||
+                                          kitchenWallTiles == null || kitchenWallTiles.Length == 0 ||
+                                          bathroomWallTiles == null || bathroomWallTiles.Length == 0 ||
+                                          garageWallMaterial == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

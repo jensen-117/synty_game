@@ -46,7 +46,22 @@ namespace SyntyGame.World
             var upperWindowWall = PickAt(kit.upperWindowWalls, style) ?? upperWall;
             var exteriorMat = PickAt(kit.exteriorPalettes, seed);
             var roofMat = PickAt(kit.roofPalettes, seed * 3 + 1);
+            var interiorTrim = kit.interiorTrimMaterial;
+            var groundRoomMats = PickRoomWallMaterials(plan, kit, seed);
+            var upperRoomMats = two != null ? PickRoomWallMaterials(two.upper, kit, seed + 503) : null;
             var stairsGroup = two != null ? Group(root, "Stairs") : null;
+            Material RoomMatFor(Piece pc)
+            {
+                bool upper = two != null && pc.y >= kit.floorHeight + kit.storeyHeight * 0.5f;
+                var map = upper ? upperRoomMats : groundRoomMats;
+                return map != null && map.TryGetValue(pc.roomA, out var m) ? m : null;
+            }
+            Material RoomMatForB(Piece pc)
+            {
+                bool upper = two != null && pc.y >= kit.floorHeight + kit.storeyHeight * 0.5f;
+                var map = upper ? upperRoomMats : groundRoomMats;
+                return map != null && map.TryGetValue(pc.roomB, out var m) ? m : null;
+            }
 
             var dims = new HouseAssembly.Dims
             {
@@ -80,7 +95,12 @@ namespace SyntyGame.World
                         break;
                     }
                     case PieceKind.Ceiling: Place(kit.ceiling, ceilings, instantiate, pos, pc.yaw); break;
-                    case PieceKind.Corner: Place(kit.exteriorCorner, walls, instantiate, pos, pc.yaw); break;
+                    case PieceKind.Corner:
+                    {
+                        var cgo = Place(kit.exteriorCorner, walls, instantiate, pos, pc.yaw);
+                        if (exteriorMat != null) SwapTownMaterial(cgo.transform, exteriorMat);
+                        break;
+                    }
                     case PieceKind.Wall:
                     case PieceKind.WindowWall:
                     case PieceKind.DoorWall:
@@ -88,6 +108,7 @@ namespace SyntyGame.World
                         var prefab = pc.kind == PieceKind.DoorWall ? doorWall : pc.kind == PieceKind.WindowWall ? windowWall : wall;
                         var wallGo = Place(prefab, walls, instantiate, pos, pc.yaw);
                         wallGo.name = $"{prefab.name}_{pc.edge}";
+                        ApplyExteriorWallMaterials(wallGo, exteriorMat, RoomMatFor(pc));
                         if (pc.kind == PieceKind.WindowWall && windowInsert != null)
                             ModularWindow.Setup(wallGo, Place(windowInsert, walls, instantiate, pos, pc.yaw), false, kit.windowBoard, kit.windowTuning, $"{seed}/G/{pc.edge}");
                         if (pc.kind == PieceKind.DoorWall)
@@ -109,13 +130,22 @@ namespace SyntyGame.World
                     case PieceKind.InteriorDoorWall:
                     {
                         bool isDoor = pc.kind == PieceKind.InteriorDoorWall && kit.interiorDoorWall != null;
-                        var prefab = isDoor ? kit.interiorDoorWall : PickAt(kit.interiorWalls, pc.roomA * 7 + pc.roomB + seed);
+                        var prefab = isDoor ? kit.interiorDoorWall : PickAt(kit.interiorWalls, style);
                         var go = Place(prefab, inner, instantiate, pos, pc.yaw);
                         go.name = $"{prefab.name}_{pc.edge}";
+                        ApplyTwoSidedInteriorWall(go, RoomMatFor(pc), RoomMatForB(pc), interiorTrim);
                         if (isDoor) HingeDoor(go, rng.Next(2) == 0 ? 90f : -90f, kit.doorsStartOpen, warnings);
                         break;
                     }
-                    case PieceKind.InteriorCorner: if (kit.interiorCorner != null) Place(kit.interiorCorner, inner, instantiate, pos, pc.yaw); break;
+                    case PieceKind.InteriorCorner:
+                    {
+                        if (kit.interiorCorner != null)
+                        {
+                            var igo = Place(kit.interiorCorner, inner, instantiate, pos, pc.yaw);
+                            ApplyCornerPostMaterial(igo, RoomMatFor(pc));
+                        }
+                        break;
+                    }
                     case PieceKind.InteriorWallCap: if (kit.interiorWallCap != null) Place(kit.interiorWallCap, inner, instantiate, pos, pc.yaw); break;
                     case PieceKind.RoofGutter: Place(kit.roofGutter, roof, instantiate, pos, pc.yaw); break;
                     case PieceKind.RoofHip: Place(kit.roofHipCorner, roof, instantiate, pos, pc.yaw); break;
@@ -129,13 +159,22 @@ namespace SyntyGame.World
                     case PieceKind.DeckRailEnd: if (kit.deckRailEnd != null) Place(kit.deckRailEnd, porch, instantiate, pos, pc.yaw); break;
                     case PieceKind.DeckRoof: Place(kit.deckRoof, porch, instantiate, pos, pc.yaw); break;
                     case PieceKind.DeckRoofEnd: if (kit.deckRoofEnd != null) Place(kit.deckRoofEnd, porch, instantiate, pos, pc.yaw); break;
-                    case PieceKind.UpperCorner: if (kit.upperCorner != null) Place(kit.upperCorner, walls, instantiate, pos, pc.yaw); break;
+                    case PieceKind.UpperCorner:
+                    {
+                        if (kit.upperCorner != null)
+                        {
+                            var uco = Place(kit.upperCorner, walls, instantiate, pos, pc.yaw);
+                            if (exteriorMat != null) SwapTownMaterial(uco.transform, exteriorMat);
+                        }
+                        break;
+                    }
                     case PieceKind.UpperWall:
                     case PieceKind.UpperWindowWall:
                     {
                         var prefab = pc.kind == PieceKind.UpperWindowWall ? upperWindowWall : upperWall;
                         var go = Place(prefab, walls, instantiate, pos, pc.yaw);
                         go.name = $"{prefab.name}_Upper_{pc.edge}";
+                        ApplyExteriorWallMaterials(go, exteriorMat, RoomMatFor(pc));
                         if (pc.kind == PieceKind.UpperWindowWall && windowInsert != null)
                             ModularWindow.Setup(go, Place(windowInsert, walls, instantiate, pos, pc.yaw), true, kit.windowBoard, kit.windowTuning, $"{seed}/U/{pc.edge}");
                         break;
@@ -168,8 +207,13 @@ namespace SyntyGame.World
                         var prefab = kit.garageDoorWall != null ? kit.garageDoorWall : wall;
                         var go = Place(prefab, walls, instantiate, pos, pc.yaw);
                         go.name = $"{prefab.name}_{pc.edge}";
+                        ApplyExteriorWallMaterials(go, exteriorMat, RoomMatFor(pc));
                         if (kit.garageDoorWall != null) RollUpGarageDoor(go, warnings);
-                        if (kit.garageDoorWall == null) Place(wall, walls, instantiate, pos + Quaternion.Euler(0, pc.yaw, 0) * new Vector3(-Cell, 0, 0), pc.yaw);
+                        if (kit.garageDoorWall == null)
+                        {
+                            var w2 = Place(wall, walls, instantiate, pos + Quaternion.Euler(0, pc.yaw, 0) * new Vector3(-Cell, 0, 0), pc.yaw);
+                            ApplyExteriorWallMaterials(w2, exteriorMat, RoomMatFor(pc));
+                        }
                         break;
                     }
                 }
@@ -192,10 +236,10 @@ namespace SyntyGame.World
             Rooms(plan, kit.floorHeight, "");
             if (two != null) Rooms(two.upper, kit.floorHeight + kit.storeyHeight, "Upper");
 
-            // Apply exterior siding & roof atlas variants cleanly (only swaps PolygonTown_* slots, never glass).
+            // Apply exterior siding & roof atlas variants cleanly to porch and roof (walls already received
+            // exteriorMat on their outside submesh and per-room paint/wallpaper/tile on their inside submesh).
             if (exteriorMat != null)
             {
-                SwapTownMaterial(walls, exteriorMat);
                 foreach (Transform child in porch)
                 {
                     bool isDeckRoof = child.name.IndexOf("Roof", System.StringComparison.OrdinalIgnoreCase) >= 0;
@@ -418,6 +462,152 @@ namespace SyntyGame.World
                 }
                 if (changed) r.sharedMaterials = mats;
             }
+        }
+
+        /// <summary>
+        /// Picks one consistent interior wall finish per room: kitchens & bathrooms get ceramic tile, garages get
+        /// unfinished drywall, and living/hall/den/bedrooms alternate cleanly between Synty PolygonTown solid paints
+        /// and stylized striped/damask wallpapers.
+        /// </summary>
+        static Dictionary<int, Material> PickRoomWallMaterials(FloorPlan fp, ModularHouseKit kit, int seed)
+        {
+            var map = new Dictionary<int, Material>();
+            if (fp == null || ReferenceEquals(kit, null)) return map;
+
+            // Combine Synty solid paints and procedural wallpapers so a house naturally mixes both looks.
+            var paints = kit.interiorPaintPalettes;
+            var papers = kit.interiorWallpaperPalettes;
+            Material PickDryRoom(int idx, bool preferPaper)
+            {
+                bool hasPaint = Count(paints) > 0, hasPaper = Count(papers) > 0;
+                if (!hasPaint && !hasPaper) return null;
+                if (hasPaper && (!hasPaint || preferPaper)) return PickAt(papers, idx);
+                return PickAt(paints, idx);
+            }
+
+            // Pick one shared base paint/wallpaper for halls so connected corridors feel cohesive.
+            var hallMat = PickDryRoom(seed + 11, preferPaper: false);
+            foreach (var r in fp.rooms)
+            {
+                int key = seed * 31 + r.id * 17 + (int)r.type * 7;
+                Material m;
+                switch (r.type)
+                {
+                    case RoomType.Kitchen:
+                        m = Count(kit.kitchenWallTiles) > 0 ? PickAt(kit.kitchenWallTiles, seed + r.id) : PickDryRoom(key, false);
+                        break;
+                    case RoomType.Bathroom:
+                        m = Count(kit.bathroomWallTiles) > 0 ? PickAt(kit.bathroomWallTiles, seed + r.id) : PickDryRoom(key, false);
+                        break;
+                    case RoomType.Garage:
+                        m = kit.garageWallMaterial != null ? kit.garageWallMaterial : PickDryRoom(key, false);
+                        break;
+                    case RoomType.Hall:
+                    case RoomType.MudRoom:
+                        m = hallMat;
+                        break;
+                    case RoomType.Utility:
+                    case RoomType.Pantry:
+                        m = PickDryRoom(key, preferPaper: false);
+                        break;
+                    case RoomType.Bedroom:
+                        // ~60% stylized wallpaper, ~40% Synty painted wainscoting across bedrooms.
+                        m = PickDryRoom(key, preferPaper: ((key & 7) < 5));
+                        break;
+                    case RoomType.Living:
+                    case RoomType.Den:
+                        // ~50% subtle striped/damask wallpaper, ~50% Synty painted wainscoting.
+                        m = PickDryRoom(key, preferPaper: ((key & 1) == 0));
+                        break;
+                    default:
+                        m = PickDryRoom(key, preferPaper: false);
+                        break;
+                }
+                if (m != null) map[r.id] = m;
+            }
+            return map;
+        }
+
+        static int Count(Material[] list)
+        {
+            int n = 0;
+            if (list != null) foreach (var m in list) if (m != null) n++;
+            return n;
+        }
+
+        static void ApplyExteriorWallMaterials(GameObject wallGo, Material exteriorMat, Material interiorMat)
+        {
+            if (wallGo == null) return;
+            var mf = wallGo.GetComponent<MeshFilter>();
+            var mr = wallGo.GetComponent<MeshRenderer>();
+            if (mf == null || mr == null || mf.sharedMesh == null) return;
+
+            bool planarInside = interiorMat != null && InteriorWallMeshSplit.NeedsPlanarUV(interiorMat);
+            var mesh = InteriorWallMeshSplit.GetExteriorWallMesh(mf.sharedMesh, planarInside, out int extSub, out int intSub);
+            if (mesh != null && mesh != mf.sharedMesh) mf.sharedMesh = mesh;
+
+            var mats = mr.sharedMaterials;
+            bool changed = false;
+            if (exteriorMat != null && extSub >= 0 && extSub < mats.Length)
+            {
+                mats[extSub] = exteriorMat;
+                changed = true;
+            }
+            if (interiorMat != null && intSub >= 0 && intSub < mats.Length)
+            {
+                mats[intSub] = interiorMat;
+                changed = true;
+            }
+            else if (exteriorMat != null && intSub < 0)
+            {
+                for (int i = 0; i < mats.Length; i++) { mats[i] = exteriorMat; changed = true; }
+            }
+            if (changed) mr.sharedMaterials = mats;
+        }
+
+        static void ApplyTwoSidedInteriorWall(GameObject wallGo, Material negZMat, Material posZMat, Material trimMat)
+        {
+            if (wallGo == null || (negZMat == null && posZMat == null)) return;
+            var mf = wallGo.GetComponent<MeshFilter>();
+            var mr = wallGo.GetComponent<MeshRenderer>();
+            if (mf == null || mr == null || mf.sharedMesh == null) return;
+
+            var fallback = mr.sharedMaterial != null ? mr.sharedMaterial : trimMat;
+            var mNeg = negZMat != null ? negZMat : fallback;
+            var mPos = posZMat != null ? posZMat : fallback;
+            var mTrim = trimMat != null ? trimMat : fallback;
+
+            bool planarNeg = InteriorWallMeshSplit.NeedsPlanarUV(mNeg);
+            bool planarPos = InteriorWallMeshSplit.NeedsPlanarUV(mPos);
+            // If both sides use the exact same Synty atlas material, no mesh split is needed.
+            if (!planarNeg && !planarPos && mNeg == mPos)
+            {
+                if (mNeg != null)
+                {
+                    var sm = mr.sharedMaterials;
+                    for (int i = 0; i < sm.Length; i++) sm[i] = mNeg;
+                    mr.sharedMaterials = sm;
+                }
+                return;
+            }
+
+            var split = InteriorWallMeshSplit.GetInteriorWallMesh(mf.sharedMesh, planarNeg, planarPos, out bool hasTrim);
+            if (split == null || split.subMeshCount < 2) return;
+            mf.sharedMesh = split;
+            mr.sharedMaterials = hasTrim ? new[] { mNeg, mPos, mTrim } : new[] { mNeg, mPos };
+        }
+
+        static void ApplyCornerPostMaterial(GameObject cornerGo, Material roomMat)
+        {
+            if (cornerGo == null || roomMat == null) return;
+            var mf = cornerGo.GetComponent<MeshFilter>();
+            var mr = cornerGo.GetComponent<MeshRenderer>();
+            if (mf == null || mr == null || mf.sharedMesh == null) return;
+
+            bool planar = InteriorWallMeshSplit.NeedsPlanarUV(roomMat);
+            var mesh = InteriorWallMeshSplit.GetCornerPostMesh(mf.sharedMesh, planar);
+            if (mesh != null && mesh != mf.sharedMesh) mf.sharedMesh = mesh;
+            mr.sharedMaterial = roomMat;
         }
     }
 }
