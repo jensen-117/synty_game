@@ -274,6 +274,11 @@ namespace SyntyGame.Editor.Procgen
             Fill(ref kit.floorFiller, "SM_Bld_House_InteriorWall_UpperFloorFiller_01");
             Fill(ref kit.windowBoard, "SM_Gen_Prop_Plank_01");
             Fill(ref kit.interiorWallCap, "SM_Bld_House_InteriorWall_Cap_01");
+            Fill(ref kit.roofFlat, "SM_Bld_House_Roof_Flat_01");
+            Fill(ref kit.roofFlatLip, "SM_Bld_House_Roof_FlatLip_01");
+            Fill(ref kit.roofFlatLipCorner, "SM_Bld_House_Roof_FlatLip_Corner_01");
+            Fill(ref kit.garageDoorWall, "SM_Bld_House_ExteriorWall_GarageDoor_01");
+            Fill(ref kit.garageFloor, "SM_Bld_House_Garage_Floor_01");
             // Floor materials: Town's own atlas variants. Replaces the overlay tiles an earlier version generated.
             bool Generated(Material m) => m != null && AssetDatabase.GetAssetPath(m).StartsWith("Assets/_Project/Materials/Floors");
             if (kit.bathroomFloor == null || kit.kitchenFloor == null || Generated(kit.bathroomFloor) || Generated(kit.kitchenFloor))

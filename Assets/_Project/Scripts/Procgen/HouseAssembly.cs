@@ -26,6 +26,7 @@ namespace SyntyGame.Procgen
         Deck, DeckEnd, DeckPost, DeckRail, DeckRailEnd, DeckRoof, DeckRoofEnd,
         UpperWall, UpperWindowWall, UpperCorner, Stairs, StairRailLeft, StairRailRight, LandingRail,
         FloorFiller, LandingRailShort, LandingRailEnd, RailPost, InteriorWallCap,
+        RoofFlat, RoofFlatLip, RoofFlatLipCorner, GarageDoorWall, GarageFloor,
     }
 
     [Serializable]
@@ -39,6 +40,8 @@ namespace SyntyGame.Procgen
         /// For floor tiles, roomA is the (int)RoomType of the room the tile is in.</summary>
         public int roomA, roomB;
         public bool frontDoor;
+        /// <summary>Stretch along the piece's local x / z (0 = 1): flat roof slabs and garage floors.</summary>
+        public float sx, sz;
 
         public override string ToString() => $"{kind} ({x:0.##}, {y:0.##}, {z:0.##}) yaw {yaw:0}";
     }
@@ -82,6 +85,7 @@ namespace SyntyGame.Procgen
 
             void Add(PieceKind k, float x, float y, float z, float yaw, CellEdge edge = default, int ra = -1, int rb = -1, bool front = false)
                 => list.Add(new Piece { kind = k, x = x, y = y, z = z, yaw = yaw, edge = edge, roomA = ra, roomB = rb, frontDoor = front });
+            bool sections = plan.roofs != null && plan.roofs.Count > 0;
 
             // Floors and ceilings: a tile's pivot is its +X/+Z corner.
             for (int x = 0; x < W; x++)
@@ -89,15 +93,26 @@ namespace SyntyGame.Procgen
                 {
                     if (!plan.Has(x, z)) continue;
                     float px = X0 + (x + 1) * Cell, pz = Z0 + (z + 1) * Cell;
-                    Add(PieceKind.Floor, px, fh, pz, 0f, default, TypeAt(plan, x, z));
+                    if (!plan.IsGarage(x, z)) Add(PieceKind.Floor, px, fh, pz, 0f, default, TypeAt(plan, x, z));
                     if (dims.ceilings && !InWell(x, z)) Add(PieceKind.Ceiling, px, fh, pz, 0f);
                 }
+
+            // Garage: one Garage_Floor_01 (a plane at local y -0.4 over x -5..0, z -5..0) stretched over each garage room.
+            foreach (var r in plan.rooms)
+                if (r.type == RoomType.Garage)
+                    list.Add(new Piece { kind = PieceKind.GarageFloor, x = X0 + r.x1 * Cell, y = fh + 0.4f, z = Z0 + r.z1 * Cell, sx = r.Width * Cell / 5f, sz = r.Depth * Cell / 5f, roomA = -1, roomB = -1 });
 
             // Outside walls.
             bool hasFront = plan.exteriorDoors.Count > 0;
             foreach (var e in plan.ExteriorEdges())
             {
                 OutsideFrame(e, X0, Z0, fh, out float px, out float pz, out float yaw);
+                if (plan.InGarageDoor(e, out bool rightCell))
+                {
+                    // ExteriorWall_GarageDoor_01 spans 5 m along local -X from the right cell's pivot.
+                    if (rightCell) Add(PieceKind.GarageDoorWall, px, fh, pz, yaw, e);
+                    continue;
+                }
                 bool isDoor = plan.exteriorDoors.Contains(e);
                 bool isWindow = !isDoor && plan.windows.Contains(e);
                 Add(isDoor ? PieceKind.DoorWall : isWindow ? PieceKind.WindowWall : PieceKind.Wall, px, fh, pz, yaw, e,
@@ -117,9 +132,9 @@ namespace SyntyGame.Procgen
                         float yaw = sw ? 0f : nw ? 90f : ne ? 180f : 270f;
                         Add(PieceKind.Corner, px, fh, pz, yaw);
                         if (two != null) Add(PieceKind.UpperCorner, px, fh + up, pz, yaw);
-                        Add(PieceKind.RoofHip, px, fh + up, pz, yaw);
+                        if (!sections) Add(PieceKind.RoofHip, px, fh + up, pz, yaw);
                     }
-                    else if (n == 3)
+                    else if (n == 3 && !sections)
                     {
                         // Empty quadrant (sx, sz) -> valley yaw and pivot offset (Town Demo: (+x,-z) = yaw 90, pivot 2.5 m to -z).
                         int sx = !ne || !se ? 1 : -1, sz = !ne || !nw ? 1 : -1;
@@ -135,7 +150,8 @@ namespace SyntyGame.Procgen
                 }
 
             // Hip roof gutters: every outside edge cell whose ends are both straight wall (corners and valleys cover the rest).
-            if (plan.mainDepth == 3 && W >= 4)
+            if (sections) SectionRoofs(plan, dims, X0, Z0, fh, up, list, Add);
+            else if (plan.mainDepth == 3 && W >= 4)
             {
                 foreach (var e in plan.ExteriorEdges())
                 {
@@ -243,6 +259,89 @@ namespace SyntyGame.Procgen
                 }
             }
             return list;
+        }
+
+        /// <summary>
+        /// Roofs for a plan made of sections. Hip: a standalone hip roof over the rectangle (corners, gutters, ridge), so where
+        /// it meets a flat section its eave overhangs the flat roof. Flat: one stretched Roof_Flat_01 slab over the
+        /// rectangle and its walls, a FlatLip on each outside edge and a FlatLip_Corner on each outside corner.
+        /// </summary>
+        static void SectionRoofs(FloorPlan plan, Dims dims, float X0, float Z0, float fh, float up, List<Piece> pieces, AddFn Add)
+        {
+            float y = fh + up;
+            foreach (var s in plan.roofs)
+            {
+                if (s.kind == RoofKind.Hip)
+                {
+                    // Corners: yaw from which quadrant of the vertex is roofed (same mapping as the outline corners).
+                    Add(PieceKind.RoofHip, X0 + s.x1 * Cell, y, Z0 + s.z1 * Cell, 0f);   // roofed to the SW
+                    Add(PieceKind.RoofHip, X0 + s.x1 * Cell, y, Z0 + s.z0 * Cell, 90f);  // NW
+                    Add(PieceKind.RoofHip, X0 + s.x0 * Cell, y, Z0 + s.z0 * Cell, 180f); // NE
+                    Add(PieceKind.RoofHip, X0 + s.x0 * Cell, y, Z0 + s.z1 * Cell, 270f); // SE
+                    for (int x = s.x0 + 1; x < s.x1 - 1; x++)
+                    {
+                        Gutter(new CellEdge(x, s.z1 - 1, Side.North));
+                        Gutter(new CellEdge(x, s.z0, Side.South));
+                    }
+                    for (int z = s.z0 + 1; z < s.z1 - 1; z++)
+                    {
+                        Gutter(new CellEdge(s.x1 - 1, z, Side.East));
+                        Gutter(new CellEdge(s.x0, z, Side.West));
+                    }
+                    float ry = y + dims.ridgeHeight;
+                    float rz0 = Z0 + (s.z0 + 1) * Cell, rz1 = rz0 + Cell;
+                    for (int x = s.x0 + 1; x <= s.x1 - 2; x++)
+                    {
+                        float x0 = X0 + x * Cell, x1 = x0 + Cell;
+                        if (x == s.x0 + 1) Add(PieceKind.RoofRidgeEnd, x1, ry, rz0, 0f);
+                        else if (x == s.x1 - 2) Add(PieceKind.RoofRidgeEnd, x0, ry, rz1, 180f);
+                        else Add(PieceKind.RoofRidgeMiddle, x1, ry, rz1, 0f);
+                    }
+                }
+                else
+                {
+                    // Slab: Roof_Flat_01 covers local x -2.5..0, z -2.3..0.2 at y 2.9..3.0. Stretch it over the section
+                    // plus 0.2 m each side (the outside walls), a centimetre low so the lip pieces win where they overlap.
+                    float wm = (s.x1 - s.x0) * Cell + 0.4f, dm = (s.z1 - s.z0) * Cell + 0.4f;
+                    float sx = wm / Cell, sz = dm / Cell;
+                    float zTop = Z0 + s.z1 * Cell + 0.2f;
+                    pieces.Add(new Piece { kind = PieceKind.RoofFlat, x = X0 + s.x1 * Cell + 0.2f, y = y - 0.01f, z = zTop - 0.2f * sz, sx = sx, sz = sz, roomA = -1, roomB = -1 });
+                    for (int x = s.x0; x < s.x1; x++)
+                        for (int z = s.z0; z < s.z1; z++)
+                            foreach (Side side in new[] { Side.North, Side.East, Side.South, Side.West })
+                            {
+                                var e = new CellEdge(x, z, side);
+                                if (!FloorPlan.IsExterior(plan, e)) continue;
+                                EdgeEnds(e, out int ax, out int az, out int bx, out int bz);
+                                if (Convex(plan, ax, az) || Convex(plan, bx, bz)) continue; // the corner piece covers it
+                                OutsideFrame(e, X0, Z0, y, out float px, out float pz, out float yaw);
+                                Add(PieceKind.RoofFlatLip, px, y, pz, yaw);
+                            }
+                    for (int vx = s.x0; vx <= s.x1; vx++)
+                        for (int vz = s.z0; vz <= s.z1; vz++)
+                        {
+                            if (!Convex(plan, vx, vz)) continue;
+                            bool ne = plan.Has(vx, vz), nw = plan.Has(vx - 1, vz), se = plan.Has(vx, vz - 1), sw = plan.Has(vx - 1, vz - 1);
+                            int cx = ne || se ? vx : vx - 1, cz = ne || nw ? vz : vz - 1;
+                            if (!s.Contains(cx, cz)) continue;
+                            float yaw = sw ? 0f : nw ? 90f : ne ? 180f : 270f;
+                            Add(PieceKind.RoofFlatLipCorner, X0 + vx * Cell, y, Z0 + vz * Cell, yaw);
+                        }
+                }
+            }
+
+            void Gutter(CellEdge e)
+            {
+                OutsideFrame(e, X0, Z0, y, out float px, out float pz, out float yaw);
+                Add(PieceKind.RoofGutter, px, y, pz, yaw);
+            }
+        }
+
+        /// <summary>True if exactly one of the four cells round the vertex is in the house (an outside corner).</summary>
+        static bool Convex(FloorPlan p, int vx, int vz)
+        {
+            int n = (p.Has(vx, vz) ? 1 : 0) + (p.Has(vx - 1, vz) ? 1 : 0) + (p.Has(vx, vz - 1) ? 1 : 0) + (p.Has(vx - 1, vz - 1) ? 1 : 0);
+            return n == 1;
         }
 
         delegate void AddFn(PieceKind k, float x, float y, float z, float yaw, CellEdge edge = default, int ra = -1, int rb = -1, bool front = false);

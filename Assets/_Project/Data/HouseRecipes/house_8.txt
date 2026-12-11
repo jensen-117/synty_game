@@ -1,0 +1,21 @@
+name: house_8
+# Traced from Documents/SyntyGame/Floorplans/house_8.png: single storey, open living/kitchen, bedroom wing,
+# 2-car garage out front. One character per 2.5 m cell (about 8 ft 2 in). Back row first, street side last.
+#   M master bedroom 16x13 ft    L living 25x19      K kitchen 14x17     B bathroom + closet
+#   P pantry   U utility   D den/office 13x12   F foyer 8x8   W WC   H mud room   G garage 22x23
+# The basement stair is dropped (no basements); the patio becomes the back door.
+grid:
+  MMLLLKK.
+  MMLLLKK.
+  BBLLLPU.
+  DDFWHGGG
+  DD...GGG
+  .....GGG
+rooms: M=Bedroom L=Living K=Kitchen B=Bathroom P=Pantry U=Utility D=Den F=Hall W=Bathroom H=MudRoom G=Garage
+doors: L-F F-D F-W L-H H-G L-M M-B L-K K-P K-U
+front: F
+back: L
+porch: F W H
+garagedoor: G
+roof: hip 0 0 7 3
+nowindows: P W

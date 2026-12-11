@@ -98,6 +98,13 @@ namespace SyntyGame.World
         [Tooltip("SM_Bld_House_Deck_Roof_01")] public GameObject deckRoof;
         [Tooltip("SM_Bld_House_Deck_Roof_End_01")] public GameObject deckRoofEnd;
 
+        [Header("Flat roofs and garages (houses built from recipes)")]
+        [Tooltip("SM_Bld_House_Roof_Flat_01, stretched over a whole flat-roofed section")] public GameObject roofFlat;
+        [Tooltip("SM_Bld_House_Roof_FlatLip_01, the raised edge on each outside wall of a flat roof")] public GameObject roofFlatLip;
+        [Tooltip("SM_Bld_House_Roof_FlatLip_Corner_01")] public GameObject roofFlatLipCorner;
+        [Tooltip("SM_Bld_House_ExteriorWall_GarageDoor_01, 5 m wide roll-up door")] public GameObject garageDoorWall;
+        [Tooltip("SM_Bld_House_Garage_Floor_01, 5 x 5 m slab, stretched to the garage")] public GameObject garageFloor;
+
         [Header("Shape")]
         [Tooltip("House width in 2.5 m cells, along the street. The roof needs at least 4.")]
         [Range(4, 8)] public int minWidthCells = 6;
@@ -154,7 +161,8 @@ namespace SyntyGame.World
 
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
         public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
-                                          railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null || interiorWallCap == null;
+                                          railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null || interiorWallCap == null ||
+                                          roofFlatLip == null || garageDoorWall == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 
