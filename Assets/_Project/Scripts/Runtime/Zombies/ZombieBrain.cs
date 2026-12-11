@@ -83,6 +83,12 @@ namespace SyntyGame.Zombies
         int corner;
         bool fast;
 
+        Horde horde, catchUp;
+        float catchUpUntil, hordeCheck;
+        /// <summary>The horde it's part of, or null.</summary>
+        public Horde Horde => horde;
+        public bool LeadsHorde => horde != null && horde.Leader == this;
+
         static int spawnCount;
         static readonly List<ZombieBrain> all = new List<ZombieBrain>();
         public static IReadOnlyList<ZombieBrain> All => all;
@@ -99,7 +105,7 @@ namespace SyntyGame.Zombies
         }
 
         void OnEnable() { all.Add(this); home = transform.position; Rest("start"); }
-        void OnDisable() => all.Remove(this);
+        void OnDisable() { all.Remove(this); if (horde != null) horde.Leave(this); }
 
         float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
         bool Night => WorldClock.Night;
@@ -109,12 +115,17 @@ namespace SyntyGame.Zombies
             float dt = Time.deltaTime;
             attackTimer -= dt; screamTimer -= dt; repathTimer -= dt; stateTimer -= dt;
             if (Current != State.Breach) lastLoudness = Mathf.Max(0f, lastLoudness - loudnessFade * dt); // a stale far noise stops drowning out fresh near ones
-            if (body.Dead) { Current = State.Idle; senses.Forget(); body.Move(new MotorCommand()); return; }
+            if (body.Dead)
+            {
+                if (horde != null) horde.Leave(this);
+                Current = State.Idle; senses.Forget(); body.Move(new MotorCommand()); return;
+            }
 
             faceTo = null;
             if (repathWhenFree && !body.Busy) { repathWhenFree = false; Repath(Goal, 0f); }
             if (repathAt > 0f && Time.time >= repathAt) { repathAt = 0f; Repath(Goal, 0f); }
             Think();
+            HordeUp(dt);
             Steer(dt);
         }
 
@@ -133,6 +144,7 @@ namespace SyntyGame.Zombies
                 }
                 else if (Current != State.Hunt)
                 {
+                    if (horde != null) { var h = horde; h.Leave(this); h.Alert(senses.LastSeen); } // the pack comes too
                     Current = State.Hunt;
                     Why = "saw someone";
                     repathTimer = 0f;
@@ -144,7 +156,28 @@ namespace SyntyGame.Zombies
             {
                 // A louder noise (or any noise while it isn't busy with one) draws it; hunting it keeps its prey.
                 bool idleish = Current == State.Idle || Current == State.Wander || Current == State.Search;
-                if (Current == State.Breach)
+                var howler = senses.HeardFrom is ZombieBody zb ? zb.GetComponent<ZombieBrain>() : null;
+                if (howler != null && horde != null && howler.horde == horde) { } // its own pack
+                else if (howler != null && howler.horde != null && horde == null && (idleish || Current == State.Investigate))
+                {
+                    // A horde howled: go and catch it up.
+                    catchUp = howler.horde;
+                    catchUpUntil = Time.time + Horde.Tuning.catchUpSeconds;
+                    Interested();
+                    GoTo(State.Investigate, howler.transform.position, true, "heard a horde howl");
+                }
+                else if (horde != null && !LeadsHorde)
+                {
+                    // In the pack: only something much louder pulls it out (the leader steers the pack).
+                    if (loud > lastLoudness * 1.5f && !(senses.HeardFrom is ZombieBody))
+                    {
+                        horde.Leave(this);
+                        lastLoudness = loud;
+                        Interested();
+                        GoTo(State.Investigate, Senses.GuessSpot(at, senses.HeardDistance, loud, rng.NextDouble(), rng.NextDouble()), Night || loud > 0.6f, "broke off from the horde");
+                    }
+                }
+                else if (Current == State.Breach)
                 {
                     // More noise from in there keeps it at it; something much louder elsewhere pulls it away.
                     if (senses.HeardFrom is ZombieBody) { } // its own banging, or others' at the same job
@@ -187,12 +220,32 @@ namespace SyntyGame.Zombies
                     break;
 
                 case State.Investigate:
+                    if (horde != null && !LeadsHorde)
+                    {
+                        if (senses.Target != null && senses.Awareness >= suspicious && senses.CanSee)
+                        {
+                            horde.Leave(this); // saw something: off on its own
+                            GoTo(State.Investigate, senses.LastSeen, Night, "saw something move");
+                            break;
+                        }
+                        KeepPlace();
+                        break;
+                    }
+                    if (catchUp != null && horde == null)
+                    {
+                        // Chasing a horde it heard: aim for its leader.
+                        var lead = catchUp.Leader;
+                        if (lead == null || Time.time > catchUpUntil || catchUp.Count == 0) catchUp = null;
+                        else if (repathTimer <= 0f) { Goal = lead.transform.position; Repath(Goal, 1f); }
+                    }
                     if (senses.Target != null && senses.Awareness >= suspicious && senses.CanSee)
                         Goal = senses.LastSeen; // something's there: head for it
                     if (body.Busy || repathWhenFree || repathAt > 0f) break; // climbing, just landed, or stepping through
                     if (Blocked() && GetPast(Goal)) break; // breaking in, or over a fence
                     if (Arrived(Goal, 1.5f) || Stuck() || (!pathComplete && corner >= path.Count))
                     {
+                        if (LeadsHorde) horde.Arrive(Goal);
+                        catchUp = null;
                         Current = State.Search;
                         Why = "looking around";
                         stateTimer = R(searchSeconds.x, searchSeconds.y) + Mathf.Max(0f, interestUntil - Time.time);
@@ -290,7 +343,7 @@ namespace SyntyGame.Zombies
             float bestScore = float.MaxValue;
             // Saw them through a window or a hole in a door: that's the way in.
             var seen = senses.SeenThrough;
-            if (Alive(seen) && Time.time - senses.LastSeenTime < 3f && !seen.SameSide(me, target)) best = seen;
+            if (Alive(seen) && Time.time - senses.LastSeenTime < 3f && !seen.SameSide(me, target) && !Crowded(seen)) best = seen;
             else
             {
                 foreach (var w in windows) Consider(w, me, target, false, ref best, ref bestScore);
@@ -315,11 +368,21 @@ namespace SyntyGame.Zombies
             return true;
         }
 
+        /// <summary>Already the most zombies that can get at it (the rest of a pack spreads to other ways in).</summary>
+        bool Crowded(IBreachable b)
+        {
+            int n = 0;
+            foreach (var z in all)
+                if (z != this && z.Current == State.Breach && ReferenceEquals(z.breach, b) && ++n >= Horde.Tuning.perBreach) return true;
+            return false;
+        }
+
         /// <summary>Scores a way in: the walk there and on to the target, plus the hits it still needs.</summary>
         void Consider(IBreachable b, Vector3 me, Vector3 target, bool door, ref IBreachable best, ref float bestScore)
         {
             if (!Alive(b)) return;
             if (door && b.Passable) return;                            // open or broken: just walk through
+            if (Crowded(b)) return;                                  // enough on that one: find another
             var c = b.Centre;
             if (c.y - me.y > 2.6f || c.y - me.y < -1f) return;      // not upstairs, not from a roof
             if (b.SameSide(me, target)) return;                      // has to lead from here to there
@@ -481,6 +544,9 @@ namespace SyntyGame.Zombies
                 }
             }
 
+            // A horde leader waits for stragglers.
+            if (LeadsHorde && horde.Lag > Horde.Tuning.waitLag) cmd.move *= 0.35f;
+
             // Pace: shamble about by day; hurry means chase by day and sprint at night (hunting at night = sprint).
             bool hurry = fast && (Current == State.Hunt || Current == State.Investigate || Current == State.Breach);
             cmd.walk = !hurry;
@@ -502,6 +568,101 @@ namespace SyntyGame.Zombies
         }
 
         /// <summary>A gentle push away from zombies standing too close, so a group spreads instead of stacking.</summary>
+        // ------------------------------------------------------------------ Hordes
+
+        /// <summary>
+        /// Every half second or so: zombies off on the same errand group up; idle ones join a horde passing close by;
+        /// one chasing a howl joins once it's caught up. The leader keeps the horde's books every frame.
+        /// </summary>
+        void HordeUp(float dt)
+        {
+            if (horde != null && Current != State.Investigate) horde.Leave(this); // hunting, breaking in, searching: on its own
+            if (LeadsHorde) horde.Tick();
+            hordeCheck -= dt;
+            if (hordeCheck > 0f || horde != null || body.Busy) return;
+            hordeCheck = R(0.4f, 0.7f);
+            var t = Horde.Tuning;
+            var me = transform.position;
+            bool idleish = Current == State.Idle || Current == State.Wander || Current == State.Search;
+            if (Current == State.Investigate)
+            {
+                if (catchUp != null && catchUp.Count > 0 && Horde.Near(me, t.joinRange) == catchUp) { catchUp.Join(this); catchUp = null; return; }
+                // Someone else off the same way? Join their horde, or make one.
+                foreach (var other in all)
+                {
+                    if (other == this || other.Current != State.Investigate || other.body.Dead) continue;
+                    if (!HordeRules.SameErrand(me, Goal, other.transform.position, other.Goal, t.joinRange, t.errandRange)) continue;
+                    if (other.horde != null) { if (other.horde.Join(this)) return; continue; }
+                    Horde.Form(other, this);
+                    return;
+                }
+            }
+            else if (idleish)
+            {
+                // A horde shambling past sweeps it up.
+                var h = Horde.Near(me, t.joinRange);
+                if (h != null && h.Leader != null && h.Leader.Current == State.Investigate) h.Join(this);
+            }
+        }
+
+        /// <summary>Keeps its place in the pack (a follower).</summary>
+        void KeepPlace()
+        {
+            if (Blocked() && GetPast(Goal)) return; // over the fence after the leader (or break in, and leave the pack)
+            var slot = horde.SlotFor(this);
+            if (Flat(slot - transform.position) > Horde.Tuning.dropOut)
+            {
+                horde.Leave(this); // fell too far behind: carry on alone
+                GoTo(State.Investigate, Goal, fast, "lost the horde");
+                return;
+            }
+            if (repathTimer <= 0f || Flat(slot - Goal) > 2f)
+            {
+                if (ZombieNav.Snap(slot, 1.5f, out var on)) slot = on;
+                Goal = slot;
+                Repath(slot, 0.75f);
+            }
+            var lead = horde.Leader;
+            fast = Flat(slot - transform.position) > 3f || (lead != null && lead.fast);
+        }
+
+        internal void SetHorde(Horde h) => horde = h;
+
+        /// <summary>Just joined a horde as a follower.</summary>
+        internal void FollowHorde()
+        {
+            catchUp = null;
+            breach = null;
+            repathAt = 0f;
+            Current = State.Investigate;
+            Interested();
+            Why = $"joined horde {horde.Id}";
+            repathTimer = 0f;
+        }
+
+        /// <summary>Now at the front: head for where the horde was going.</summary>
+        internal void LeadHorde(Vector3 destination, bool hurry = false)
+        {
+            GoTo(State.Investigate, destination, fast || hurry, horde != null ? $"leading horde {horde.Id}" : "carrying on");
+            Interested();
+        }
+
+        /// <summary>The horde got there: look around a spot near it, for longer the bigger the horde was.</summary>
+        internal void SearchAround(Vector3 at, float spread, int hordeSize)
+        {
+            var spot = ZombieNav.RandomPoint(at, spread, rng);
+            GoTo(State.Search, spot, false, "searching with the horde");
+            stateTimer = (R(searchSeconds.x, searchSeconds.y) + Mathf.Max(0f, interestUntil - Time.time)) * Mathf.Min(2f, 1f + hordeSize * 0.05f);
+        }
+
+        /// <summary>Lets out a howl (a scream other zombies hear). False if it can't right now.</summary>
+        internal bool Howl()
+        {
+            if (!body.Scream()) return false;
+            screamTimer = screamCooldown;
+            return true;
+        }
+
         Vector3 Separation()
         {
             var push = Vector3.zero;
