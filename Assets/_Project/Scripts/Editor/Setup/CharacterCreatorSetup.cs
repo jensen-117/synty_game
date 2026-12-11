@@ -293,6 +293,19 @@ namespace SyntyGame.Editor.Setup
             CapturePreset(driver, typeA, mascIdle, "survivor/cc_type_a.png",
                 new Vector3(0.45f, 1.08f, 2.75f), new Vector3(0f, 0.92f, 0f));
 
+            // Shot 1b: the creator's own Full Body camera (fitted to this survivor), as the player sees it.
+            var tt = UnityEngine.Object.FindFirstObjectByType<TurntableCamera>();
+            if (tt != null && TryGetBounds(new[] { driver.CurrentModel }, out var ttBounds))
+            {
+                var ttCam = tt.GetComponent<Camera>();
+                ttCam.aspect = (float)ShotWidth / ShotHeight;
+                tt.FitToBounds(ttBounds);
+                tt.ApplyFrameImmediate(CameraFrameMode.FullBody);
+                SampleIdleAndShoot(new[] { (driver.CurrentModel, mascIdle) }, "survivor/cc_live_fullbody.png",
+                    tt.transform.position, tt.transform.position + tt.transform.forward * 3f, fit: false);
+                ttCam.ResetAspect();
+            }
+
             // Shot 2: Type B Feminine — Long-sleeve hoodie, jeans, boots, daypack (front 3/4 + back 3/4 composite)
             var typeB = SurvivorAppearance.CreateDefault();
             typeB.body.bodyType = BodyType.TypeB_Feminine;
@@ -407,8 +420,16 @@ namespace SyntyGame.Editor.Setup
             }
         }
 
-        static void SampleIdleAndShoot((GameObject go, AnimationClip clip)[] items, string relativePng, Vector3 camPos, Vector3 lookAt)
+        internal static void SampleIdleAndShoot((GameObject go, AnimationClip clip)[] items, string relativePng, Vector3 camPos, Vector3 lookAt, bool fit = true)
         {
+            // Keep the given viewing direction but back off far enough that every survivor fits head to toe.
+            if (fit && TryGetBounds(items.Select(i => i.go), out var b))
+            {
+                Vector3 dir = (camPos - lookAt).normalized;
+                float dist = TurntableCamera.FitDistance(b, ShotFov, (float)ShotWidth / ShotHeight, 0.10f);
+                lookAt = b.center;
+                camPos = lookAt + dir * dist;
+            }
             AnimationMode.StartAnimationMode();
             try
             {
@@ -429,20 +450,39 @@ namespace SyntyGame.Editor.Setup
             }
         }
 
-        static void RenderStudioShot(string relativePng, Vector3 camPos, Vector3 lookAt)
+        const float ShotFov = 34f;
+        const int ShotWidth = 1280, ShotHeight = 720;
+
+        internal static bool TryGetBounds(IEnumerable<GameObject> gos, out Bounds bounds)
+        {
+            bounds = default;
+            bool any = false;
+            foreach (var go in gos)
+            {
+                if (go == null) continue;
+                foreach (var r in go.GetComponentsInChildren<Renderer>())
+                {
+                    if (!any) { bounds = r.bounds; any = true; }
+                    else bounds.Encapsulate(r.bounds);
+                }
+            }
+            return any;
+        }
+
+        internal static void RenderStudioShot(string relativePng, Vector3 camPos, Vector3 lookAt)
         {
             var camGo = new GameObject("__CCShotCam");
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.09f, 0.11f, 0.14f, 1f);
-            cam.fieldOfView = 34f;
+            cam.fieldOfView = ShotFov;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 60f;
             camGo.AddComponent<UniversalAdditionalCameraData>();
             camGo.transform.position = camPos;
             camGo.transform.LookAt(lookAt, Vector3.up);
 
-            const int w = 1280, h = 720;
+            const int w = ShotWidth, h = ShotHeight;
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             var prev = RenderTexture.active;
@@ -469,7 +509,7 @@ namespace SyntyGame.Editor.Setup
             }
         }
 
-        static AnimationClip LoadStandingIdle(string suffix)
+        internal static AnimationClip LoadStandingIdle(string suffix)
         {
             string path = $"{SurvivorSetup.ClipFolder}/BaseLocomotion/{suffix}/A_MOD_BL_Idle_Standing_{suffix}.fbx";
             return SurvivorSetup.LoadClip(path);
