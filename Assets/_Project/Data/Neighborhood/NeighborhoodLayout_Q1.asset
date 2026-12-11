@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f28bc9c2d9a4e568d95f1394f437022, type: 3}
   m_Name: NeighborhoodLayout_Q1
   m_EditorClassIdentifier: SyntyGame.Runtime::SyntyGame.World.NeighborhoodLayoutAsset
-  seed: 12345
-  houseVariantCount: 12
+  seed: 1428885506
+  houseVariantCount: 11
   settings:
     gridSize: 2.5
     sideStreetCount: 3
@@ -23,8 +23,8 @@ MonoBehaviour:
     endLotSize: 40
     sideCorridorWidth: 20
     sideRoadWidth: 10
-    mainCorridorWidth: 20
-    mainRoadWidth: 10
+    mainCorridorWidth: 25
+    mainRoadWidth: 15
     setback: 7.5
     includeCulDeSac: 1
     culDeSacStreet: -1
@@ -36,13 +36,19 @@ MonoBehaviour:
     shedChance: 0.6
     backYardMargin: 10
     garageDepthFromBack: 12.5
+    garageChance: 0.5
+    houseSideClearance: 0.5
+    sidewalkTileSize: 5
+    lampsOnMainStreet: 1
+    mainStreetLampSpacing: 30
+    lampKerbOffset: 0.6
   layout:
-    seed: 12345
+    seed: 1428885506
     culDeSacStreet: 0
     bounds:
       xMin: 0
       zMin: 0
-      xMax: 135
+      xMax: 140
       zMax: 300
     roads:
     - kind: 0
@@ -50,7 +56,7 @@ MonoBehaviour:
       rect:
         xMin: 120
         zMin: 0
-        xMax: 130
+        xMax: 135
         zMax: 300
     - kind: 1
       streetIndex: 0
@@ -102,27 +108,35 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 0
-      drivewayOnLowU: 0
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 7
+      drivewayOnLowU: 1
       hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
-        x: 100.5
+        x: 104.5
         z: 32.5
       houseZone:
-        xMin: 91
+        xMin: 94.5
         zMin: 10
-        xMax: 110
+        xMax: 114.5
         zMax: 32.5
       driveway:
-        xMin: 111
+        xMin: 91
         zMin: 25
-        xMax: 114
+        xMax: 94
         zMax: 45
+      drivewayInLot:
+        xMin: 91
+        zMin: 25
+        xMax: 94
+        zMax: 40
       garageFrontAnchor:
-        x: 112.5
+        x: 92.5
         z: 12.5
       shedPosition:
-        x: 93
+        x: 112
         z: 3
     - id: 1
       kind: 0
@@ -145,22 +159,30 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 9
+      setback: 12.5
+      lawnStart: 10
+      houseVariant: 2
       drivewayOnLowU: 0
       hasShed: 1
+      hasGarage: 1
       houseFrontAnchor:
         x: 75.5
-        z: 32.5
+        z: 27.5
       houseZone:
-        xMin: 66
+        xMin: 65.5
         zMin: 10
-        xMax: 85
-        zMax: 32.5
+        xMax: 85.5
+        zMax: 27.5
       driveway:
         xMin: 86
-        zMin: 25
+        zMin: 12.5
         xMax: 89
         zMax: 45
+      drivewayInLot:
+        xMin: 86
+        zMin: 12.5
+        xMax: 89
+        zMax: 40
       garageFrontAnchor:
         x: 87.5
         z: 12.5
@@ -188,22 +210,30 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 8
+      setback: 12.5
+      lawnStart: 10
+      houseVariant: 0
       drivewayOnLowU: 1
       hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
         x: 54.5
-        z: 32.5
+        z: 27.5
       houseZone:
-        xMin: 45
+        xMin: 44.5
         zMin: 10
-        xMax: 64
-        zMax: 32.5
+        xMax: 64.5
+        zMax: 27.5
       driveway:
         xMin: 41
-        zMin: 25
+        zMin: 20
         xMax: 44
         zMax: 45
+      drivewayInLot:
+        xMin: 41
+        zMin: 20
+        xMax: 44
+        zMax: 30
       garageFrontAnchor:
         x: 42.5
         z: 12.5
@@ -231,27 +261,35 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 2
-      drivewayOnLowU: 1
-      hasShed: 1
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 1
+      drivewayOnLowU: 0
+      hasShed: 0
+      hasGarage: 0
       houseFrontAnchor:
-        x: 104.5
+        x: 100.5
         z: 67.5
       houseZone:
-        xMin: 95
+        xMin: 90.5
         zMin: 67.5
-        xMax: 114
+        xMax: 110.5
         zMax: 90
       driveway:
-        xMin: 91
+        xMin: 111
         zMin: 55
-        xMax: 94
+        xMax: 114
+        zMax: 75
+      drivewayInLot:
+        xMin: 111
+        zMin: 60
+        xMax: 114
         zMax: 75
       garageFrontAnchor:
-        x: 92.5
+        x: 112.5
         z: 87.5
       shedPosition:
-        x: 112
+        x: 93
         z: 97
     - id: 4
       kind: 0
@@ -274,27 +312,35 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 0
-      drivewayOnLowU: 1
-      hasShed: 0
+      setback: 12.5
+      lawnStart: 10
+      houseVariant: 5
+      drivewayOnLowU: 0
+      hasShed: 1
+      hasGarage: 1
       houseFrontAnchor:
-        x: 79.5
-        z: 67.5
+        x: 75.5
+        z: 72.5
       houseZone:
-        xMin: 70
-        zMin: 67.5
-        xMax: 89
+        xMin: 65.5
+        zMin: 72.5
+        xMax: 85.5
         zMax: 90
       driveway:
-        xMin: 66
+        xMin: 86
         zMin: 55
-        xMax: 69
-        zMax: 75
+        xMax: 89
+        zMax: 87.5
+      drivewayInLot:
+        xMin: 86
+        zMin: 60
+        xMax: 89
+        zMax: 87.5
       garageFrontAnchor:
-        x: 67.5
+        x: 87.5
         z: 87.5
       shedPosition:
-        x: 87
+        x: 68
         z: 97
     - id: 5
       kind: 0
@@ -317,22 +363,30 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 2
+      setback: 12.5
+      lawnStart: 10
+      houseVariant: 8
       drivewayOnLowU: 0
-      hasShed: 0
+      hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
         x: 50.5
-        z: 67.5
+        z: 72.5
       houseZone:
-        xMin: 41
-        zMin: 67.5
-        xMax: 60
+        xMin: 40.5
+        zMin: 72.5
+        xMax: 60.5
         zMax: 90
       driveway:
         xMin: 61
         zMin: 55
         xMax: 64
-        zMax: 75
+        zMax: 80
+      drivewayInLot:
+        xMin: 61
+        zMin: 70
+        xMax: 64
+        zMax: 80
       garageFrontAnchor:
         x: 62.5
         z: 87.5
@@ -360,28 +414,36 @@ MonoBehaviour:
         z: 0
       width: 40
       depth: 40
-      houseVariant: 4
-      drivewayOnLowU: 1
+      setback: 7.5
+      lawnStart: 5
+      houseVariant: 2
+      drivewayOnLowU: 0
       hasShed: 1
+      hasGarage: 1
       houseFrontAnchor:
         x: 32.5
-        z: 54.5
+        z: 45.5
       houseZone:
         xMin: 10
-        zMin: 40
+        zMin: 30.5
         xMax: 32.5
-        zMax: 69
+        zMax: 60.5
       driveway:
-        xMin: 25
-        zMin: 36
+        xMin: 12.5
+        zMin: 61
         xMax: 40
-        zMax: 39
+        zMax: 64
+      drivewayInLot:
+        xMin: 12.5
+        zMin: 61
+        xMax: 35
+        zMax: 64
       garageFrontAnchor:
         x: 12.5
-        z: 37.5
+        z: 62.5
       shedPosition:
         x: 3
-        z: 67
+        z: 33
     - id: 7
       kind: 0
       streetIndex: 1
@@ -403,22 +465,30 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 4
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 3
       drivewayOnLowU: 0
       hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
         x: 100.5
         z: 132.5
       houseZone:
-        xMin: 91
+        xMin: 90.5
         zMin: 110
-        xMax: 110
+        xMax: 110.5
         zMax: 132.5
       driveway:
         xMin: 111
         zMin: 125
         xMax: 114
         zMax: 145
+      drivewayInLot:
+        xMin: 111
+        zMin: 125
+        xMax: 114
+        zMax: 140
       garageFrontAnchor:
         x: 112.5
         z: 112.5
@@ -446,22 +516,30 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 7
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 9
       drivewayOnLowU: 0
-      hasShed: 0
+      hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
         x: 75.5
         z: 132.5
       houseZone:
-        xMin: 66
+        xMin: 65.5
         zMin: 110
-        xMax: 85
+        xMax: 85.5
         zMax: 132.5
       driveway:
         xMin: 86
         zMin: 125
         xMax: 89
         zMax: 145
+      drivewayInLot:
+        xMin: 86
+        zMin: 125
+        xMax: 89
+        zMax: 140
       garageFrontAnchor:
         x: 87.5
         z: 112.5
@@ -489,22 +567,30 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 4
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 10
       drivewayOnLowU: 1
-      hasShed: 0
+      hasShed: 1
+      hasGarage: 1
       houseFrontAnchor:
         x: 54.5
         z: 132.5
       houseZone:
-        xMin: 45
+        xMin: 44.5
         zMin: 110
-        xMax: 64
+        xMax: 64.5
         zMax: 132.5
       driveway:
         xMin: 41
-        zMin: 125
+        zMin: 112.5
         xMax: 44
         zMax: 145
+      drivewayInLot:
+        xMin: 41
+        zMin: 112.5
+        xMax: 44
+        zMax: 140
       garageFrontAnchor:
         x: 42.5
         z: 112.5
@@ -532,20 +618,28 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 2
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 1
       drivewayOnLowU: 0
       hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
         x: 100.5
         z: 167.5
       houseZone:
-        xMin: 91
+        xMin: 90.5
         zMin: 167.5
-        xMax: 110
+        xMax: 110.5
         zMax: 190
       driveway:
         xMin: 111
         zMin: 155
+        xMax: 114
+        zMax: 175
+      drivewayInLot:
+        xMin: 111
+        zMin: 160
         xMax: 114
         zMax: 175
       garageFrontAnchor:
@@ -575,20 +669,28 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 3
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 9
       drivewayOnLowU: 0
       hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
         x: 75.5
         z: 167.5
       houseZone:
-        xMin: 66
+        xMin: 65.5
         zMin: 167.5
-        xMax: 85
+        xMax: 85.5
         zMax: 190
       driveway:
         xMin: 86
         zMin: 155
+        xMax: 89
+        zMax: 175
+      drivewayInLot:
+        xMin: 86
+        zMin: 160
         xMax: 89
         zMax: 175
       garageFrontAnchor:
@@ -618,22 +720,30 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
+      setback: 7.5
+      lawnStart: 0
       houseVariant: 5
       drivewayOnLowU: 1
-      hasShed: 1
+      hasShed: 0
+      hasGarage: 1
       houseFrontAnchor:
         x: 54.5
         z: 167.5
       houseZone:
-        xMin: 45
+        xMin: 44.5
         zMin: 167.5
-        xMax: 64
+        xMax: 64.5
         zMax: 190
       driveway:
         xMin: 41
         zMin: 155
         xMax: 44
-        zMax: 175
+        zMax: 187.5
+      drivewayInLot:
+        xMin: 41
+        zMin: 160
+        xMax: 44
+        zMax: 187.5
       garageFrontAnchor:
         x: 42.5
         z: 187.5
@@ -661,18 +771,26 @@ MonoBehaviour:
         z: 0
       width: 40
       depth: 40
-      houseVariant: 8
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 6
       drivewayOnLowU: 1
-      hasShed: 1
+      hasShed: 0
+      hasGarage: 0
       houseFrontAnchor:
         x: 32.5
         z: 159.5
       houseZone:
         xMin: 10
-        zMin: 150
+        zMin: 149.5
         xMax: 32.5
-        zMax: 169
+        zMax: 169.5
       driveway:
+        xMin: 25
+        zMin: 146
+        xMax: 40
+        zMax: 149
+      drivewayInLot:
         xMin: 25
         zMin: 146
         xMax: 40
@@ -704,27 +822,35 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 3
-      drivewayOnLowU: 0
-      hasShed: 1
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 2
+      drivewayOnLowU: 1
+      hasShed: 0
+      hasGarage: 1
       houseFrontAnchor:
-        x: 100.5
+        x: 104.5
         z: 232.5
       houseZone:
-        xMin: 91
+        xMin: 94.5
         zMin: 210
-        xMax: 110
+        xMax: 114.5
         zMax: 232.5
       driveway:
-        xMin: 111
-        zMin: 225
-        xMax: 114
+        xMin: 91
+        zMin: 212.5
+        xMax: 94
         zMax: 245
+      drivewayInLot:
+        xMin: 91
+        zMin: 212.5
+        xMax: 94
+        zMax: 240
       garageFrontAnchor:
-        x: 112.5
+        x: 92.5
         z: 212.5
       shedPosition:
-        x: 93
+        x: 112
         z: 203
     - id: 15
       kind: 0
@@ -747,22 +873,30 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
-      houseVariant: 4
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 1
       drivewayOnLowU: 0
-      hasShed: 1
+      hasShed: 0
+      hasGarage: 0
       houseFrontAnchor:
         x: 75.5
         z: 232.5
       houseZone:
-        xMin: 66
+        xMin: 65.5
         zMin: 210
-        xMax: 85
+        xMax: 85.5
         zMax: 232.5
       driveway:
         xMin: 86
         zMin: 225
         xMax: 89
         zMax: 245
+      drivewayInLot:
+        xMin: 86
+        zMin: 225
+        xMax: 89
+        zMax: 240
       garageFrontAnchor:
         x: 87.5
         z: 212.5
@@ -790,27 +924,35 @@ MonoBehaviour:
         z: -1
       width: 25
       depth: 40
+      setback: 7.5
+      lawnStart: 0
       houseVariant: 10
-      drivewayOnLowU: 0
-      hasShed: 0
+      drivewayOnLowU: 1
+      hasShed: 1
+      hasGarage: 0
       houseFrontAnchor:
-        x: 50.5
+        x: 54.5
         z: 232.5
       houseZone:
-        xMin: 41
+        xMin: 44.5
         zMin: 210
-        xMax: 60
+        xMax: 64.5
         zMax: 232.5
       driveway:
-        xMin: 61
+        xMin: 41
         zMin: 225
-        xMax: 64
+        xMax: 44
         zMax: 245
+      drivewayInLot:
+        xMin: 41
+        zMin: 225
+        xMax: 44
+        zMax: 240
       garageFrontAnchor:
-        x: 62.5
+        x: 42.5
         z: 212.5
       shedPosition:
-        x: 43
+        x: 62
         z: 203
     - id: 17
       kind: 0
@@ -833,27 +975,35 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 5
-      drivewayOnLowU: 1
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 4
+      drivewayOnLowU: 0
       hasShed: 1
+      hasGarage: 1
       houseFrontAnchor:
-        x: 104.5
+        x: 100.5
         z: 267.5
       houseZone:
-        xMin: 95
+        xMin: 90.5
         zMin: 267.5
-        xMax: 114
+        xMax: 110.5
         zMax: 290
       driveway:
-        xMin: 91
+        xMin: 111
         zMin: 255
-        xMax: 94
-        zMax: 275
+        xMax: 114
+        zMax: 287.5
+      drivewayInLot:
+        xMin: 111
+        zMin: 260
+        xMax: 114
+        zMax: 287.5
       garageFrontAnchor:
-        x: 92.5
+        x: 112.5
         z: 287.5
       shedPosition:
-        x: 112
+        x: 93
         z: 297
     - id: 18
       kind: 0
@@ -876,22 +1026,30 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 6
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 5
       drivewayOnLowU: 0
-      hasShed: 1
+      hasShed: 0
+      hasGarage: 1
       houseFrontAnchor:
         x: 75.5
         z: 267.5
       houseZone:
-        xMin: 66
+        xMin: 65.5
         zMin: 267.5
-        xMax: 85
+        xMax: 85.5
         zMax: 290
       driveway:
         xMin: 86
         zMin: 255
         xMax: 89
-        zMax: 275
+        zMax: 287.5
+      drivewayInLot:
+        xMin: 86
+        zMin: 260
+        xMax: 89
+        zMax: 287.5
       garageFrontAnchor:
         x: 87.5
         z: 287.5
@@ -919,20 +1077,28 @@ MonoBehaviour:
         z: 1
       width: 25
       depth: 40
-      houseVariant: 11
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 0
       drivewayOnLowU: 1
-      hasShed: 1
+      hasShed: 0
+      hasGarage: 0
       houseFrontAnchor:
         x: 54.5
         z: 267.5
       houseZone:
-        xMin: 45
+        xMin: 44.5
         zMin: 267.5
-        xMax: 64
+        xMax: 64.5
         zMax: 290
       driveway:
         xMin: 41
         zMin: 255
+        xMax: 44
+        zMax: 275
+      drivewayInLot:
+        xMin: 41
+        zMin: 260
         xMax: 44
         zMax: 275
       garageFrontAnchor:
@@ -962,19 +1128,27 @@ MonoBehaviour:
         z: 0
       width: 40
       depth: 40
-      houseVariant: 5
+      setback: 7.5
+      lawnStart: 0
+      houseVariant: 4
       drivewayOnLowU: 1
-      hasShed: 1
+      hasShed: 0
+      hasGarage: 1
       houseFrontAnchor:
         x: 32.5
         z: 259.5
       houseZone:
         xMin: 10
-        zMin: 250
+        zMin: 249.5
         xMax: 32.5
-        zMax: 269
+        zMax: 269.5
       driveway:
-        xMin: 25
+        xMin: 12.5
+        zMin: 246
+        xMax: 40
+        zMax: 249
+      drivewayInLot:
+        xMin: 12.5
         zMin: 246
         xMax: 40
         zMax: 249
@@ -1014,245 +1188,1600 @@ MonoBehaviour:
         z: 0
       b:
         x: 65
+        z: 27.5
+    - a:
+        x: 90
+        z: 0
+      b:
+        x: 90
+        z: 27.5
+    - a:
+        x: 40
+        z: 0
+      b:
+        x: 65
+        z: 0
+    - a:
+        x: 40
+        z: 0
+      b:
+        x: 40
+        z: 27.5
+    - a:
+        x: 90
+        z: 100
+      b:
+        x: 115
+        z: 100
+    - a:
+        x: 90
+        z: 67.5
+      b:
+        x: 90
+        z: 100
+    - a:
+        x: 115
+        z: 67.5
+      b:
+        x: 115
+        z: 100
+    - a:
+        x: 65
+        z: 100
+      b:
+        x: 90
+        z: 100
+    - a:
+        x: 65
+        z: 72.5
+      b:
+        x: 65
+        z: 100
+    - a:
+        x: 90
+        z: 72.5
+      b:
+        x: 90
+        z: 100
+    - a:
+        x: 40
+        z: 100
+      b:
+        x: 65
+        z: 100
+    - a:
+        x: 40
+        z: 72.5
+      b:
+        x: 40
+        z: 100
+    - a:
+        x: 0
+        z: 30
+      b:
+        x: 0
+        z: 70
+    - a:
+        x: 0
+        z: 30
+      b:
+        x: 32.5
+        z: 30
+    - a:
+        x: 0
+        z: 70
+      b:
+        x: 32.5
+        z: 70
+    - a:
+        x: 90
+        z: 100
+      b:
+        x: 90
+        z: 132.5
+    - a:
+        x: 115
+        z: 100
+      b:
+        x: 115
+        z: 132.5
+    - a:
+        x: 65
+        z: 100
+      b:
+        x: 65
+        z: 132.5
+    - a:
+        x: 40
+        z: 100
+      b:
+        x: 40
+        z: 132.5
+    - a:
+        x: 90
+        z: 200
+      b:
+        x: 115
+        z: 200
+    - a:
+        x: 90
+        z: 167.5
+      b:
+        x: 90
+        z: 200
+    - a:
+        x: 115
+        z: 167.5
+      b:
+        x: 115
+        z: 200
+    - a:
+        x: 65
+        z: 200
+      b:
+        x: 90
+        z: 200
+    - a:
+        x: 65
+        z: 167.5
+      b:
+        x: 65
+        z: 200
+    - a:
+        x: 40
+        z: 200
+      b:
+        x: 65
+        z: 200
+    - a:
+        x: 40
+        z: 167.5
+      b:
+        x: 40
+        z: 200
+    - a:
+        x: 0
+        z: 130
+      b:
+        x: 0
+        z: 170
+    - a:
+        x: 0
+        z: 130
+      b:
+        x: 32.5
+        z: 130
+    - a:
+        x: 0
+        z: 170
+      b:
+        x: 32.5
+        z: 170
+    - a:
+        x: 90
+        z: 200
+      b:
+        x: 90
+        z: 232.5
+    - a:
+        x: 115
+        z: 200
+      b:
+        x: 115
+        z: 232.5
+    - a:
+        x: 65
+        z: 200
+      b:
+        x: 65
+        z: 232.5
+    - a:
+        x: 40
+        z: 200
+      b:
+        x: 40
+        z: 232.5
+    - a:
+        x: 90
+        z: 300
+      b:
+        x: 115
+        z: 300
+    - a:
+        x: 90
+        z: 267.5
+      b:
+        x: 90
+        z: 300
+    - a:
+        x: 115
+        z: 267.5
+      b:
+        x: 115
+        z: 300
+    - a:
+        x: 65
+        z: 300
+      b:
+        x: 90
+        z: 300
+    - a:
+        x: 65
+        z: 267.5
+      b:
+        x: 65
+        z: 300
+    - a:
+        x: 40
+        z: 300
+      b:
+        x: 65
+        z: 300
+    - a:
+        x: 40
+        z: 267.5
+      b:
+        x: 40
+        z: 300
+    - a:
+        x: 0
+        z: 230
+      b:
+        x: 0
+        z: 270
+    - a:
+        x: 0
+        z: 230
+      b:
+        x: 32.5
+        z: 230
+    - a:
+        x: 0
+        z: 270
+      b:
+        x: 32.5
+        z: 270
+    sidewalks:
+    - center:
+        x: 72.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 77.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 82.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 87.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 92.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 97.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 102.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 107.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 112.5
+        z: 57.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 72.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 77.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 82.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 87.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 92.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 97.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 102.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 107.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 112.5
+        z: 42.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 42.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 47.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 52.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 57.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 62.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 67.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 72.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 77.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 82.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 87.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 92.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 97.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 102.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 107.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 112.5
+        z: 157.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 42.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 47.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 52.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 57.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 62.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 67.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 72.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 77.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 82.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 87.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 92.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 97.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 102.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 107.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 112.5
+        z: 142.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 42.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 47.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 52.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 57.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 62.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 67.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 72.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 77.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 82.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 87.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 92.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 97.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 102.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 107.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 112.5
+        z: 257.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 42.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 47.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 52.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 57.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 62.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 67.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 72.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 77.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 82.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 87.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 92.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 97.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 102.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 107.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 112.5
+        z: 242.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 42.5
+        z: 67.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 47.5
+        z: 67.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 52.5
+        z: 67.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 57.5
+        z: 67.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 62.5
+        z: 67.5
+      size: 5
+      roadSide: 2
+      kind: 1
+    - center:
+        x: 67.5
+        z: 67.5
+      size: 5
+      roadSide: 2
+      kind: 0
+    - center:
+        x: 42.5
         z: 32.5
-    - a:
-        x: 40
-        z: 0
-      b:
-        x: 65
-        z: 0
-    - a:
-        x: 40
-        z: 0
-      b:
-        x: 40
+      size: 5
+      roadSide: 0
+      kind: 1
+    - center:
+        x: 47.5
         z: 32.5
-    - a:
-        x: 90
-        z: 100
-      b:
-        x: 115
-        z: 100
-    - a:
-        x: 90
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 52.5
+        z: 32.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 57.5
+        z: 32.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 62.5
+        z: 32.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 67.5
+        z: 32.5
+      size: 5
+      roadSide: 0
+      kind: 0
+    - center:
+        x: 37.5
+        z: 37.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 37.5
+        z: 42.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 37.5
+        z: 47.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 37.5
+        z: 52.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 37.5
+        z: 57.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 37.5
+        z: 62.5
+      size: 5
+      roadSide: 1
+      kind: 1
+    - center:
+        x: 117.5
+        z: 2.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 7.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 12.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 17.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 22.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 27.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 32.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 37.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 42.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 57.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 62.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
         z: 67.5
-      b:
-        x: 90
-        z: 100
-    - a:
-        x: 115
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 72.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 77.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 82.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 87.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 92.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 97.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 102.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 107.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 112.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 117.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 122.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 127.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 132.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 137.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 142.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 157.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 162.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 167.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 172.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 177.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 182.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 187.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 192.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 197.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 202.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 207.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 212.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 217.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 222.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 227.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 232.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 237.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 242.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 257.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 262.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 267.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 272.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 277.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 282.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 287.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 292.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 117.5
+        z: 297.5
+      size: 5
+      roadSide: 1
+      kind: 0
+    - center:
+        x: 137.5
+        z: 2.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 7.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 12.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 17.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 22.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 27.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 32.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 37.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 42.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 47.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 52.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 57.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 62.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
         z: 67.5
-      b:
-        x: 115
-        z: 100
-    - a:
-        x: 65
-        z: 100
-      b:
-        x: 90
-        z: 100
-    - a:
-        x: 65
-        z: 67.5
-      b:
-        x: 65
-        z: 100
-    - a:
-        x: 40
-        z: 100
-      b:
-        x: 65
-        z: 100
-    - a:
-        x: 40
-        z: 67.5
-      b:
-        x: 40
-        z: 100
-    - a:
-        x: 0
-        z: 30
-      b:
-        x: 0
-        z: 70
-    - a:
-        x: 0
-        z: 30
-      b:
-        x: 32.5
-        z: 30
-    - a:
-        x: 0
-        z: 70
-      b:
-        x: 32.5
-        z: 70
-    - a:
-        x: 90
-        z: 100
-      b:
-        x: 90
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 72.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 77.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 82.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 87.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 92.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 97.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 102.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 107.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 112.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 117.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 122.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 127.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
         z: 132.5
-    - a:
-        x: 115
-        z: 100
-      b:
-        x: 115
-        z: 132.5
-    - a:
-        x: 65
-        z: 100
-      b:
-        x: 65
-        z: 132.5
-    - a:
-        x: 40
-        z: 100
-      b:
-        x: 40
-        z: 132.5
-    - a:
-        x: 90
-        z: 200
-      b:
-        x: 115
-        z: 200
-    - a:
-        x: 90
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 137.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 142.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 147.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 152.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 157.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 162.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
         z: 167.5
-      b:
-        x: 90
-        z: 200
-    - a:
-        x: 115
-        z: 167.5
-      b:
-        x: 115
-        z: 200
-    - a:
-        x: 65
-        z: 200
-      b:
-        x: 90
-        z: 200
-    - a:
-        x: 65
-        z: 167.5
-      b:
-        x: 65
-        z: 200
-    - a:
-        x: 40
-        z: 200
-      b:
-        x: 65
-        z: 200
-    - a:
-        x: 40
-        z: 167.5
-      b:
-        x: 40
-        z: 200
-    - a:
-        x: 0
-        z: 130
-      b:
-        x: 0
-        z: 170
-    - a:
-        x: 0
-        z: 130
-      b:
-        x: 32.5
-        z: 130
-    - a:
-        x: 0
-        z: 170
-      b:
-        x: 32.5
-        z: 170
-    - a:
-        x: 90
-        z: 200
-      b:
-        x: 90
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 172.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 177.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 182.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 187.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 192.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 197.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 202.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 207.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 212.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 217.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 222.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 227.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
         z: 232.5
-    - a:
-        x: 115
-        z: 200
-      b:
-        x: 115
-        z: 232.5
-    - a:
-        x: 65
-        z: 200
-      b:
-        x: 65
-        z: 232.5
-    - a:
-        x: 40
-        z: 200
-      b:
-        x: 40
-        z: 232.5
-    - a:
-        x: 90
-        z: 300
-      b:
-        x: 115
-        z: 300
-    - a:
-        x: 90
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 237.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 242.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 247.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 252.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 257.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 262.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
         z: 267.5
-      b:
-        x: 90
-        z: 300
-    - a:
-        x: 115
-        z: 267.5
-      b:
-        x: 115
-        z: 300
-    - a:
-        x: 65
-        z: 300
-      b:
-        x: 90
-        z: 300
-    - a:
-        x: 65
-        z: 267.5
-      b:
-        x: 65
-        z: 300
-    - a:
-        x: 40
-        z: 300
-      b:
-        x: 65
-        z: 300
-    - a:
-        x: 40
-        z: 267.5
-      b:
-        x: 40
-        z: 300
-    - a:
-        x: 0
-        z: 230
-      b:
-        x: 0
-        z: 270
-    - a:
-        x: 0
-        z: 230
-      b:
-        x: 32.5
-        z: 230
-    - a:
-        x: 0
-        z: 270
-      b:
-        x: 32.5
-        z: 270
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 272.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 277.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 282.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 287.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 292.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    - center:
+        x: 137.5
+        z: 297.5
+      size: 5
+      roadSide: 3
+      kind: 0
+    lamps:
+    - position:
+        x: 75
+        z: 44.4
+      roadSide: 0
+      lotId: 1
+    - position:
+        x: 100
+        z: 55.6
+      roadSide: 2
+      lotId: 3
+    - position:
+        x: 75
+        z: 144.4
+      roadSide: 0
+      lotId: 8
+    - position:
+        x: 100
+        z: 155.6
+      roadSide: 2
+      lotId: 10
+    - position:
+        x: 55
+        z: 155.6
+      roadSide: 2
+      lotId: 12
+    - position:
+        x: 75
+        z: 244.4
+      roadSide: 0
+      lotId: 15
+    - position:
+        x: 100
+        z: 255.6
+      roadSide: 2
+      lotId: 17
+    - position:
+        x: 55
+        z: 255.6
+      roadSide: 2
+      lotId: 19
+    - position:
+        x: 119.4
+        z: 15
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 75
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 105
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 135
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 165
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 195
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 225
+      roadSide: 1
+      lotId: -1
+    - position:
+        x: 119.4
+        z: 285
+      roadSide: 1
+      lotId: -1
     warnings: []
+  settingsVersion: 2
