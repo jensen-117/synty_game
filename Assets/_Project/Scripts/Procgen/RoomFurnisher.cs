@@ -214,7 +214,10 @@ namespace SyntyGame.Procgen
             const float CeilingHeight = 2.95f;
 
             // Every room (including halls & mudrooms) gets a ceiling light or fan + window dressings.
-            PlaceCeilingFixture(r, bounds, y + CeilingHeight, NextSeed(), rng, outList);
+            // A flat wing's ceiling beside a hip roof sits lower (HouseAssembly.FlatCeilingDrop): hang the fixture from it.
+            int fcx = (int)Math.Floor((midX - X0) / Cell), fcz = (int)Math.Floor((midZ - Z0) / Cell);
+            float ceilingDrop = two == null && HouseAssembly.UnderFlatNextToHip(plan, fcx, fcz) ? HouseAssembly.FlatCeilingDrop : 0f;
+            PlaceCeilingFixture(r, bounds, y + CeilingHeight - ceilingDrop, NextSeed(), rng, outList);
             PlaceWindowDressings(plan, r, X0, Z0, bounds, y, rng, NextSeed, outList);
 
             // Welcome mat right inside the front door.

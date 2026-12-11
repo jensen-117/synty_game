@@ -289,7 +289,7 @@ namespace SyntyGame.Procgen
         {
             float y = fh + up;
             // The hip sits right on the walls (lifting it opened a gap under the eaves). Where it meets a flat wing there
-            // are no straight gutters (see Gutter), and that wing's ceilings next to the hip drop FlatCeilingDrop so the
+            // are no straight gutters (see Gutter), and that wing's ceilings drop FlatCeilingDrop so the
             // hip's corner gutters can't show through them.
             float hipY = y;
             foreach (var s in plan.roofs)
@@ -379,19 +379,25 @@ namespace SyntyGame.Procgen
         /// <summary>How far ceilings under a flat roof drop where they touch a hip section, clear of its eave gutters.</summary>
         public const float FlatCeilingDrop = 0.12f;
 
-        /// <summary>A cell under a flat roof section with a hip-roofed cell beside it (or diagonally, for the corner gutters).</summary>
+        /// <summary>
+        /// A cell under a flat roof section that touches a hip section anywhere (beside or diagonally, for the corner
+        /// gutters). The whole section counts, so a room's ceiling stays at one height.
+        /// </summary>
         public static bool UnderFlatNextToHip(FloorPlan plan, int x, int z)
         {
             if (plan.roofs == null) return false;
-            bool flat = false;
-            foreach (var r in plan.roofs) if (r.kind == RoofKind.Flat && r.Contains(x, z)) { flat = true; break; }
-            if (!flat) return false;
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++)
-                {
-                    if ((dx == 0 && dz == 0) || !plan.Has(x + dx, z + dz)) continue;
-                    foreach (var r in plan.roofs) if (r.kind == RoofKind.Hip && r.Contains(x + dx, z + dz)) return true;
-                }
+            foreach (var f in plan.roofs)
+            {
+                if (f.kind != RoofKind.Flat || !f.Contains(x, z)) continue;
+                for (int cx = f.x0; cx < f.x1; cx++)
+                    for (int cz = f.z0; cz < f.z1; cz++)
+                        for (int dx = -1; dx <= 1; dx++)
+                            for (int dz = -1; dz <= 1; dz++)
+                            {
+                                if (!plan.Has(cx + dx, cz + dz)) continue;
+                                foreach (var h in plan.roofs) if (h.kind == RoofKind.Hip && h.Contains(cx + dx, cz + dz)) return true;
+                            }
+            }
             return false;
         }
 
