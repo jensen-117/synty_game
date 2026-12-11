@@ -92,7 +92,8 @@ namespace SyntyGame.Editor.Setup
                 var copies = new List<Mesh>();
                 foreach (var (r, m, w) in saved)
                 {
-                    if (m == null || m.blendShapeCount == 0) continue;
+                    if (m == null) continue;
+                    Debug.Log($"[SkinDiag] renderer '{r.name}' mesh '{m.name}': {m.vertexCount} verts, {m.blendShapeCount} blendshapes, {m.subMeshCount} submeshes");
                     var c = UnityEngine.Object.Instantiate(m);
                     c.ClearBlendShapes();
                     var dv = new Vector3[m.vertexCount];
