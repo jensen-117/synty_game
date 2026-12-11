@@ -440,15 +440,15 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.RubbishBin,         0f, "SM_Prop_RubbishBin_Small_01"),
 
                 // Living / Den
-                Entry(SyntyGame.Procgen.FurnitureKind.Couch,              0f, "SM_Prop_Couch_01"),
-                Entry(SyntyGame.Procgen.FurnitureKind.Armchair,           0f, "SM_Prop_Couch_02", "SM_Prop_Couch_03", "SM_Prop_Chair_01", "SM_Prop_Chair_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Couch,              0f, "SM_Prop_Couch_01", "SM_Prop_Couch_04", "SM_Prop_Couch_05", "SM_Prop_Couch_06"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Armchair,           0f, "SM_Prop_Chair_Soft_01", "SM_Prop_Couch_02", "SM_Prop_Couch_03", "SM_Prop_Chair_01", "SM_Prop_Chair_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.CoffeeTable,        0f, "SM_Prop_CoffeeTable_01", "SM_Prop_CoffeeTable_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.TVCabinet,          0f, "SM_Prop_TVCabinet_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.FlatTV,             0f, "SM_Prop_Television_Flat_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Bookshelf,          0f, "SM_Prop_Bookshelf_01", "SM_Prop_Bookshelf_02"),
-                Entry(SyntyGame.Procgen.FurnitureKind.Desk,               0f, "SM_Prop_Desk_02"),
-                Entry(SyntyGame.Procgen.FurnitureKind.DeskChair,          0f, "SM_Prop_DeskChair_01"),
-                Entry(SyntyGame.Procgen.FurnitureKind.Rug,                0f, "SM_Prop_Rug_01", "SM_Prop_Rug_02", "SM_Prop_Rug_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Desk,               0f, "SM_Prop_Desk_02", "SM_Prop_Study_Desk_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.DeskChair,          0f, "SM_Prop_DeskChair_01", "SM_Prop_Study_Chair_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Rug,                0f, "SM_Prop_Rug_01", "SM_Prop_Rug_02", "SM_Prop_Rug_03", "SM_Prop_Rug_04", "SM_Prop_Rug_05", "SM_Prop_Rug_06"),
                 Entry(SyntyGame.Procgen.FurnitureKind.FloorLamp,          0f, "SM_Prop_LampStanding_01", "SM_Prop_LampStanding_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Safe,               0f, "SM_Prop_Safe_01"),
 
@@ -509,6 +509,17 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.GarageBarrel,       0f, "SM_Prop_Barrel_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.TrashBag,           0f, "SM_Prop_TrashBag_01", "SM_Prop_TrashBag_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.GarageBucket,       0f, "SM_Prop_Bucket_01"),
+
+                // Phase 1D — Hero living/den/bedroom/garage pieces (PolygonTown + PolygonApocalypse)
+                Entry(SyntyGame.Procgen.FurnitureKind.Fireplace,          0f, "SM_Prop_Fireplace_01", "SM_Prop_Fireplace_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Piano,              0f, "SM_Prop_Piano_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.StereoSpeaker,      0f, "SM_Prop_Stereo_Speaker_Tall_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.StereoUnit,         0f, "SM_Prop_Stereo_Unit_01", "SM_Prop_Stereo_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WallPoster,         0f, "SM_Prop_Flag_Wall_01", "SM_Prop_Sign_MissingPapers_01", "SM_Prop_Sign_MissingPapers_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ArtStanding,        0f, "SM_Prop_Art_Standing_01", "SM_Prop_Art_Standing_02", "SM_Prop_Art_Standing_03", "SM_Prop_Blackboard_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Flowers,            0f, "SM_Prop_Flowers_01", "SM_Prop_Flowers_02", "SM_Prop_Flowers_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.StudyLamp,          0f, "SM_Prop_Study_Lamp_01", "SM_Prop_Lamp_01", "SM_Prop_Lamp_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.GarageBike,         0f, "SM_Prop_Bike_Broken_01"),
             };
 
             var itemNames = SyntyGame.Procgen.ItemManifest.All

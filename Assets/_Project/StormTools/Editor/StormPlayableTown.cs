@@ -1377,6 +1377,10 @@ namespace SyntyGame.StormTools
                 Shoot(Path.Combine(dir, "interior_bath_house1.png"),
                     h6.transform.TransformPoint(new Vector3(-3.1f, 1.65f, -5.5f)),
                     h6.transform.TransformPoint(new Vector3(-6.9f, 1.00f, -6.9f)));
+                // Den N (x=0..2, z=3..5 -> local x=-7.5..-2.5, z=0..+5.0)
+                Shoot(Path.Combine(dir, "interior_den_house1.png"),
+                    h6.transform.TransformPoint(new Vector3(-3.1f, 1.75f, 4.3f)),
+                    h6.transform.TransformPoint(new Vector3(-6.8f, 1.15f, 0.8f)));
             }
             var h1 = GameObject.Find("House_01_house_2");
             if (h1 != null)

@@ -636,7 +636,11 @@ namespace SyntyGame.World
                 go.isStatic = false;
                 go.transform.localRotation = Quaternion.Euler(0f, p.yaw + yawOffset, 0f);
                 go.transform.localPosition = new Vector3(p.x, targetY, p.z);
-                go.transform.localScale = Vector3.one;
+                Vector3 baseScale = new Vector3(
+                    p.scaleX > 0.01f ? p.scaleX : 1f,
+                    p.scaleY > 0.01f ? p.scaleY : 1f,
+                    p.scaleZ > 0.01f ? p.scaleZ : 1f);
+                go.transform.localScale = baseScale;
 
                 float topY = targetY + p.surfaceHeight;
                 float fit = 1f;
@@ -646,20 +650,21 @@ namespace SyntyGame.World
                     var b = rs[0].bounds;
                     for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
 
-                    // Keep floor furniture at true 1.0x Synty human scale (at most 8% gentle trim).
-                    // Thin rugs/mats can trim slightly more if placed in narrow foyers.
+                    // Respect intentional designer scale (p.scaleX/Y/Z) when set; otherwise keep floor furniture
+                    // at true 1.0x Synty human scale (at most 8% gentle trim, or wider trim for rugs/mats).
+                    bool hasExplicitScale = p.scaleX > 0.01f || p.scaleY > 0.01f || p.scaleZ > 0.01f;
                     bool rot90 = Mathf.Abs(((p.yaw % 180f) + 180f) % 180f - 90f) < 1f;
                     float allowX = rot90 ? p.depth : p.width;
                     float allowZ = rot90 ? p.width : p.depth;
                     float sx = b.size.x > 0.01f ? allowX / b.size.x : 1f;
                     float sz = b.size.z > 0.01f ? allowZ / b.size.z : 1f;
                     float minScale = (p.kind == FurnitureKind.FloorMat || p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug) ? 0.65f : 0.92f;
-                    fit = p.mount == PlacementMount.Ceiling || p.mount == PlacementMount.Wall
+                    fit = (hasExplicitScale || p.mount == PlacementMount.Ceiling || p.mount == PlacementMount.Wall)
                         ? 1f
                         : Mathf.Clamp(Mathf.Min(1f, Mathf.Min(sx, sz)), minScale, 1f);
                     if (fit < 0.995f)
                     {
-                        go.transform.localScale = Vector3.one * fit;
+                        go.transform.localScale = baseScale * fit;
                         b = rs[0].bounds;
                         for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
                     }

@@ -48,9 +48,13 @@ MonoBehaviour:
     frontYawOffset: 0
     prefabs:
     - {fileID: 1484965352408356, guid: 4c607c68ae6b1ba469147aa839864a91, type: 3}
+    - {fileID: 1866521041529284, guid: a823ad340ab755a46be3de8e8d72e150, type: 3}
+    - {fileID: 1972762228940198, guid: a1ea0e133d71fa4439d3876cfbe6d1c4, type: 3}
+    - {fileID: 1016261194270384, guid: e6225c20b941dba418b10fc8e8a16bd6, type: 3}
   - kind: 8
     frontYawOffset: 0
     prefabs:
+    - {fileID: 1995316789632838, guid: 6a33dabe374b6a4438b519d0735016eb, type: 3}
     - {fileID: 1356227548348618, guid: 1aa6f917d1681b548964ea51691f0713, type: 3}
     - {fileID: 1982460206909446, guid: 53a65c8baae336a4cbbdea0c35b0f478, type: 3}
     - {fileID: 1151227440873642, guid: 419b03f06680d66468213533dc59243b, type: 3}
@@ -77,16 +81,21 @@ MonoBehaviour:
     frontYawOffset: 0
     prefabs:
     - {fileID: 1778056189493944, guid: 35df7bdec7b38e64c8533780e80dc1ac, type: 3}
+    - {fileID: 1612179956201368, guid: d01b9506ff8b9d5458068c0a9bec6a47, type: 3}
   - kind: 14
     frontYawOffset: 0
     prefabs:
     - {fileID: 1048742036900396, guid: 4111176909a415243b007a751a274d70, type: 3}
+    - {fileID: 1996819704180866, guid: a151f4c9163cc504e960dddfef069aac, type: 3}
   - kind: 15
     frontYawOffset: 0
     prefabs:
     - {fileID: 1809841070471890, guid: 0e4082dba9eb0ad4b821534ba7c54dd3, type: 3}
     - {fileID: 1823289685449104, guid: ac6635c94a1124440bc95f976363db86, type: 3}
     - {fileID: 1446089899020160, guid: 49e6d2ee9a7f7624294848b5216a25eb, type: 3}
+    - {fileID: 1661139685211656, guid: fa13aecf5da33384e9f57335cbc2cc81, type: 3}
+    - {fileID: 1450902690143878, guid: e64d11a1ee5e8c74e9b54d07273486fa, type: 3}
+    - {fileID: 1936296572197054, guid: bc7405876eb03cf419e76727648969ac, type: 3}
   - kind: 16
     frontYawOffset: 0
     prefabs:
@@ -333,6 +342,53 @@ MonoBehaviour:
     frontYawOffset: 0
     prefabs:
     - {fileID: 1077657506260428, guid: 2660cd93116a246439780568b58eca30, type: 3}
+  - kind: 66
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1846025648393716, guid: 2b5b0efe6488e764a939e7d66952022d, type: 3}
+    - {fileID: 1294914476878662, guid: ed579151a6c09744dbbb8133f7ff9964, type: 3}
+  - kind: 67
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1318425493646002, guid: 734a920f86eca3442b0279e7112367e0, type: 3}
+  - kind: 68
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1474174893372262, guid: 32e11c87ba1516c42a08c6abb18cb7da, type: 3}
+  - kind: 69
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1181151685280860, guid: c90a0b0d6f3115f42bfd3ea2fdaad51f, type: 3}
+    - {fileID: 1404948090362600, guid: 7952964c746db3642903384b3366263b, type: 3}
+  - kind: 70
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1809342329730654, guid: 2e527ef26ea95ff4fbcf4e84c955a852, type: 3}
+    - {fileID: 1062879852269242, guid: c0b87f43a49598f41978f75f0d3265d3, type: 3}
+    - {fileID: 1594367157951434, guid: 048454fe11121074491722e03ee748e8, type: 3}
+  - kind: 71
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1253444451568706, guid: 3ce60b83f6bda324a92dc6895abec860, type: 3}
+    - {fileID: 1731861663071578, guid: eac81a11a30f9f74a9ff4f8fde2d0459, type: 3}
+    - {fileID: 1224132626334536, guid: 21b584a21c83c764e8e180810ce010d0, type: 3}
+    - {fileID: 1483296264772644, guid: 36f74d9c91369ee4cb733615548c6102, type: 3}
+  - kind: 72
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1676893245339472, guid: 90f973d2caae8ac459858d067a7e1702, type: 3}
+    - {fileID: 1231726523702888, guid: f6f5f7e1f4e3a784cb0d30b6382a0911, type: 3}
+    - {fileID: 1587568838777168, guid: 021643be3dd38f242b4d6b7cb806da8c, type: 3}
+  - kind: 73
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1802597560460616, guid: 0885829d49621424fa1780f667551010, type: 3}
+    - {fileID: 1010640589526748, guid: 131667f2eefb9b249b180d8b167153db, type: 3}
+    - {fileID: 1414158957578110, guid: 9c67015386b833c43bdda806f86b16c6, type: 3}
+  - kind: 74
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1878898758856694, guid: 334f81feefbd2bb4980e055997f79f0a, type: 3}
   worldItems:
   - prefabName: SM_Chr_Attach_Knife_01
     prefab: {fileID: 1689707436974440, guid: 999cfdd227bab7c42a0c913084a37072, type: 3}

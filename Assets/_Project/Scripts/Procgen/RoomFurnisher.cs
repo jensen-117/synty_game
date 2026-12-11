@@ -84,6 +84,17 @@ namespace SyntyGame.Procgen
         GarageBarrel,
         TrashBag,
         GarageBucket,
+
+        // Phase 1D — Hero living/den/bedroom/garage pieces (PolygonTown + PolygonApocalypse)
+        Fireplace,
+        Piano,
+        StereoSpeaker,
+        StereoUnit,
+        WallPoster,
+        ArtStanding,
+        Flowers,
+        StudyLamp,
+        GarageBike,
     }
 
     public enum PlacementMount
@@ -106,6 +117,8 @@ namespace SyntyGame.Procgen
         public PlacementMount mount;
         public float x, y, z, yaw;
         public float width, depth;
+        /// <summary>Optional explicit local scale override (0 = default 1.0).</summary>
+        public float scaleX, scaleY, scaleZ;
         public int roomId;
         public RoomType roomType;
         public bool isContainer;
@@ -214,7 +227,7 @@ namespace SyntyGame.Procgen
                 for (int i = 0; i < wallKeepOuts.Count; i++)
                     if (box.Overlaps(wallKeepOuts[i])) return false;
                 for (int i = 0; i < wallPlaced.Count; i++)
-                    if (box.Overlaps(wallPlaced[i], 0.12f)) return false;
+                    if (box.Overlaps(wallPlaced[i], 0.01f)) return false;
                 return true;
             }
 
@@ -243,7 +256,7 @@ namespace SyntyGame.Procgen
                 }
             }
 
-            bool TryWallMountAt(FurnitureKind kind, int wall, float along, float width, float depth, float heightAboveFloor)
+            bool TryWallMountAt(FurnitureKind kind, int wall, float along, float width, float depth, float heightAboveFloor, float sx = 0f, float sy = 0f, float sz = 0f)
             {
                 WallBox(wall, along, width, depth, out float cx, out float cz, out float yaw, out var box);
                 if (!CanMountOnWall(box)) return false;
@@ -254,6 +267,7 @@ namespace SyntyGame.Procgen
                     mount = PlacementMount.Wall,
                     x = cx, y = y + heightAboveFloor, z = cz, yaw = yaw,
                     width = width, depth = depth,
+                    scaleX = sx, scaleY = sy, scaleZ = sz,
                     roomId = r.id, roomType = r.type,
                     isFloorDecor = true,
                     seed = NextSeed(),
@@ -261,7 +275,7 @@ namespace SyntyGame.Procgen
                 return true;
             }
 
-            bool TryWallMount(FurnitureKind kind, float width, float depth, float heightAboveFloor, int preferredWall = -1)
+            bool TryWallMount(FurnitureKind kind, float width, float depth, float heightAboveFloor, int preferredWall = -1, float sx = 0f, float sy = 0f, float sz = 0f)
             {
                 int[] order = new[] { 0, 1, 2, 3 };
                 for (int i = order.Length - 1; i > 0; i--)
@@ -292,16 +306,16 @@ namespace SyntyGame.Procgen
                         if (mid + d <= spanMax) offsets.Add(mid + d);
                     }
                     foreach (float along in offsets)
-                        if (TryWallMountAt(kind, wall, along, width, depth, heightAboveFloor)) return true;
+                        if (TryWallMountAt(kind, wall, along, width, depth, heightAboveFloor, sx, sy, sz)) return true;
                 }
                 return false;
             }
 
-            // Halls and mudrooms keep their floors completely clear for traversal, but get lights, mats & wall art.
+            // Halls and mudrooms keep their floors completely clear for traversal, but get lights, mats & enlarged wall art.
             if (r.type == RoomType.Hall || r.type == RoomType.MudRoom)
             {
-                TryWallMount(FurnitureKind.WallArt, 0.65f, 0.08f, 1.70f);
-                if (r.Area >= 2) TryWallMount(FurnitureKind.WallArt, 0.65f, 0.08f, 1.70f);
+                TryWallMount(FurnitureKind.WallArt, 1.15f, 0.12f, 1.72f, sx: 1.95f, sy: 1.95f, sz: 1.95f);
+                if (r.Area >= 2) TryWallMount(FurnitureKind.WallArt, 1.15f, 0.12f, 1.72f, sx: 1.95f, sy: 1.95f, sz: 1.95f);
                 return;
             }
 
@@ -331,20 +345,30 @@ namespace SyntyGame.Procgen
                 float surfaceHeight = 0f, bool allowSurfaceLoot = false,
                 float frontClearance = 0.55f,
                 int preferredWall = -1,
-                bool hasSurfaceDecor = false, FurnitureKind surfaceDecorKind = FurnitureKind.KitchenAppliance)
+                bool hasSurfaceDecor = false, FurnitureKind surfaceDecorKind = FurnitureKind.KitchenAppliance,
+                float sx = 0f, float sy = 0f, float sz = 0f,
+                bool restrictToPreferredWall = false)
             {
                 // Walls: 0 = South (back along z0, faces +Z yaw 0), 1 = North (z1, faces -Z yaw 180),
                 //        2 = West (x0, faces +X yaw 90),            3 = East (x1, faces -X yaw 270).
-                int[] order = new[] { 0, 1, 2, 3 };
-                for (int i = order.Length - 1; i > 0; i--)
+                int[] order;
+                if (restrictToPreferredWall && preferredWall >= 0 && preferredWall < 4)
                 {
-                    int j = rng.Next(i + 1);
-                    (order[i], order[j]) = (order[j], order[i]);
+                    order = new[] { preferredWall };
                 }
-                if (preferredWall >= 0 && preferredWall < 4)
+                else
                 {
-                    for (int i = 0; i < 4; i++)
-                        if (order[i] == preferredWall) { (order[0], order[i]) = (order[i], order[0]); break; }
+                    order = new[] { 0, 1, 2, 3 };
+                    for (int i = order.Length - 1; i > 0; i--)
+                    {
+                        int j = rng.Next(i + 1);
+                        (order[i], order[j]) = (order[j], order[i]);
+                    }
+                    if (preferredWall >= 0 && preferredWall < 4)
+                    {
+                        for (int i = 0; i < 4; i++)
+                            if (order[i] == preferredWall) { (order[0], order[i]) = (order[i], order[0]); break; }
+                    }
                 }
 
                 foreach (int wall in order)
@@ -387,6 +411,7 @@ namespace SyntyGame.Procgen
                             mount = PlacementMount.Floor,
                             x = cx, y = y, z = cz, yaw = yaw,
                             width = width, depth = depth,
+                            scaleX = sx, scaleY = sy, scaleZ = sz,
                             roomId = r.id, roomType = r.type,
                             isContainer = isContainer, containerKind = containerKind,
                             surfaceHeight = surfaceHeight,
@@ -405,7 +430,8 @@ namespace SyntyGame.Procgen
                 FurnitureKind kind, float cx, float cz, float yaw, float width, float depth,
                 bool isContainer = false, ContainerKind containerKind = ContainerKind.StorageBox,
                 bool isFloorDecor = false, float surfaceHeight = 0f, bool allowSurfaceLoot = false,
-                bool hasSurfaceDecor = false, FurnitureKind surfaceDecorKind = FurnitureKind.BookGroup)
+                bool hasSurfaceDecor = false, FurnitureKind surfaceDecorKind = FurnitureKind.BookGroup,
+                float sx = 0f, float sy = 0f, float sz = 0f)
             {
                 bool rotated = Math.Abs(((yaw % 180f) + 180f) % 180f - 90f) < 1f;
                 float hx = (rotated ? depth : width) * 0.5f;
@@ -422,6 +448,7 @@ namespace SyntyGame.Procgen
                     mount = PlacementMount.Floor,
                     x = cx, y = y, z = cz, yaw = yaw,
                     width = width, depth = depth,
+                    scaleX = sx, scaleY = sy, scaleZ = sz,
                     roomId = r.id, roomType = r.type,
                     isContainer = isContainer, containerKind = containerKind,
                     isFloorDecor = isFloorDecor,
@@ -523,13 +550,69 @@ namespace SyntyGame.Procgen
                         seed = pSeed,
                     });
 
-                    // Range hood above the oven; upper wall cabinets above flat counters.
+                    // Range hood above the oven; crisp 1:1 fitted upper wall cabinets above EVERY counter, dishwasher & sink.
                     if (k == FurnitureKind.Oven)
                         TryWallMountAt(FurnitureKind.KitchenExtractor, bestWall, along, 1.00f, 0.85f, 2.38f);
-                    else if (isFlatCounter)
-                        TryWallMountAt(FurnitureKind.KitchenWallCabinet, bestWall, along, 1.00f, 0.98f, 2.36f);
+                    else if (isFlatCounter || k == FurnitureKind.KitchenSinkCounter)
+                        TryWallMountAt(FurnitureKind.KitchenWallCabinet, bestWall, along, 1.00f, 0.58f, 2.40f, sx: 0.86f, sy: 0.84f, sz: 0.55f);
                 }
                 return line.Length;
+            }
+
+            // Place a paired 2-unit kitchen prep counter (with 1:1 matching upper cabinets) so extra counters never look lonely.
+            bool TryPairedKitchenCounters()
+            {
+                const float unitW = 1.02f;
+                const float totalW = unitW * 2f;
+                const float depth = 1.05f;
+                const float frontClear = 0.65f;
+                for (int wall = 0; wall < 4; wall++)
+                {
+                    bool alongX = wall == 0 || wall == 1;
+                    float wMin = alongX ? bounds.x0 : bounds.z0;
+                    float wMax = alongX ? bounds.x1 : bounds.z1;
+                    if (wMax - wMin < totalW) continue;
+                    float sMin = wMin, sMax = wMax - totalW;
+                    int steps = Math.Max(1, (int)Math.Ceiling((sMax - sMin) / 0.30f));
+                    for (int s = 0; s <= steps; s++)
+                    {
+                        float start = s == steps ? sMax : sMin + s * ((sMax - sMin) / Math.Max(1, steps));
+                        float center = start + totalW * 0.5f;
+                        WallBox(wall, center, totalW, depth, out _, out _, out _, out var runBox);
+                        float fx0, fz0, fx1, fz1;
+                        if (wall == 0) { fx0 = runBox.x0 + 0.08f; fx1 = runBox.x1 - 0.08f; fz0 = runBox.z1; fz1 = runBox.z1 + frontClear; }
+                        else if (wall == 1) { fx0 = runBox.x0 + 0.08f; fx1 = runBox.x1 - 0.08f; fz0 = runBox.z0 - frontClear; fz1 = runBox.z0; }
+                        else if (wall == 2) { fx0 = runBox.x1; fx1 = runBox.x1 + frontClear; fz0 = runBox.z0 + 0.08f; fz1 = runBox.z1 - 0.08f; }
+                        else { fx0 = runBox.x0 - frontClear; fx1 = runBox.x0; fz0 = runBox.z0 + 0.08f; fz1 = runBox.z1 - 0.08f; }
+                        if (!CanPlace(runBox, fx0, fz0, fx1, fz1, false)) continue;
+
+                        for (int i = 0; i < 2; i++)
+                        {
+                            float along = start + (i + 0.5f) * unitW;
+                            WallBox(wall, along, unitW - 0.01f, depth, out float cx, out float cz, out float yaw, out var box);
+                            placed.Add(box);
+                            int pSeed = NextSeed();
+                            string loose = i == 0 ? LootTable.RollSurfaceProp(r.type, pSeed) : null;
+                            outList.Add(new FurniturePlacement
+                            {
+                                kind = FurnitureKind.KitchenCounter,
+                                mount = PlacementMount.Floor,
+                                x = cx, y = y, z = cz, yaw = yaw,
+                                width = unitW - 0.01f, depth = depth,
+                                roomId = r.id, roomType = r.type,
+                                isContainer = true, containerKind = ContainerKind.KitchenCabinet,
+                                surfaceHeight = 0.95f,
+                                surfaceLootItemId = loose,
+                                hasSurfaceDecor = loose == null,
+                                surfaceDecorKind = FurnitureKind.KitchenAppliance,
+                                seed = pSeed,
+                            });
+                            TryWallMountAt(FurnitureKind.KitchenWallCabinet, wall, along, 1.00f, 0.58f, 2.40f, sx: 0.86f, sy: 0.84f, sz: 0.55f);
+                        }
+                        return true;
+                    }
+                }
+                return false;
             }
 
             switch (r.type)
@@ -541,98 +624,173 @@ namespace SyntyGame.Procgen
                         TryWall(FurnitureKind.Fridge, 1.04f, 0.90f, isContainer: true, containerKind: ContainerKind.Fridge);
                         if (TryWall(FurnitureKind.Oven, 1.04f, 1.15f))
                             TryWallMountAt(FurnitureKind.KitchenExtractor, lastWall, lastAlong, 1.00f, 0.85f, 2.38f);
-                        TryWall(FurnitureKind.KitchenSinkCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f);
-                        TryWall(FurnitureKind.KitchenCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.KitchenAppliance);
+                        if (TryWall(FurnitureKind.KitchenSinkCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f))
+                            TryWallMountAt(FurnitureKind.KitchenWallCabinet, lastWall, lastAlong, 1.00f, 0.58f, 2.40f, sx: 0.86f, sy: 0.84f, sz: 0.55f);
+                        if (!TryPairedKitchenCounters())
+                        {
+                            if (TryWall(FurnitureKind.KitchenCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.KitchenAppliance))
+                                TryWallMountAt(FurnitureKind.KitchenWallCabinet, lastWall, lastAlong, 1.00f, 0.58f, 2.40f, sx: 0.86f, sy: 0.84f, sz: 0.55f);
+                        }
                     }
                     else if (runUnits < 5)
                     {
-                        // Supplement shorter runs with 1-2 extra countertop cabinets + appliances on other kitchen walls.
-                        TryWall(FurnitureKind.KitchenCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.KitchenAppliance);
-                        if (runUnits <= 3)
-                            TryWall(FurnitureKind.KitchenCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f, allowSurfaceLoot: false, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.KitchenAppliance);
+                        // Pair up supplemental counters (2-unit prep bar + 2 upper cabinets) rather than a lonely single cabinet.
+                        if (!TryPairedKitchenCounters())
+                        {
+                            if (TryWall(FurnitureKind.KitchenCounter, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.KitchenCabinet, surfaceHeight: 0.95f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.KitchenAppliance))
+                                TryWallMountAt(FurnitureKind.KitchenWallCabinet, lastWall, lastAlong, 1.00f, 0.58f, 2.40f, sx: 0.86f, sy: 0.84f, sz: 0.55f);
+                        }
                     }
                     TryWall(FurnitureKind.RubbishBin, 0.44f, 0.38f, isContainer: true, containerKind: ContainerKind.RubbishBin, frontClearance: 0.35f);
                     if (r.Area >= 4 && bounds.Width >= 4.2f && bounds.Depth >= 4.2f)
                     {
-                        if (TryPoint(FurnitureKind.DiningTable, midX, midZ, 0f, 2.15f, 1.34f, surfaceHeight: 0.88f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.KitchenAppliance))
+                        if (TryPoint(FurnitureKind.DiningTable, midX, midZ, 0f, 2.15f, 1.34f, surfaceHeight: 0.88f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.Flowers))
                         {
-                            TryPoint(FurnitureKind.DiningChair, midX - 0.50f, midZ - 1.02f, 0f, 0.58f, 0.68f);
-                            TryPoint(FurnitureKind.DiningChair, midX + 0.50f, midZ + 1.02f, 180f, 0.58f, 0.68f);
+                            TryPoint(FurnitureKind.DiningChair, midX - 0.55f, midZ - 1.02f, 0f, 0.58f, 0.68f);
+                            TryPoint(FurnitureKind.DiningChair, midX + 0.55f, midZ - 1.02f, 0f, 0.58f, 0.68f);
+                            TryPoint(FurnitureKind.DiningChair, midX - 0.55f, midZ + 1.02f, 180f, 0.58f, 0.68f);
+                            TryPoint(FurnitureKind.DiningChair, midX + 0.55f, midZ + 1.02f, 180f, 0.58f, 0.68f);
                         }
                     }
-                    TryWallMount(FurnitureKind.WallClock, 0.50f, 0.08f, 1.95f);
-                    TryWallMount(FurnitureKind.WallArt, 0.65f, 0.08f, 1.70f);
+                    TryWallMount(FurnitureKind.WallClock, 0.52f, 0.08f, 1.95f);
+                    TryWallMount(FurnitureKind.WallArt, 1.15f, 0.12f, 1.72f, sx: 1.85f, sy: 1.85f, sz: 1.85f);
                     break;
 
                 case RoomType.Living:
-                    if (bounds.Width >= 3.2f && bounds.Depth >= 2.8f)
-                        TryPoint(FurnitureKind.Rug, midX, midZ, 0f, Math.Min(2.82f, bounds.Width - 0.6f), Math.Min(1.94f, bounds.Depth - 0.6f), isFloorDecor: true);
-                    if (TryWall(FurnitureKind.TVCabinet, 1.72f, 0.64f, isContainer: true, containerKind: ContainerKind.TVCabinet, surfaceHeight: 0.74f))
+                    // Build a coordinated TV + Big-Screen + Rug + CoffeeTable + Facing Couch conversation unit!
+                    bool placedTv = TryWall(FurnitureKind.TVCabinet, 1.92f, 0.64f, isContainer: true, containerKind: ContainerKind.TVCabinet, surfaceHeight: 0.74f);
+                    bool placedCouch = false;
+                    if (placedTv)
                     {
+                        int tvWall = lastWall;
+                        float tvAlong = lastAlong;
                         var tvCab = outList[outList.Count - 1];
+                        // Big-screen 1.38x flat TV centered on cabinet.
                         outList.Add(new FurniturePlacement
                         {
                             kind = FurnitureKind.FlatTV,
                             mount = PlacementMount.Floor,
                             x = tvCab.x, y = y + tvCab.surfaceHeight, z = tvCab.z, yaw = tvCab.yaw,
-                            width = 1.38f, depth = 0.28f,
+                            width = 1.88f, depth = 0.36f,
+                            scaleX = 1.38f, scaleY = 1.38f, scaleZ = 1.38f,
                             roomId = r.id, roomType = r.type,
                             isFloorDecor = true,
                             seed = NextSeed(),
                         });
+                        // Flank TV with a tall stereo speaker if space permits.
+                        TryWall(FurnitureKind.StereoSpeaker, 0.45f, 0.45f, frontClearance: 0.30f, preferredWall: tvWall, restrictToPreferredWall: true);
+
+                        float tvRad = tvCab.yaw * (float)Math.PI / 180f;
+                        float fx = (float)Math.Sin(tvRad), fz = (float)Math.Cos(tvRad);
+                        float couchYaw = (tvCab.yaw + 180f) % 360f;
+                        int oppWall = tvWall == 0 ? 1 : tvWall == 1 ? 0 : tvWall == 2 ? 3 : 2;
+
+                        // Enlarged conversation rug centered in front of the TV.
+                        float rugDist = 2.05f;
+                        float rugCx = tvCab.x + fx * rugDist;
+                        float rugCz = tvCab.z + fz * rugDist;
+                        bool tvAlongZ = Math.Abs(fz) > 0.5f;
+                        float rugW = Math.Min(3.95f, (tvAlongZ ? bounds.Width : bounds.Depth) - 0.6f);
+                        float rugD = Math.Min(2.85f, (tvAlongZ ? bounds.Depth : bounds.Width) - 0.6f);
+                        if (!TryPoint(FurnitureKind.Rug, rugCx, rugCz, tvCab.yaw, rugW, rugD, isFloorDecor: true, sx: 1.48f, sy: 1f, sz: 1.48f))
+                            TryPoint(FurnitureKind.Rug, midX, midZ, tvCab.yaw, Math.Min(3.6f, bounds.Width - 0.6f), Math.Min(2.6f, bounds.Depth - 0.6f), isFloorDecor: true, sx: 1.40f, sy: 1f, sz: 1.40f);
+
+                        // Enlarged coffee table centered between TV and couch.
+                        float tblX = tvCab.x + fx * 1.95f;
+                        float tblZ = tvCab.z + fz * 1.95f;
+                        bool placedTable = TryPoint(FurnitureKind.CoffeeTable, tblX, tblZ, tvCab.yaw, 1.66f, 1.02f, surfaceHeight: 0.52f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.Flowers, sx: 1.22f, sy: 1.08f, sz: 1.22f);
+                        if (!placedTable)
+                            TryPoint(FurnitureKind.CoffeeTable, midX, midZ, tvCab.yaw, 1.66f, 1.02f, surfaceHeight: 0.52f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.BookGroup, sx: 1.22f, sy: 1.08f, sz: 1.22f);
+
+                        // Place the couch directly facing the TV (~3.25 m out, or on the opposite wall if closer).
+                        foreach (float dist in new[] { 3.25f, 2.95f, 3.60f })
+                        {
+                            float cx = tvCab.x + fx * dist, cz = tvCab.z + fz * dist;
+                            if (TryPoint(FurnitureKind.Couch, cx, cz, couchYaw, 2.84f, 0.96f))
+                            {
+                                placedCouch = true;
+                                break;
+                            }
+                        }
+                        if (!placedCouch && TryWall(FurnitureKind.Couch, 2.84f, 0.96f, frontClearance: 0.75f, preferredWall: oppWall))
+                        {
+                            placedCouch = true;
+                            TryWallMountAt(FurnitureKind.WallArt, lastWall, lastAlong, 1.20f, 0.12f, 1.82f, sx: 2.05f, sy: 2.05f, sz: 2.05f);
+                        }
                     }
-                    if (TryWall(FurnitureKind.Couch, 2.84f, 0.96f, frontClearance: 0.75f))
-                        TryWallMountAt(FurnitureKind.WallArt, lastWall, lastAlong, 0.65f, 0.08f, 1.78f);
+                    else
+                    {
+                        if (bounds.Width >= 3.4f && bounds.Depth >= 2.8f)
+                            TryPoint(FurnitureKind.Rug, midX, midZ, 0f, Math.Min(3.8f, bounds.Width - 0.6f), Math.Min(2.7f, bounds.Depth - 0.6f), isFloorDecor: true, sx: 1.45f, sy: 1f, sz: 1.45f);
+                        if (TryWall(FurnitureKind.Couch, 2.84f, 0.96f, frontClearance: 0.75f))
+                        {
+                            placedCouch = true;
+                            TryWallMountAt(FurnitureKind.WallArt, lastWall, lastAlong, 1.20f, 0.12f, 1.82f, sx: 2.05f, sy: 2.05f, sz: 2.05f);
+                        }
+                        TryPoint(FurnitureKind.CoffeeTable, midX, midZ, 0f, 1.66f, 1.02f, surfaceHeight: 0.52f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.BookGroup, sx: 1.22f, sy: 1.08f, sz: 1.22f);
+                    }
+                    if (!placedCouch) TryWall(FurnitureKind.Couch, 2.84f, 0.96f, frontClearance: 0.75f);
+
+                    // Fill out living room perimeter with armchair, fireplace/piano, bookcases, standing lamp & tall plant.
+                    TryWall(FurnitureKind.Armchair, 1.04f, 0.94f);
+                    if (r.Area >= 6)
+                    {
+                        if (rng.Next(2) == 0) TryWall(FurnitureKind.Fireplace, 1.75f, 0.78f, frontClearance: 0.70f);
+                        else TryWall(FurnitureKind.Piano, 1.75f, 0.85f, frontClearance: 0.70f);
+                    }
                     TryWall(FurnitureKind.Bookshelf, 0.94f, 0.34f, isContainer: true, containerKind: ContainerKind.Bookshelf);
-                    if (r.Area >= 4)
-                    {
-                        TryPoint(FurnitureKind.CoffeeTable, midX, midZ, 0f, 1.38f, 0.85f, surfaceHeight: 0.48f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.BookGroup);
-                        TryWall(FurnitureKind.Armchair, 1.04f, 0.94f);
-                        TryWall(FurnitureKind.FloorLamp, 0.50f, 0.56f, frontClearance: 0.30f);
-                        TryWall(FurnitureKind.PotPlant, 0.50f, 0.50f, frontClearance: 0.25f);
-                    }
-                    if (r.Area >= 6 && bounds.Width >= 5.0f && bounds.Depth >= 5.0f)
-                    {
-                        TryPoint(FurnitureKind.DiningTable, midX + 1.4f, midZ, 90f, 2.15f, 1.34f, surfaceHeight: 0.88f, allowSurfaceLoot: true);
-                    }
-                    TryWallMount(FurnitureKind.WallArt, 0.65f, 0.08f, 1.72f);
-                    TryWallMount(FurnitureKind.WallClock, 0.50f, 0.08f, 1.95f);
+                    if (r.Area >= 6) TryWall(FurnitureKind.Bookshelf, 0.94f, 0.34f, isContainer: true, containerKind: ContainerKind.Bookshelf);
+                    TryWall(FurnitureKind.FloorLamp, 0.50f, 0.56f, frontClearance: 0.30f);
+                    TryWall(FurnitureKind.PotPlant, 0.68f, 0.68f, frontClearance: 0.25f, sx: 1.50f, sy: 1.50f, sz: 1.50f);
+                    if (r.Area >= 6) TryWall(FurnitureKind.ArtStanding, 0.85f, 0.55f, frontClearance: 0.30f);
+                    TryWallMount(FurnitureKind.WallArt, 1.20f, 0.12f, 1.78f, sx: 2.05f, sy: 2.05f, sz: 2.05f);
+                    TryWallMount(FurnitureKind.WallArt, 1.15f, 0.12f, 1.76f, sx: 1.90f, sy: 1.90f, sz: 1.90f);
+                    TryWallMount(FurnitureKind.WallClock, 0.52f, 0.08f, 1.95f);
                     break;
 
                 case RoomType.Den:
-                    if (bounds.Width >= 2.8f && bounds.Depth >= 2.6f)
-                        TryPoint(FurnitureKind.Rug, midX, midZ, 0f, Math.Min(2.1f, bounds.Width - 0.6f), Math.Min(1.55f, bounds.Depth - 0.6f), isFloorDecor: true);
+                    if (bounds.Width >= 3.0f && bounds.Depth >= 2.8f)
+                        TryPoint(FurnitureKind.Rug, midX, midZ, 0f, Math.Min(3.4f, bounds.Width - 0.6f), Math.Min(2.4f, bounds.Depth - 0.6f), isFloorDecor: true, sx: 1.42f, sy: 1f, sz: 1.42f);
                     if (TryWall(FurnitureKind.Desk, 2.00f, 0.90f, isContainer: true, containerKind: ContainerKind.Desk, surfaceHeight: 0.87f, allowSurfaceLoot: true, frontClearance: 0.90f, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.ComputerMonitor))
                     {
                         var desk = outList[outList.Count - 1];
                         float rad = desk.yaw * (float)Math.PI / 180f;
                         float fx = (float)Math.Sin(rad), fz = (float)Math.Cos(rad);
-                        TryPoint(FurnitureKind.DeskChair, desk.x + fx * 0.90f, desk.z + fz * 0.90f, (desk.yaw + 180f) % 360f, 0.72f, 0.72f);
+                        TryPoint(FurnitureKind.DeskChair, desk.x + fx * 0.92f, desk.z + fz * 0.92f, (desk.yaw + 180f) % 360f, 0.72f, 0.72f);
                     }
                     TryWall(FurnitureKind.Bookshelf, 0.94f, 0.34f, isContainer: true, containerKind: ContainerKind.Bookshelf);
+                    TryWall(FurnitureKind.Bookshelf, 0.94f, 0.34f, isContainer: true, containerKind: ContainerKind.Bookshelf);
                     TryWall(FurnitureKind.Armchair, 1.04f, 0.94f);
-                    TryWall(FurnitureKind.PotPlant, 0.50f, 0.50f, frontClearance: 0.25f);
+                    TryWall(FurnitureKind.FloorLamp, 0.50f, 0.56f, frontClearance: 0.30f);
+                    TryWall(FurnitureKind.StereoUnit, 0.95f, 0.55f, frontClearance: 0.35f);
+                    TryWall(FurnitureKind.PotPlant, 0.68f, 0.68f, frontClearance: 0.25f, sx: 1.48f, sy: 1.48f, sz: 1.48f);
+                    TryWall(FurnitureKind.ArtStanding, 0.85f, 0.55f, frontClearance: 0.30f);
                     if (rng.Next(3) == 0)
                         TryWall(FurnitureKind.Safe, 0.54f, 0.62f, isContainer: true, containerKind: ContainerKind.Safe, frontClearance: 0.45f);
-                    TryWallMount(FurnitureKind.WallArt, 0.65f, 0.08f, 1.72f);
-                    TryWallMount(FurnitureKind.WallClock, 0.50f, 0.08f, 1.95f);
+                    TryWallMount(FurnitureKind.WallArt, 1.20f, 0.12f, 1.76f, sx: 2.00f, sy: 2.00f, sz: 2.00f);
+                    TryWallMount(FurnitureKind.WallPoster, 1.10f, 0.12f, 1.72f, sx: 1.25f, sy: 1.25f, sz: 1.25f);
+                    TryWallMount(FurnitureKind.WallClock, 0.52f, 0.08f, 1.95f);
                     break;
 
                 case RoomType.Bedroom:
-                    if (bounds.Width >= 3.0f && bounds.Depth >= 2.8f)
-                        TryPoint(FurnitureKind.Rug, midX, midZ, 0f, Math.Min(2.0f, bounds.Width - 0.6f), Math.Min(1.52f, bounds.Depth - 0.6f), isFloorDecor: true);
+                    if (bounds.Width >= 3.2f && bounds.Depth >= 3.0f)
+                        TryPoint(FurnitureKind.Rug, midX, midZ, 0f, Math.Min(3.4f, bounds.Width - 0.6f), Math.Min(2.4f, bounds.Depth - 0.6f), isFloorDecor: true, sx: 1.40f, sy: 1f, sz: 1.40f);
                     bool bigBed = r.Area >= 4 || (bounds.Width >= 4.2f && bounds.Depth >= 4.2f);
                     bool placedBed = bigBed
                         ? (TryWall(FurnitureKind.DoubleBed, 2.20f, 2.86f, frontClearance: 0.55f) || TryWall(FurnitureKind.SingleBed, 1.72f, 2.78f, frontClearance: 0.50f))
                         : TryWall(FurnitureKind.SingleBed, 1.72f, 2.78f, frontClearance: 0.50f);
                     if (placedBed)
-                        TryWallMountAt(FurnitureKind.WallArt, lastWall, lastAlong, 0.65f, 0.08f, 1.78f);
+                        TryWallMountAt(FurnitureKind.WallArt, lastWall, lastAlong, 1.20f, 0.12f, 1.82f, sx: 2.00f, sy: 2.00f, sz: 2.00f);
+                    TryWall(FurnitureKind.Wardrobe, 1.28f, 0.74f, isContainer: true, containerKind: ContainerKind.Wardrobe);
                     if (TryWall(FurnitureKind.Dresser, 1.90f, 0.85f, isContainer: true, containerKind: ContainerKind.Dresser, surfaceHeight: 0.98f, allowSurfaceLoot: true, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.BookGroup))
                         TryWallMountAt(FurnitureKind.Mirror, lastWall, lastAlong, 0.95f, 0.08f, 1.68f);
-                    TryWall(FurnitureKind.Wardrobe, 1.28f, 0.74f, isContainer: true, containerKind: ContainerKind.Wardrobe);
-                    TryWall(FurnitureKind.BedsideTable, 0.44f, 0.44f, isContainer: true, containerKind: ContainerKind.BedsideTable, surfaceHeight: 0.45f, allowSurfaceLoot: true, frontClearance: 0.35f, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.TableLamp);
-                    TryWall(FurnitureKind.PotPlant, 0.50f, 0.50f, frontClearance: 0.25f);
-                    TryWallMount(FurnitureKind.WallArt, 0.65f, 0.08f, 1.70f);
+                    TryWall(FurnitureKind.BedsideTable, 0.44f, 0.44f, isContainer: true, containerKind: ContainerKind.BedsideTable, surfaceHeight: 0.45f, allowSurfaceLoot: false, frontClearance: 0.35f, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.TableLamp);
+                    TryWall(FurnitureKind.BedsideTable, 0.44f, 0.44f, isContainer: true, containerKind: ContainerKind.BedsideTable, surfaceHeight: 0.45f, allowSurfaceLoot: true, frontClearance: 0.35f, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.StudyLamp);
+                    TryWall(FurnitureKind.FloorLamp, 0.50f, 0.56f, frontClearance: 0.30f);
+                    TryWall(FurnitureKind.Armchair, 1.04f, 0.94f);
+                    TryWall(FurnitureKind.Bookshelf, 0.94f, 0.34f, isContainer: true, containerKind: ContainerKind.Bookshelf);
+                    TryWall(FurnitureKind.PotPlant, 0.68f, 0.68f, frontClearance: 0.25f, sx: 1.45f, sy: 1.45f, sz: 1.45f);
+                    TryWallMount(FurnitureKind.WallArt, 1.15f, 0.12f, 1.74f, sx: 1.90f, sy: 1.90f, sz: 1.90f);
                     break;
 
                 case RoomType.Bathroom:
@@ -663,25 +821,45 @@ namespace SyntyGame.Procgen
                     break;
 
                 case RoomType.Utility:
-                    TryWall(FurnitureKind.Washer, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.LaundryMachine, surfaceHeight: 1.23f, allowSurfaceLoot: true);
-                    TryWall(FurnitureKind.ClosetShelf, 1.18f, 0.50f, isContainer: true, containerKind: ContainerKind.ClosetShelf);
-                    TryWall(FurnitureKind.LaundryBin, 1.04f, 0.68f, frontClearance: 0.35f);
-                    TryWall(FurnitureKind.StorageBox, 1.10f, 0.75f, isContainer: true, containerKind: ContainerKind.StorageBox, frontClearance: 0.40f);
+                    {
+                        // In narrow 1-cell laundry/utility rooms, line machines & shelves along the SAME long wall so
+                        // you keep a wide, clean walkthrough instead of squeezing face-to-face between them.
+                        bool narrow = bounds.Width <= 2.75f || bounds.Depth <= 2.75f;
+                        int longWall = bounds.Width >= bounds.Depth ? 0 : 2;
+                        if (TryWall(FurnitureKind.Washer, 1.04f, 1.06f, isContainer: true, containerKind: ContainerKind.LaundryMachine, surfaceHeight: 1.23f, allowSurfaceLoot: true, preferredWall: longWall))
+                            longWall = lastWall;
+                        TryWall(FurnitureKind.ClosetShelf, 1.18f, 0.50f, isContainer: true, containerKind: ContainerKind.ClosetShelf, preferredWall: longWall, restrictToPreferredWall: narrow);
+                        TryWall(FurnitureKind.LaundryBin, 1.04f, 0.68f, frontClearance: 0.35f, preferredWall: longWall, restrictToPreferredWall: narrow);
+                        TryWall(FurnitureKind.StorageBox, 1.10f, 0.75f, isContainer: true, containerKind: ContainerKind.StorageBox, frontClearance: 0.40f, preferredWall: longWall, restrictToPreferredWall: narrow);
+                    }
                     break;
 
                 case RoomType.Pantry:
-                    TryWall(FurnitureKind.ClosetShelf, 1.18f, 0.50f, isContainer: true, containerKind: ContainerKind.ClosetShelf);
-                    TryWall(FurnitureKind.StorageBox, 1.10f, 0.75f, isContainer: true, containerKind: ContainerKind.StorageBox, frontClearance: 0.35f);
+                    {
+                        bool narrow = bounds.Width <= 2.75f || bounds.Depth <= 2.75f;
+                        int longWall = bounds.Width >= bounds.Depth ? 0 : 2;
+                        if (TryWall(FurnitureKind.ClosetShelf, 1.18f, 0.50f, isContainer: true, containerKind: ContainerKind.ClosetShelf, preferredWall: longWall))
+                            longWall = lastWall;
+                        TryWall(FurnitureKind.StorageBox, 1.10f, 0.75f, isContainer: true, containerKind: ContainerKind.StorageBox, frontClearance: 0.35f, preferredWall: longWall, restrictToPreferredWall: narrow);
+                    }
                     break;
 
                 case RoomType.Closet:
-                    if (!TryWall(FurnitureKind.Wardrobe, 1.28f, 0.74f, isContainer: true, containerKind: ContainerKind.Wardrobe, frontClearance: 0.40f))
-                        TryWall(FurnitureKind.ClosetShelf, 1.18f, 0.50f, isContainer: true, containerKind: ContainerKind.ClosetShelf, frontClearance: 0.40f);
-                    TryWall(FurnitureKind.StorageBox, 1.10f, 0.75f, isContainer: true, containerKind: ContainerKind.StorageBox, frontClearance: 0.35f);
+                    {
+                        // Built-in closet wardrobe stretched cleanly to fit the alcove width!
+                        float span = Math.Min(2.05f, Math.Max(1.28f, Math.Max(bounds.Width, bounds.Depth) - 0.30f));
+                        float stretchX = span / 1.24f;
+                        if (!TryWall(FurnitureKind.Wardrobe, span, 0.74f, isContainer: true, containerKind: ContainerKind.Wardrobe, frontClearance: 0.40f, sx: stretchX, sy: 1.0f, sz: 1.0f))
+                        {
+                            if (!TryWall(FurnitureKind.Wardrobe, 1.28f, 0.74f, isContainer: true, containerKind: ContainerKind.Wardrobe, frontClearance: 0.40f))
+                                TryWall(FurnitureKind.ClosetShelf, 1.18f, 0.50f, isContainer: true, containerKind: ContainerKind.ClosetShelf, frontClearance: 0.40f);
+                        }
+                        TryWall(FurnitureKind.StorageBox, 1.10f, 0.75f, isContainer: true, containerKind: ContainerKind.StorageBox, frontClearance: 0.35f);
+                    }
                     break;
 
                 case RoomType.Garage:
-                    // Keep garage bay open; line the back & side walls with workbench, toolboard, tool cabinet, shelves, crates, barrel & trash.
+                    // Keep garage bay open; line the back & side walls with workbench, toolboard, tool cabinet, shelves, crates, bike, barrel & trash.
                     TryWall(FurnitureKind.Workbench, 2.22f, 1.02f, isContainer: true, containerKind: ContainerKind.Workbench, surfaceHeight: 0.92f, allowSurfaceLoot: true);
                     TryWall(FurnitureKind.ToolCabinet, 0.74f, 0.55f, isContainer: true, containerKind: ContainerKind.ToolCabinet, surfaceHeight: 0.62f, allowSurfaceLoot: true);
                     TryWall(FurnitureKind.WorkShelf, 1.84f, 0.66f, isContainer: true, containerKind: ContainerKind.GarageCrate);
@@ -691,6 +869,7 @@ namespace SyntyGame.Procgen
                     TryWall(FurnitureKind.GarageBarrel, 0.74f, 0.76f, frontClearance: 0.35f);
                     TryWall(FurnitureKind.TrashBag, 0.88f, 0.90f, frontClearance: 0.30f);
                     TryWall(FurnitureKind.GarageBucket, 0.44f, 0.40f, frontClearance: 0.25f);
+                    if (r.Area >= 6) TryWall(FurnitureKind.GarageBike, 1.75f, 0.65f, frontClearance: 0.35f);
                     TryWallMount(FurnitureKind.ToolBoard, 1.90f, 0.16f, 1.68f);
                     if (r.Area >= 6)
                         TryWall(FurnitureKind.GarageCrate, 1.12f, 1.48f, isContainer: true, containerKind: ContainerKind.GarageCrate);
@@ -701,7 +880,9 @@ namespace SyntyGame.Procgen
         static bool IsTallWallPiece(FurnitureKind k) =>
             k == FurnitureKind.Fridge || k == FurnitureKind.Wardrobe || k == FurnitureKind.BathroomCabinet ||
             k == FurnitureKind.WorkShelf || k == FurnitureKind.ClosetShelf || k == FurnitureKind.Shower ||
-            k == FurnitureKind.Workbench;
+            k == FurnitureKind.Workbench || k == FurnitureKind.TVCabinet || k == FurnitureKind.Bookshelf ||
+            k == FurnitureKind.Fireplace || k == FurnitureKind.Piano || k == FurnitureKind.StereoSpeaker ||
+            k == FurnitureKind.ArtStanding;
 
         static void PlaceCeilingFixture(Room r, Rect2 bounds, float ceilingY, int seed, Random rng, List<FurniturePlacement> outList)
         {
