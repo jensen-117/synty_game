@@ -91,6 +91,9 @@ namespace SyntyGame.Editor.Setup
             // 1600 x 1200 frame: fit the taller of the two extents (plus margin).
             float ortho = Mathf.Max(b.Depth * 0.5f, b.Width * 0.5f * 0.75f) + 8f;
 
+            // The first render after a build draws flat placeholder colours while shaders compile: warm up first.
+            ProjectSetup.Shot(F("_warmup.png"), c + Vector3.up * 300f, Quaternion.Euler(90, 0, 0), true, ortho);
+            File.Delete(Path.Combine(ProjectSetup.ScreenshotFolder, F("_warmup.png")));
             ProjectSetup.Shot(F("top_down.png"), c + Vector3.up * 300f, Quaternion.Euler(90, 0, 0), true, ortho);
             var houses = UnityEngine.Object.FindObjectsByType<ModularHouse>(FindObjectsSortMode.None);
             foreach (var h in houses) h.SetRoofVisible(false);
