@@ -71,6 +71,7 @@ namespace SyntyGame.StormTools
         [MenuItem("SyntyGame/Storm/Ingest #| Neighborhood Copy")]
         public static void IngestHash()
         {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if (!File.Exists(HashSourceScene)) SyntyGame.Editor.Setup.HashNeighborhoodSetup.Run();
             string storm = Folder + "/Neighborhood_Hash_Storm.unity", plain = Folder + "/Neighborhood_Hash_Base.unity";
             IngestScene(HashSourceScene, storm, plain, "NeighborhoodHash_Region", "NeighborhoodHash_Featureset");

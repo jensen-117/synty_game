@@ -274,11 +274,11 @@ namespace SyntyGame.Editor.Setup
                     if (layout.roads.Any(o => o != road && o.rect.xMin - 6f < p.x && p.x < o.rect.xMax + 6f && o.rect.zMin - 6f < p.y && p.y < o.rect.zMax + 6f)) continue; // crossing
                     if (InAny(layout.lots.Select(l => l.driveway), p, 4f)) continue;
                     float yaw = (alongZ ? 0f : 90f) + (side > 0 ? 0f : 180f) + Rnd(-6f, 6f);
-                    if (PlaceCar(cars, parent, p, yaw, alongZ) != null) k++;
+                    if (PlaceCar(cars, parent, p, yaw, alongZ, Rect.MinMaxRect(road.rect.xMin - 0.5f, road.rect.zMin - 0.5f, road.rect.xMax + 0.5f, road.rect.zMax + 0.5f)) != null) k++;
                 }
-                GameObject PlaceCar(Pool pool, Transform par, Vector2 at, float yaw, bool alongZ)
+                GameObject PlaceCar(Pool pool, Transform par, Vector2 at, float yaw, bool alongZ, Rect ownRoad)
                 {
-                    if (!pool.Any || !occ.Free(at, 2.6f)) return null;
+                    if (!pool.Any || !occ.Free(at, 2.6f, ownRoad, 0.9f)) return null;
                     var prefab = pool.Pick(rng);
                     var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, par);
                     go.transform.SetPositionAndRotation(new Vector3(at.x, 0f, at.y), Quaternion.Euler(0f, yaw, 0f));
@@ -342,10 +342,13 @@ namespace SyntyGame.Editor.Setup
             readonly List<Rect> rects = new List<Rect>();
             public void Add(Vector2 c, float r) => circles.Add((c, r));
             public void Block(Rect r) => rects.Add(r);
-            public bool Free(Vector2 p, float r)
+            /// <param name="allow">A blocked rectangle to ignore (a parked car may stand on its own road).</param>
+            /// <param name="rectR">Clearance from blocked rectangles, if it differs from <paramref name="r"/>.</param>
+            public bool Free(Vector2 p, float r, Rect? allow = null, float rectR = -1f)
             {
+                float m = rectR < 0f ? r : rectR;
                 foreach (var rc in rects)
-                    if (p.x > rc.xMin - r && p.x < rc.xMax + r && p.y > rc.yMin - r && p.y < rc.yMax + r) return false;
+                    if (rc != allow && p.x > rc.xMin - m && p.x < rc.xMax + m && p.y > rc.yMin - m && p.y < rc.yMax + m) return false;
                 foreach (var (c, cr) in circles)
                     if ((p - c).sqrMagnitude < (r + cr) * (r + cr)) return false;
                 return true;
