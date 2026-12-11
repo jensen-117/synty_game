@@ -148,12 +148,12 @@ namespace SyntyGame.Editor.Setup
         /// </summary>
         static readonly (string name, float hour, string sky, float exposure, Color sun, float sunI, float shadow, float ambient, float fogStart, float fogEnd)[] Stations =
         {
-            ("late night", 4f,    "skybox_plain_emx_9", 0.32f, new Color(0.55f, 0.65f, 0.90f), 0.10f, 0.5f, 0.28f, 25f, 170f),
+            ("late night", 4f,    "skybox_plain_emx_9", 0.40f, new Color(0.55f, 0.65f, 0.90f), 0.16f, 0.5f, 0.45f, 25f, 170f),
             ("dawn",       5.5f,  "skybox_plain_emx_3", 0.70f, new Color(1.00f, 0.70f, 0.50f), 0.40f, 0.6f, 0.60f, 40f, 220f),
             ("morning",    8f,    "skybox_emx_11",      1.00f, new Color(1.00f, 0.95f, 0.86f), 1.00f, 0.7f, 1.00f, 60f, 320f),
             ("afternoon",  16.5f, "skybox_emx_11",      1.00f, new Color(1.00f, 0.93f, 0.82f), 1.00f, 0.7f, 1.00f, 60f, 320f),
             ("dusk",       19f,   "skybox_plain_emx_5", 0.75f, new Color(1.00f, 0.60f, 0.40f), 0.45f, 0.6f, 0.65f, 40f, 220f),
-            ("night",      21.5f, "skybox_plain_emx_9", 0.32f, new Color(0.55f, 0.65f, 0.90f), 0.10f, 0.5f, 0.28f, 25f, 170f),
+            ("night",      21.5f, "skybox_plain_emx_9", 0.40f, new Color(0.55f, 0.65f, 0.90f), 0.16f, 0.5f, 0.45f, 25f, 170f),
         };
         const string StormSky = "skybox_plain_emx_7";
         const string CycleMaterialPath = PanoFolder + "/SkyCycle.mat";
@@ -256,8 +256,12 @@ namespace SyntyGame.Editor.Setup
             vel.y = new ParticleSystem.MinMaxCurve(-20f);
             vel.z = new ParticleSystem.MinMaxCurve(0.4f);
             var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(50f, 1f, 50f);
+            // A flat ring round the camera, not a box over it: drops falling right past the lens stretch into
+            // screen-high bars, so nothing spawns within ~2.5 m.
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 25f;
+            shape.radiusThickness = 0.9f;
+            shape.rotation = new Vector3(90f, 0f, 0f);
             var em = ps.emission;
             em.rateOverTime = 0f;
             var col = ps.collision;

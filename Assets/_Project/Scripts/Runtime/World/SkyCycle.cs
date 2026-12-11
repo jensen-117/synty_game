@@ -49,6 +49,7 @@ namespace SyntyGame.World
         [Tooltip("Ground colour for the ambient light, scaled by the light level.")] public Color groundColour = new Color(0.26f, 0.28f, 0.22f);
         public ParticleSystem rain;
         public float rainPerSecond = 4000f;
+        public Color rainColour = new Color(0.78f, 0.82f, 0.90f, 0.45f);
         public bool keys = true;
         public bool showClock = true;
 
@@ -200,6 +201,10 @@ namespace SyntyGame.World
             {
                 var em = rain.emission;
                 em.rateOverTime = rainPerSecond * k * k;
+                // Unlit streaks would glow at night: dim them with the light level.
+                var main = rain.main;
+                float lit = Mathf.Lerp(0.3f, 1f, Mathf.Clamp01(exposure));
+                main.startColor = new Color(rainColour.r * lit, rainColour.g * lit, rainColour.b * lit, rainColour.a);
                 if (k > 0.01f && !rain.isPlaying) rain.Play();
                 else if (k <= 0.01f && rain.isPlaying) rain.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
