@@ -55,6 +55,13 @@ namespace SyntyGame.Editor.Setup
                     var piece = door.transform.parent;
                     var fwd = piece.forward; fwd.y = 0; fwd.Normalize();
                     var centre = piece.TransformPoint(new Vector3(-1.27f, 0f, 0.1f));
+                    if (door.rollUp)
+                    {
+                        // Garage doors: the opening is wherever the shut panel is.
+                        centre = door.Centre;
+                        centre.y = piece.position.y;
+                        fwd = door.Through;
+                    }
                     foreach (int dir in new[] { -1, 1 })
                     {
                         var start = centre - fwd * (1.6f * dir);

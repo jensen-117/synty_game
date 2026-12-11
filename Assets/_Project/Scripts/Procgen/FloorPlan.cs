@@ -9,7 +9,20 @@ using System.Collections.Generic;
 // plus a 2 x 2 wing at one end, sticking out to the front or the back.
 namespace SyntyGame.Procgen
 {
-    public enum RoomType { Living, Kitchen, Bedroom, Bathroom, Hall }
+    // Append only: plans store these as ints.
+    public enum RoomType { Living, Kitchen, Bedroom, Bathroom, Hall, Garage, Den, Utility, Pantry, MudRoom, Closet }
+
+    public enum RoofKind { Hip, Flat }
+
+    /// <summary>A rectangle of cells under one roof. Hip: 3 cells deep (z), 4+ wide, ridge along x. Flat: any size.</summary>
+    [Serializable]
+    public struct RoofSection
+    {
+        public RoofKind kind;
+        public int x0, z0, x1, z1; // max exclusive
+        public RoofSection(RoofKind kind, int x0, int z0, int x1, int z1) { this.kind = kind; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; }
+        public bool Contains(int x, int z) => x >= x0 && x < x1 && z >= z0 && z < z1;
+    }
 
     /// <summary>Footprint of a single-storey house. The L shapes add a 2 x 2 wing at the left or right end.</summary>
     public enum HouseShape { Rectangle, LFrontLeft, LFrontRight, LBackLeft, LBackRight }
@@ -84,6 +97,26 @@ namespace SyntyGame.Procgen
         /// <summary>Doors in the outside walls. The first one is the front door (North side).</summary>
         public List<CellEdge> exteriorDoors = new List<CellEdge>();
         public List<CellEdge> windows = new List<CellEdge>();
+        /// <summary>Roof made of sections (houses built from a recipe). Empty: one hip roof over the 3-deep main body, as before.</summary>
+        public List<RoofSection> roofs = new List<RoofSection>();
+        /// <summary>Two-cell roll-up garage doors, each stored as the edge of its left (-X) cell. North or South sides only.</summary>
+        public List<CellEdge> garageDoors = new List<CellEdge>();
+        /// <summary>Recipe name, if the plan came from one.</summary>
+        public string recipe = "";
+
+        public bool IsGarage(int x, int z) { var r = Get(RoomAt(x, z)); return r != null && r.type == RoomType.Garage; }
+
+        /// <summary>True if the edge is one of the two cells of a garage door; isRightCell for the +X one.</summary>
+        public bool InGarageDoor(CellEdge e, out bool isRightCell)
+        {
+            isRightCell = false;
+            foreach (var g in garageDoors)
+            {
+                if (g.Equals(e)) return true;
+                if (new CellEdge(g.x + 1, g.z, g.side).Equals(e)) { isRightCell = true; return true; }
+            }
+            return false;
+        }
 
         public CellEdge FrontDoor => exteriorDoors[0];
 

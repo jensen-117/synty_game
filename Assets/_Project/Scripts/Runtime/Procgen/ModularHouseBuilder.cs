@@ -65,8 +65,9 @@ namespace SyntyGame.World
                     case PieceKind.Floor:
                     {
                         var go = Place(kit.floor, floors, instantiate, pos, pc.yaw);
-                        // Town varies floors by swapping the atlas material on the same tile (demo: kitchen 01_B, bathroom 04_B).
-                        var mat = pc.roomA == (int)RoomType.Kitchen ? kit.kitchenFloor : pc.roomA == (int)RoomType.Bathroom ? kit.bathroomFloor : null;
+                        // Town varies floors by swapping the material on the same tile (demo: kitchen 01_B, bathroom 04_B);
+                        // bedrooms keep the tile's own carpet.
+                        var mat = FloorMaterial(kit, (RoomType)pc.roomA);
                         if (mat != null)
                             foreach (var r in go.GetComponentsInChildren<Renderer>())
                             {
@@ -156,6 +157,19 @@ namespace SyntyGame.World
                     case PieceKind.LandingRailShort: if (kit.landingRailShort != null) Place(kit.landingRailShort, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.LandingRailEnd: if (kit.landingRailEnd != null) Place(kit.landingRailEnd, stairsGroup, instantiate, pos, pc.yaw); break;
                     case PieceKind.RailPost: if (kit.railPost != null) Place(kit.railPost, stairsGroup, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofFlat: if (kit.roofFlat != null) Stretch(Place(kit.roofFlat, roof, instantiate, pos, pc.yaw), pc); break;
+                    case PieceKind.RoofFlatLip: if (kit.roofFlatLip != null) Place(kit.roofFlatLip, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.RoofFlatLipCorner: if (kit.roofFlatLipCorner != null) Place(kit.roofFlatLipCorner, roof, instantiate, pos, pc.yaw); break;
+                    case PieceKind.GarageFloor: if (kit.garageFloor != null) Stretch(Place(kit.garageFloor, floors, instantiate, pos, pc.yaw), pc); break;
+                    case PieceKind.GarageDoorWall:
+                    {
+                        var prefab = kit.garageDoorWall != null ? kit.garageDoorWall : wall;
+                        var go = Place(prefab, walls, instantiate, pos, pc.yaw);
+                        go.name = $"{prefab.name}_{pc.edge}";
+                        if (kit.garageDoorWall != null) RollUpGarageDoor(go, warnings);
+                        if (kit.garageDoorWall == null) Place(wall, walls, instantiate, pos + Quaternion.Euler(0, pc.yaw, 0) * new Vector3(-Cell, 0, 0), pc.yaw);
+                        break;
+                    }
                 }
             }
 
@@ -207,6 +221,74 @@ namespace SyntyGame.World
         }
 
         /// <summary>
+        /// ExteriorWall_GarageDoor_01 keeps its panel as a child (SM_Bld_House_Wall_GarageDoor_02, pivoted at its top
+        /// edge). Makes the panel a roll-up <see cref="ModularDoor"/> (inside is the piece's -Z), swaps the wall's own
+        /// colliders for two jambs and a header round the opening the panel fills, and adds a doorway trigger so the
+        /// door can be shut again from under it.
+        /// </summary>
+        static void RollUpGarageDoor(GameObject wall, List<string> warnings)
+        {
+            Transform panel = null;
+            foreach (Transform child in wall.transform)
+                if (child.GetComponent<Renderer>() != null && child.name.IndexOf("Door", System.StringComparison.OrdinalIgnoreCase) >= 0) { panel = child; break; }
+            var panelMesh = panel != null ? panel.GetComponent<MeshFilter>() : null;
+            if (panelMesh == null || panelMesh.sharedMesh == null)
+            {
+                warnings?.Add($"{wall.name}: no garage door panel child found; garage door left shut.");
+                return;
+            }
+
+            // The opening is where the shut panel is, in the wall's space.
+            var opening = BoundsIn(panelMesh.sharedMesh.bounds, panel, wall.transform);
+            var wallMesh = wall.GetComponent<MeshFilter>();
+            if (wallMesh != null && wallMesh.sharedMesh != null)
+            {
+                var w = wallMesh.sharedMesh.bounds;
+                foreach (var c in wall.GetComponents<Collider>()) c.enabled = false;
+                float z0 = w.min.z, z1 = w.max.z;
+                AddBox(wall, new Vector3(w.min.x, w.min.y, z0), new Vector3(opening.min.x, w.max.y, z1));
+                AddBox(wall, new Vector3(opening.max.x, w.min.y, z0), new Vector3(w.max.x, w.max.y, z1));
+                AddBox(wall, new Vector3(opening.min.x, opening.max.y, z0), new Vector3(opening.max.x, w.max.y, z1));
+            }
+            else warnings?.Add($"{wall.name}: no wall mesh on the piece; its own colliders kept (the doorway may be blocked).");
+
+            bool hasCollider = false;
+            foreach (var c in panel.GetComponents<Collider>()) if (c.enabled && !c.isTrigger) hasCollider = true;
+            if (!hasCollider) panel.gameObject.AddComponent<BoxCollider>(); // sized to the mesh
+
+            var reachGo = new GameObject("GarageDoorReach");
+            reachGo.transform.SetParent(wall.transform, false);
+            reachGo.transform.localPosition = new Vector3(opening.center.x, opening.center.y, opening.center.z);
+            var reach = reachGo.AddComponent<BoxCollider>();
+            reach.isTrigger = true;
+            reach.size = new Vector3(Mathf.Max(0.5f, opening.size.x - 0.1f), opening.size.y, 1.6f);
+
+            var door = panel.GetComponent<ModularDoor>();
+            if (door == null) door = panel.gameObject.AddComponent<ModularDoor>();
+            reachGo.AddComponent<DoorReach>().door = door;
+            door.rollUpReach = reach;
+            door.InitRollUp(Vector3.back, false);
+        }
+
+        /// <summary>A mesh's bounds in <paramref name="space"/>, for a mesh on <paramref name="child"/> below it.</summary>
+        static Bounds BoundsIn(Bounds local, Transform child, Transform space)
+        {
+            var m = space.worldToLocalMatrix * child.localToWorldMatrix;
+            var b = new Bounds(m.MultiplyPoint3x4(local.min), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+                b.Encapsulate(m.MultiplyPoint3x4(new Vector3((i & 1) == 0 ? local.min.x : local.max.x, (i & 2) == 0 ? local.min.y : local.max.y, (i & 4) == 0 ? local.min.z : local.max.z)));
+            return b;
+        }
+
+        static void AddBox(GameObject go, Vector3 min, Vector3 max)
+        {
+            if (max.x - min.x < 0.01f || max.y - min.y < 0.01f || max.z - min.z < 0.01f) return;
+            var b = go.AddComponent<BoxCollider>();
+            b.center = (min + max) * 0.5f;
+            b.size = max - min;
+        }
+
+        /// <summary>
         /// Door pieces keep the leaf as a child whose pivot is the hinge (Town: InteriorWall_Door_01 -> ..._Door_02,
         /// Door_01..03 -> SM_Bld_House_Door). Adds a <see cref="ModularDoor"/> to it.
         /// </summary>
@@ -242,6 +324,20 @@ namespace SyntyGame.World
             var box = ramp.AddComponent<BoxCollider>();
             box.size = new Vector3(1.55f, 0.2f, len + 0.1f);
         }
+
+        static Material FloorMaterial(ModularHouseKit kit, RoomType type)
+        {
+            switch (type)
+            {
+                case RoomType.Kitchen: case RoomType.Pantry: case RoomType.Utility: return kit.kitchenFloor;
+                case RoomType.Bathroom: return kit.bathroomFloor;
+                case RoomType.Living: case RoomType.Den: case RoomType.Hall: case RoomType.MudRoom: return kit.woodFloor;
+                default: return null;
+            }
+        }
+
+        static void Stretch(GameObject go, Piece pc) =>
+            go.transform.localScale = new Vector3(pc.sx > 0f ? pc.sx : 1f, 1f, pc.sz > 0f ? pc.sz : 1f);
 
         static GameObject Place(GameObject prefab, Transform parent, NeighborhoodSceneBuilder.InstantiateFn instantiate, Vector3 pos, float yaw)
         {
