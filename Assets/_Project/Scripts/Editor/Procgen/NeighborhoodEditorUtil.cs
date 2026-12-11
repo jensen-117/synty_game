@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.IO;
+using SyntyGame.Procgen;
 using System.Linq;
 using SyntyGame.World;
 using UnityEditor;
@@ -17,6 +19,7 @@ namespace SyntyGame.Editor.Procgen
             if (asset == null) return;
             Undo.RecordObject(asset, newSeed ? "New Seed + Generate Layout" : "Generate Layout");
             if (newSeed) asset.seed = Random.Range(1, int.MaxValue);
+            if (asset.shape == NeighborhoodShape.Hash) asset.houseSpecs = LoadHouseSpecs();
             int variants = set != null && set.ValidHouseCount > 0 ? set.ValidHouseCount : asset.houseVariantCount;
             asset.Regenerate(variants);
             EditorUtility.SetDirty(asset);
@@ -57,7 +60,7 @@ namespace SyntyGame.Editor.Procgen
             Clear(builder);
             var root = NeighborhoodSceneBuilder.Build(asset.layout, set, builder.transform,
                 (prefab, parent) => (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent),
-                out var report);
+                out var report, LoadRecipeTexts());
             Undo.RegisterCreatedObjectUndo(root, "Build Neighborhood");
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
 
@@ -67,6 +70,32 @@ namespace SyntyGame.Editor.Procgen
                 else Debug.LogWarning($"[Neighborhood] {w}", builder);
             }
             Debug.Log($"[Neighborhood] Built seed {asset.seed}: {report}.", root);
+        }
+
+        // ---------------------------------------------------------------- Floorplan recipes
+
+        public const string RecipeFolder = "Assets/_Project/Data/HouseRecipes";
+
+        /// <summary>Every recipe in Data/HouseRecipes by name (file name without .txt).</summary>
+        public static Dictionary<string, string> LoadRecipeTexts()
+        {
+            var d = new Dictionary<string, string>();
+            if (!Directory.Exists(RecipeFolder)) return d;
+            foreach (var path in Directory.GetFiles(RecipeFolder, "*.txt"))
+                d[Path.GetFileNameWithoutExtension(path)] = File.ReadAllText(path);
+            return d;
+        }
+
+        /// <summary>Footprints of the recipes that parse, sorted by name with numbers in order (house_2 before house_10).</summary>
+        public static List<HouseSpec> LoadHouseSpecs()
+        {
+            var list = new List<HouseSpec>();
+            foreach (var kv in LoadRecipeTexts().OrderBy(k => System.Text.RegularExpressions.Regex.Replace(k.Key, @"\d+", m => m.Value.PadLeft(6, '0'))))
+            {
+                try { list.Add(HouseSpec.FromPlan(kv.Key, PlanRecipe.Parse(kv.Value))); }
+                catch (System.Exception e) { Debug.LogWarning($"[Neighborhood] Recipe {kv.Key} skipped: {e.Message}"); }
+            }
+            return list;
         }
 
         public static void Clear(NeighborhoodBuilder builder)
@@ -421,7 +450,7 @@ namespace SyntyGame.Editor.Procgen
             return builder;
         }
 
-        static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        internal static T LoadOrCreate<T>(string path) where T : ScriptableObject
         {
             var existing = AssetDatabase.LoadAssetAtPath<T>(path);
             if (existing != null) return existing;

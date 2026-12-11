@@ -29,7 +29,13 @@ namespace SyntyGame.World
         }
 
         public static GameObject Build(NeighborhoodLayout layout, NeighborhoodPrefabSet set, Transform parent,
-                                       InstantiateFn instantiate, out Report report)
+                                       InstantiateFn instantiate, out Report report) =>
+            Build(layout, set, parent, instantiate, out report, null);
+
+        /// <param name="recipes">Floorplan recipe texts by name (see <see cref="PlanRecipe"/>), for lots that name a
+        /// recipe. The editor reads them from Data/HouseRecipes.</param>
+        public static GameObject Build(NeighborhoodLayout layout, NeighborhoodPrefabSet set, Transform parent,
+                                       InstantiateFn instantiate, out Report report, IDictionary<string, string> recipes)
         {
             if (layout == null) throw new ArgumentNullException(nameof(layout));
             if (instantiate == null) instantiate = (p, t) => UnityEngine.Object.Instantiate(p, t);
@@ -52,6 +58,15 @@ namespace SyntyGame.World
             float m = set != null ? set.groundMargin : 20f;
             CreateSurface(surfaces, "Ground", new Rect2(b.xMin - m, b.zMin - m, b.xMax + m, b.zMax + m), -0.05f, mats.Ground, 0.5f);
             report.surfaces++;
+
+            // Pockets: the overgrown back lots of 3-house cells and the eye's park (dressed later; flat for now).
+            if (layout.pockets != null)
+                foreach (var p in layout.pockets)
+                {
+                    CreateSurface(surfaces, p.kind == PocketKind.Park ? $"Park_{p.cell}" : $"Pocket_{p.cell}", p.rect, -0.04f,
+                                  p.kind == PocketKind.Park ? mats.Park : mats.Pocket, 0.5f);
+                    report.surfaces++;
+                }
 
             // Roads
             foreach (var r in layout.roads)
@@ -78,7 +93,14 @@ namespace SyntyGame.World
 
                 if (set == null) continue;
 
-                if (set.UsesModularHouse(lot.id))
+                string recipeText = null;
+                if (!string.IsNullOrEmpty(lot.recipe) && recipes != null && !recipes.TryGetValue(lot.recipe, out recipeText))
+                    report.warnings.Add($"Lot {lot.id}: recipe {lot.recipe} not found.");
+                if (recipeText != null && set.modularKit != null && set.modularKit.IsUsable)
+                {
+                    BuildRecipeHouse(layout, lot, recipeText, set, houses, instantiate, doors, report);
+                }
+                else if (set.UsesModularHouse(lot.id))
                 {
                     BuildModularHouse(layout, lot, set, houses, instantiate, doors, report);
                 }
@@ -244,6 +266,44 @@ namespace SyntyGame.World
             doors[lot.id] = new DoorInfo { point = new Vector3(p.x, 0, p.z), forward = fwd, right = new Vector3(fwd.z, 0, -fwd.x) };
             report.warnings.Add($"(info) Lot {lot.id}: modular house {(two != null ? "TwoStorey" : plan.shape.ToString())}{(plan.porch.Count > 0 ? " + porch" : "")} {plan.width}x{plan.depth} cells, rooms {string.Join(", ", plan.rooms)}" +
                                 (two != null ? $"; upstairs {string.Join(", ", two.upper.rooms)}." : "."));
+        }
+
+        /// <summary>
+        /// Builds a floorplan recipe house (mirrored if the lot says so) facing the lot's street, and runs the
+        /// driveway straight to its garage door if it has one.
+        /// </summary>
+        static void BuildRecipeHouse(NeighborhoodLayout layout, LotData lot, string recipeText, NeighborhoodPrefabSet set,
+                                     Transform parent, InstantiateFn instantiate, Dictionary<int, DoorInfo> doors, Report report)
+        {
+            FloorPlan plan;
+            try { plan = PlanRecipe.Parse(recipeText, lot.houseSeed, lot.mirror); }
+            catch (Exception e) { report.warnings.Add($"Lot {lot.id}: recipe {lot.recipe} failed: {e.Message}"); return; }
+
+            var go = ModularHouseBuilder.Build(plan, set.modularKit, lot.houseSeed, instantiate, report.warnings);
+            go.transform.SetParent(parent, false);
+            PlaceFacing(go, lot.facing, 0f, lot.houseFrontAnchor, lot.houseZone, lot, report, lot.recipe);
+            go.name = $"Lot{lot.id:00}_{lot.recipe}{(lot.mirror ? "_mirrored" : "")}";
+            report.houses++;
+            report.modularHouses++;
+
+            var house = go.GetComponent<ModularHouse>();
+            var f2 = FacingUtil.Forward(lot.facing);
+            var fwd = new Vector3(f2.x, 0, f2.z);
+            var p = go.transform.TransformPoint(house.frontDoorLocal);
+            doors[lot.id] = new DoorInfo { point = new Vector3(p.x, 0, p.z), forward = fwd, right = new Vector3(fwd.z, 0, -fwd.x) };
+
+            if (plan.garageDoors.Count > 0)
+            {
+                // The 2-cell door's left cell is stored; its centre is on the line between the two cells, at the front face.
+                var g = plan.garageDoors[0];
+                HouseAssembly.Origin(plan, out float x0, out float z0);
+                var local = new Vector3(x0 + (g.x + 1) * HouseAssembly.Cell, 0f, z0 + (g.z + 1) * HouseAssembly.Cell);
+                var world = go.transform.TransformPoint(local);
+                if (RouteDrivewayToAttachedGarage(layout, lot, new Vector3(world.x, 0, world.z), set.attachedGarageDrivewayWidth))
+                    report.attachedGarages++;
+                else report.warnings.Add($"Lot {lot.id}: couldn't run a driveway to the {lot.recipe} garage door.");
+            }
+            report.warnings.Add($"(info) Lot {lot.id} ({lot.cell}, faces {lot.facing}): {lot.recipe}{(lot.mirror ? " mirrored" : "")}, {plan.width}x{plan.depth} cells, seed {lot.houseSeed}.");
         }
 
         /// <summary>Rotates to face <paramref name="facing"/>, centres the footprint on a point, keeps it inside a rect.</summary>
@@ -534,7 +594,9 @@ namespace SyntyGame.World
             public Material Road => (set != null && set.roadMaterial) ? set.roadMaterial : road ??= Make("Road", new Color(0.22f, 0.22f, 0.24f));
             public Material Court => (set != null && set.courtMaterial) ? set.courtMaterial : court ??= Make("Court", new Color(0.27f, 0.27f, 0.29f));
             public Material Driveway => (set != null && set.drivewayMaterial) ? set.drivewayMaterial : driveway ??= Make("Driveway", new Color(0.55f, 0.54f, 0.5f));
-            Material footpath, kerb, white, yellow;
+            Material footpath, kerb, white, yellow, pocket, park;
+            public Material Pocket => pocket ??= Make("Pocket", new Color(0.42f, 0.45f, 0.25f));
+            public Material Park => park ??= Make("Park", new Color(0.27f, 0.47f, 0.22f));
             public Material Footpath => (set != null && set.footpathMaterial) ? set.footpathMaterial : footpath ??= Make("Footpath", new Color(0.68f, 0.68f, 0.66f));
             public Material Kerb => (set != null && set.kerbMaterial) ? set.kerbMaterial : kerb ??= Make("Kerb", new Color(0.6f, 0.6f, 0.6f));
             public Material MarkingWhite => (set != null && set.markingWhiteMaterial) ? set.markingWhiteMaterial : white ??= Make("MarkingWhite", new Color(0.9f, 0.9f, 0.88f));
