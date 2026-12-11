@@ -15,6 +15,11 @@ namespace SyntyGame.World
     /// zombies can see and hear through the gap), then another 150 knock it flat and the doorway is open.
     /// At runtime the leaf cuts itself out of the zombies' NavMesh (a carving NavMeshObstacle), so an open or
     /// broken door is a way through and a shut one isn't.
+    ///
+    /// A roll-up garage door (<see cref="InitRollUp"/>) is the same door with a different motion: its one-piece
+    /// panel runs up and over like an up-and-over door, the top edge sliding back along a track under the garage
+    /// ceiling while the bottom edge rises in the doorway, until it lies flat overhead. It animates over
+    /// <see cref="rollUpSeconds"/> and only counts as open (passable, out of the NavMesh) once it's most of the way up.
     /// </summary>
     public class ModularDoor : MonoBehaviour, IInteractable, IHittable, IBreachable
     {
@@ -27,6 +32,21 @@ namespace SyntyGame.World
         public float holedAskew = 9f;
         [SerializeField, HideInInspector] Quaternion closedRotation = Quaternion.identity;
         [SerializeField, HideInInspector] bool initialised;
+        [Tooltip("Garage roll-up door: runs up and over instead of swinging.")]
+        public bool rollUp;
+        [Tooltip("Roll-up only: the way into the garage, in the parent piece's space.")]
+        public Vector3 rollUpInward = Vector3.back;
+        [Tooltip("Roll-up only: seconds to run fully up or down.")]
+        public float rollUpSeconds = 2.4f;
+        [Tooltip("Roll-up only: degrees a beaten-through panel is caved in at the bottom.")]
+        public float rollUpHoledTilt = 7f;
+        [Tooltip("Roll-up only: trigger in the doorway that offers E while the panel is up overhead.")]
+        public Collider rollUpReach;
+        /// <summary>Roll-up only: 0 shut .. 1 fully up.</summary>
+        [SerializeField, HideInInspector] float rollUpProgress;
+        // Where the leaf sits shut (a roll-up panel moves, so its saved position may be an open one).
+        [SerializeField, HideInInspector] Vector3 savedClosedPosition;
+        [SerializeField, HideInInspector] bool hasClosedPosition;
 
         // The leaf's shape in its piece's space with the door shut, worked out from the mesh.
         Vector3 closedPosition, centreP, throughP, widthP;
@@ -50,6 +70,20 @@ namespace SyntyGame.World
             SetOpen(startOpen);
         }
 
+        /// <summary>Makes this a roll-up garage door. <paramref name="inwardInParent"/> points into the garage, in the parent piece's space.</summary>
+        public void InitRollUp(Vector3 inwardInParent, bool startOpen)
+        {
+            closedRotation = transform.localRotation;
+            savedClosedPosition = transform.localPosition;
+            hasClosedPosition = true;
+            initialised = true;
+            rollUp = true;
+            rollUpInward = inwardInParent;
+            isOpen = startOpen;
+            rollUpProgress = startOpen ? 1f : 0f;
+            ApplyVisuals();
+        }
+
         void Awake()
         {
             if (!initialised) { closedRotation = transform.localRotation; initialised = true; }
@@ -67,6 +101,15 @@ namespace SyntyGame.World
             ApplyVisuals();
         }
 
+        void Update()
+        {
+            if (!rollUp || logic.Broken) return;
+            float target = isOpen ? 1f : 0f;
+            if (Mathf.Approximately(rollUpProgress, target)) return;
+            rollUpProgress = Mathf.MoveTowards(rollUpProgress, target, Time.deltaTime / Mathf.Max(0.05f, rollUpSeconds));
+            ApplyVisuals();
+        }
+
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
 
@@ -74,7 +117,7 @@ namespace SyntyGame.World
         {
             if (measured) return;
             measured = true;
-            closedPosition = transform.localPosition;
+            closedPosition = hasClosedPosition ? savedClosedPosition : transform.localPosition;
             var mf = GetComponent<MeshFilter>();
             var b = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds : new Bounds(new Vector3(0.5f, 1f, 0f), new Vector3(1f, 2f, 0.05f));
             var s = transform.localScale;
@@ -113,8 +156,10 @@ namespace SyntyGame.World
             return Vector3.Dot(a - c, t) > 0f == Vector3.Dot(b - c, t) > 0f;
         }
 
-        public bool Passable => isOpen || logic.Broken;
-        public bool SeeThrough => isOpen || logic.SeeThrough;
+        public bool Passable => logic.Broken || (rollUp ? isOpen && rollUpProgress >= RollUpDoorMotion.PassableFrom : isOpen);
+        public bool SeeThrough => logic.SeeThrough || (rollUp ? rollUpProgress >= RollUpDoorMotion.SeeUnderFrom : isOpen);
+        /// <summary>Roll-up only: 0 shut .. 1 fully up (animates).</summary>
+        public float RollUpProgress => rollUpProgress;
         public int HitsLeft => Passable ? 0 : logic.HitsLeft;
         public DoorStage Stage => logic.stage;
 
@@ -127,21 +172,27 @@ namespace SyntyGame.World
         public void GetActions(IInteractor who, List<InteractAction> into)
         {
             if (logic.Broken) return;
-            into.Add(new InteractAction(KeyCode.E, isOpen ? "Close door" : "Open door", 0f, _ => Toggle()));
+            string what = rollUp ? "garage door" : "door";
+            into.Add(new InteractAction(KeyCode.E, isOpen ? $"Close {what}" : $"Open {what}", 0f, _ => Toggle()));
         }
 
-        public void SetOpen(bool open)
+        public void SetOpen(bool open) => SetOpen(open, !Application.isPlaying);
+
+        /// <summary>Opens or shuts it. A roll-up door runs up or down over time unless <paramref name="instant"/>.</summary>
+        public void SetOpen(bool open, bool instant)
         {
             if (!initialised) { closedRotation = transform.localRotation; initialised = true; }
             if (logic.Broken) return;
             isOpen = open;
+            if (rollUp && instant) rollUpProgress = open ? 1f : 0f;
             ApplyVisuals();
         }
 
         /// <summary>One hit from <paramref name="fromPosition"/>. An open door just swings; a shut one takes it.</summary>
         public void TakeHit(int damage, Vector3 fromPosition)
         {
-            if (isOpen || logic.Broken) return;
+            if (logic.Broken) return;
+            if (rollUp ? rollUpProgress > 0f : isOpen) return;
             lastHitFrom = fromPosition;
             var result = logic.Hit(damage);
             if (result == DoorHit.Nothing) return;
@@ -153,9 +204,44 @@ namespace SyntyGame.World
         void ApplyVisuals()
         {
             if (logic.Broken) { KnockFlat(); return; }
+            if (rollUp) { RollUpPose(); return; }
             float yaw = isOpen ? openYaw : logic.stage == DoorStage.Holed ? Mathf.Sign(openYaw) * holedAskew : 0f;
             transform.localRotation = closedRotation * Quaternion.Euler(0f, yaw, 0f);
             if (obstacle != null) obstacle.enabled = true;
+        }
+
+        /// <summary>
+        /// Places a roll-up panel for <see cref="rollUpProgress"/>: turned about its top edge, with the top edge slid
+        /// back into the garage so the bottom edge stays in the doorway (up and over), or caved in at the bottom when
+        /// beaten through. Works from the measured panel, so it doesn't matter where the mesh's pivot is.
+        /// </summary>
+        void RollUpPose()
+        {
+            Measure();
+            var inward = rollUpInward; inward.y = 0f;
+            inward = inward.sqrMagnitude > 1e-6f ? inward.normalized : Vector3.back;
+            float length = halfHeight * 2f;
+            var top = centreP + Vector3.up * halfHeight;
+            // Turning by +angle about this axis swings the bottom edge out (away from the garage) and up.
+            var axis = Vector3.Cross(Vector3.down, -inward).normalized;
+            float angle;
+            Vector3 topTarget = top;
+            if (logic.stage == DoorStage.Holed && rollUpProgress <= 0f)
+            {
+                // Caved in away from whoever beat on it, hanging from the top edge.
+                float side = Vector3.Dot(P(top) - lastHitFrom, D(inward)) >= 0f ? -1f : 1f;
+                angle = side * rollUpHoledTilt;
+            }
+            else
+            {
+                angle = RollUpDoorMotion.Angle(rollUpProgress);
+                topTarget = top + inward * RollUpDoorMotion.Slide(angle, length);
+            }
+            var q = Quaternion.AngleAxis(angle, axis);
+            transform.localRotation = q * closedRotation;
+            transform.localPosition = topTarget + q * (closedPosition - top);
+            if (obstacle != null) obstacle.enabled = !Passable;
+            if (rollUpReach != null) rollUpReach.enabled = rollUpProgress > 0f;
         }
 
         /// <summary>Lays the leaf on the floor, falling away from whoever broke it, and stops it blocking anything.</summary>
@@ -173,6 +259,7 @@ namespace SyntyGame.World
             transform.RotateAround(pivot, axis, angle);
             transform.position += Vector3.up * halfThickness;
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
+            if (rollUpReach != null) rollUpReach.enabled = false;
             if (obstacle != null) obstacle.enabled = false;
         }
     }

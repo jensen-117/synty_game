@@ -67,3 +67,32 @@ namespace SyntyGame.Buildings
         }
     }
 }
+
+namespace SyntyGame.Buildings
+{
+    /// <summary>
+    /// How a one-piece roll-up garage door runs up and over, with no Unity in it. The panel turns about its top
+    /// edge while that edge slides back along a track under the ceiling, so the bottom edge stays in the doorway
+    /// and rises, until the panel lies flat overhead (like a ladder sliding down a wall, run backwards).
+    /// </summary>
+    public static class RollUpDoorMotion
+    {
+        /// <summary>From this far up, a person or zombie fits under it (bottom edge ~2.1 m up a 2.8 m door).</summary>
+        public const float PassableFrom = 0.75f;
+        /// <summary>From this far up, there's a gap under it to see and hear through.</summary>
+        public const float SeeUnderFrom = 0.35f;
+
+        /// <summary>Degrees from upright for progress 0 (shut) .. 1 (up), eased at both ends.</summary>
+        public static float Angle(float progress)
+        {
+            float t = progress < 0f ? 0f : progress > 1f ? 1f : progress;
+            return 90f * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>How far the top edge has slid back into the garage at this angle.</summary>
+        public static float Slide(float angleDegrees, float length) => length * (float)Math.Sin(angleDegrees * Math.PI / 180.0);
+
+        /// <summary>How far the bottom edge has risen off the ground at this angle.</summary>
+        public static float BottomRise(float angleDegrees, float length) => length * (1f - (float)Math.Cos(angleDegrees * Math.PI / 180.0));
+    }
+}
