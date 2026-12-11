@@ -24,20 +24,21 @@ namespace SyntyGame.Editor.Setup
         const string Scene = "Assets/_Project/Scenes/Neighborhood_M1.unity";
 
         [MenuItem("SyntyGame/Zombies/Check Zombie Navigation")]
-        public static void Run() => Check();
+        public static void Run() => Check(Scene, ZombieSetup.ShotDir);
 
         public static void BatchRun()
         {
             int code = 1;
-            try { code = Check() ? 0 : 1; }
+            try { code = Check(Scene, ZombieSetup.ShotDir) ? 0 : 1; }
             catch (System.Exception e) { Debug.LogException(e); }
             EditorApplication.Exit(code);
         }
 
-        static bool Check()
+        /// <summary>Checks the neighbourhood in <paramref name="scene"/>; shots and nav_check.txt go to Screenshots/<paramref name="shotDir"/>.</summary>
+        public static bool Check(string scene, string shotDir)
         {
-            var report = new StringBuilder("Zombie navigation check\n\n");
-            EditorSceneManager.OpenScene(Scene);
+            var report = new StringBuilder($"Zombie navigation check: {scene}\n\n");
+            EditorSceneManager.OpenScene(scene);
             var builder = Object.FindFirstObjectByType<NeighborhoodBuilder>();
             if (builder == null || builder.layoutAsset == null || !builder.layoutAsset.HasLayout) { Debug.LogError("[ZombieNav] Neighbourhood has no layout"); return false; }
             if (builder.FindGeneratedRoot() == null) NeighborhoodEditorUtil.Build(builder);
@@ -111,17 +112,21 @@ namespace SyntyGame.Editor.Setup
                     m.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
                 }
 
-                Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, ZombieSetup.ShotDir));
-                ProjectSetup.Shot($"{ZombieSetup.ShotDir}/nav_overhead.png", new Vector3(70f, 300f, 150f), Quaternion.Euler(90, 0, 0), true, 165f);
-                ProjectSetup.Shot($"{ZombieSetup.ShotDir}/nav_oblique.png", new Vector3(190f, 120f, -60f), Quaternion.LookRotation(new Vector3(67.5f, 0, 150f) - new Vector3(190f, 120f, -60f)), false, 0);
+                Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, shotDir));
+                var lb = builder.layoutAsset.layout.bounds;
+                var mid = builder.transform.TransformPoint(new Vector3(lb.Center.x, 0f, lb.Center.z));
+                float ortho = Mathf.Max(lb.Depth * 0.5f, lb.Width * 0.5f * 0.75f) + 8f;
+                var obl = mid + new Vector3(lb.Width * 0.8f, 120f, -lb.Depth * 0.7f);
+                ProjectSetup.Shot($"{shotDir}/nav_overhead.png", mid + Vector3.up * 300f, Quaternion.Euler(90, 0, 0), true, ortho);
+                ProjectSetup.Shot($"{shotDir}/nav_oblique.png", obl, Quaternion.LookRotation(mid - obl), false, 0);
                 if (spots.Count > 0)
                 {
                     var c = spots[0];
                     var cam = c + new Vector3(14f, 12f, -14f);
-                    ProjectSetup.Shot($"{ZombieSetup.ShotDir}/nav_close.png", cam, Quaternion.LookRotation(c - cam), false, 0);
+                    ProjectSetup.Shot($"{shotDir}/nav_close.png", cam, Quaternion.LookRotation(c - cam), false, 0);
                 }
 
-                string path = Path.Combine(ProjectSetup.ScreenshotFolder, ZombieSetup.ShotDir, "nav_check.txt");
+                string path = Path.Combine(ProjectSetup.ScreenshotFolder, shotDir, "nav_check.txt");
                 File.WriteAllText(path, report.ToString());
                 Debug.Log($"[ZombieNav] {report}");
                 return onMesh > plan.Count * 0.8f && complete > tried * 0.7f;
@@ -132,7 +137,7 @@ namespace SyntyGame.Editor.Setup
                 Object.DestroyImmediate(crowdGo);
                 ZombieNav.Clear();
                 // The neighbourhood scene is tracked in git: leave it exactly as it was.
-                EditorSceneManager.OpenScene(Scene);
+                EditorSceneManager.OpenScene(scene);
             }
         }
     }

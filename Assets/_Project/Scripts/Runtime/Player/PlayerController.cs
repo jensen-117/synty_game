@@ -11,7 +11,7 @@ namespace SyntyGame.Player
     /// Controls: click to capture the mouse (Esc releases). WASD move (camera-relative), Shift sprint,
     /// V toggles walk/run, Alt flips it while held, C or Ctrl crouch toggle, Space jump (or vault / climb what's in front), right mouse aim (tight over-the-shoulder, body faces the crosshair,
     /// walk speed), Q swap shoulder, E/B/P/H use what's under the crosshair within reach, F1 swap to the debug
-    /// walk / fly camera and back, F2 play as a zombie (see ZombiePlay). Uses the legacy Input Manager, like the rest of the project.
+    /// walk / fly camera and back, F flashlight (see Flashlight), F2 play as a zombie (see ZombiePlay). Uses the legacy Input Manager, like the rest of the project.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     [RequireComponent(typeof(CharacterMotor))]
@@ -38,6 +38,7 @@ namespace SyntyGame.Player
             // Zombies look for this.
             senseTarget = GetComponent<SyntyGame.Zombies.SenseTarget>();
             if (senseTarget == null) senseTarget = gameObject.AddComponent<SyntyGame.Zombies.SenseTarget>();
+            if (GetComponent<Flashlight>() == null) gameObject.AddComponent<Flashlight>();
             interaction.ActionRunning += (c, p, a) => motor.NotifyUsed(c, p);
             motor.ClimbStarted += () => wantCrouch = false; // the climb stands you up
 

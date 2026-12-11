@@ -39,8 +39,8 @@ namespace SyntyGame.World
         [Tooltip("Fades in over any time of day. Its sun intensity and ambient act as multipliers.")]
         public Station storm = new Station { name = "storm", sunIntensity = 0.35f, ambient = 0.65f, fogStart = 15f, fogEnd = 120f, shadowStrength = 0.2f };
 
-        [Tooltip("Real minutes for one 24-hour day; 0 stops the clock.")]
-        public float minutesPerDay = 24f;
+        [Tooltip("Real minutes for one 24-hour day; 0 stops the clock. 36 = 90 s per in-game hour.")]
+        public float minutesPerDay = 36f;
         [Range(0f, 24f)] public float startHour = 10f;
         [Range(0f, 1f)] public float stormTarget;
         public float stormFadeSeconds = 8f;
@@ -98,8 +98,8 @@ namespace SyntyGame.World
             if (!showClock) return;
             float h = WorldClock.Hour;
             int hh = Mathf.FloorToInt(h), mm = Mathf.FloorToInt((h - hh) * 60f);
-            string s = $"{hh:00}:{mm:00} {(WorldClock.Night ? "night" : "day")}{(stormNow > 0.01f ? $"  storm {stormNow:0%}" : "")}{(paused ? "  (paused)" : "")}   F4 clock  F5 storm  F6 +1h";
-            GUI.Label(new Rect(Screen.width - 430, 8, 420, 22), s);
+            string s = $"{hh:00}:{mm:00} {(WorldClock.Night ? "night" : "day")}{(stormNow > 0.01f ? $"  storm {stormNow:0%}" : "")}{(paused ? "  (paused)" : "")}   F4 clock  F5 storm  F6 +1h (Shift -1h)";
+            GUI.Label(new Rect(Screen.width - 500, 8, 490, 22), s);
         }
 
         /// <summary>Which two stations the hour falls between and how far along (0..1), wrapping midnight.

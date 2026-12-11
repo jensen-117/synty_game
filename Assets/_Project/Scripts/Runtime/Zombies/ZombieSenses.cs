@@ -16,6 +16,10 @@ namespace SyntyGame.Zombies
 
         [Tooltip("How easy it is to see: 1 standing, lower crouched (set by whoever owns it).")]
         public float visibility = 1f;
+        [Tooltip("How much a light shows this target up (a lit torch at night): scales how fast it's noticed, and how far off.")]
+        public float glow = 1f;
+        /// <summary>How far zombies can make this target out compared with their usual sight range.</summary>
+        public float SightScale => Senses.GlowRange(glow);
         IInteractor body;
 
         public Vector3 Feet => body != null ? body.FeetPosition : transform.position;
@@ -60,6 +64,9 @@ namespace SyntyGame.Zombies
             float centre = halfAngle <= 0f ? 1f : 1f - 0.5f * Mathf.Clamp01(angle / halfAngle); // edges count half
             return baseRate * visibility * centre * (0.25f + 2.75f * near * near);
         }
+
+        /// <summary>A light carried at night lets zombies pick you out from further off: range x glow, capped at double.</summary>
+        public static float GlowRange(float glow) => Mathf.Clamp(glow, 1f, 2f);
 
         /// <summary>
         /// Where a zombie thinks a noise came from. Loud (near) noises are placed exactly; in the quiet tail it only
@@ -209,7 +216,8 @@ namespace SyntyGame.Zombies
             {
                 if (t == null) continue;
                 var head = t.Head;
-                if (!Senses.InView(eye, transform.forward, head, range, halfViewAngle, closeRange, maxPitch)) continue;
+                float tRange = range * t.SightScale;
+                if (!Senses.InView(eye, transform.forward, head, tRange, halfViewAngle, closeRange, maxPitch)) continue;
                 // Chest first, then head (over a fence, a sill); note the window or hole of whichever line got through.
                 seenThrough = null;
                 if (Blocked(eye, t.Chest, t.transform))
@@ -220,8 +228,9 @@ namespace SyntyGame.Zombies
                 var through = seenThrough;
                 var to = head - eye;
                 float angle = Vector3.Angle(new Vector3(transform.forward.x, 0f, transform.forward.z), new Vector3(to.x, 0f, to.z));
-                float gain = Senses.AwarenessRate(to.magnitude, range, angle, halfViewAngle, t.visibility, rate);
-                if (to.magnitude <= closeRange) gain = Mathf.Max(gain, rate * 2f * t.visibility); // creeping up still-and-crouched buys time
+                float seen = t.visibility * t.glow;
+                float gain = Senses.AwarenessRate(to.magnitude, tRange, angle, halfViewAngle, seen, rate);
+                if (to.magnitude <= closeRange) gain = Mathf.Max(gain, rate * 2f * seen); // creeping up still-and-crouched buys time
                 if (gain > bestGain) { bestGain = gain; best = t; bestThrough = through; }
             }
 

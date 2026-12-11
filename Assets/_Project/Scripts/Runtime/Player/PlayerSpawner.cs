@@ -30,17 +30,15 @@ namespace SyntyGame.Player
             if (mode == LoadSceneMode.Single) AutoSpawn();
         }
 
-        static void AutoSpawn()
+        /// <summary>
+        /// Where the player starts: on the main street near its south end looking north, or a PlayableTownZone's
+        /// spawn. The zombie crowd keeps clear of it.
+        /// </summary>
+        public static bool SpawnPoint(out Vector3 spawn, out Quaternion facing)
         {
-            if (Object.FindFirstObjectByType<DebugWalkCamera>() != null) return;
-            if (Object.FindFirstObjectByType<PlayerController>() != null) return;
-
-            Vector3 spawn;
-            Quaternion facing;
             var builder = Object.FindFirstObjectByType<NeighborhoodBuilder>();
             if (builder != null)
             {
-                // Start on the main street near its south end, looking north.
                 spawn = builder.transform.position + new Vector3(0, 0.5f, 0);
                 var layout = builder.layoutAsset != null ? builder.layoutAsset.layout : null;
                 if (layout != null && layout.roads != null)
@@ -53,14 +51,21 @@ namespace SyntyGame.Player
                     }
                 }
                 facing = Quaternion.LookRotation(builder.transform.forward);
+                return true;
             }
-            else
-            {
-                var zone = Object.FindFirstObjectByType<PlayableTownZone>();
-                if (zone == null) return;
-                spawn = zone.SpawnPosition;
-                facing = zone.SpawnRotation;
-            }
+            var zone = Object.FindFirstObjectByType<PlayableTownZone>();
+            if (zone == null) { spawn = default; facing = Quaternion.identity; return false; }
+            spawn = zone.SpawnPosition;
+            facing = zone.SpawnRotation;
+            return true;
+        }
+
+        static void AutoSpawn()
+        {
+            if (Object.FindFirstObjectByType<DebugWalkCamera>() != null) return;
+            if (Object.FindFirstObjectByType<PlayerController>() != null) return;
+
+            if (!SpawnPoint(out var spawn, out var facing)) return;
 
             var prefab = Resources.Load<GameObject>(SurvivorResource);
             if (prefab == null)

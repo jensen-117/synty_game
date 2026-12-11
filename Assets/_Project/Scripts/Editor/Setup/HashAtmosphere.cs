@@ -173,7 +173,7 @@ namespace SyntyGame.Editor.Setup
             cycle.skyMaterial = mat;
             cycle.sun = sun;
             cycle.startHour = 10f;
-            cycle.minutesPerDay = 24f;
+            cycle.minutesPerDay = 36f; // 90 s per in-game hour (Joseph, 2026-12-11)
             var measured = new Dictionary<string, (Color horizon, Color zenith)>();
             (Color, Color) Measure(string sky) => measured.TryGetValue(sky, out var m) ? m : measured[sky] = MeasureSky(skies[sky]);
             foreach (var s in Stations)

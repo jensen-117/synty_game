@@ -22,6 +22,10 @@ namespace SyntyGame.Zombies
         public CrowdSettings settings = new CrowdSettings { count = 120 };
         [Tooltip("Chance per square metre of a road compared with a yard.")]
         public float roadWeight = 3f, yardWeight = 1f;
+        [Tooltip("Chance per square metre of a back-lot pocket or park (# layouts) compared with a yard.")]
+        public float pocketWeight = 1.5f;
+        [Tooltip("No zombie starts closer than this to the player's spawn.")]
+        public float spawnClearance = 18f;
         [Tooltip("Spawn when Play starts.")]
         public bool spawnOnStart = true;
         [Tooltip("Log one line per zombie (variant, position).")]
@@ -149,6 +153,10 @@ namespace SyntyGame.Zombies
                 var h = lot.houseZone;
                 blocked.Add(new Rect2(h.xMin - 0.6f, h.zMin - 0.6f, h.xMax + 0.6f, h.zMax + 0.6f));
             }
+            // The # layouts' back-lot pockets and park: open ground the swarms come through.
+            if (layout.pockets != null)
+                foreach (var pk in layout.pockets) areas.Add(new CrowdPlanner.Area(pk.rect, pocketWeight));
+            bool haveSpawn = Player.PlayerSpawner.SpawnPoint(out var spawnPt, out _);
 
             Physics.SyncTransforms();
             var t = neighborhood.transform;
@@ -158,6 +166,8 @@ namespace SyntyGame.Zombies
                 var v = roster.variants[Mathf.Clamp(m.variant, 0, roster.variants.Count - 1)];
                 if (v.prefab == null) { skipped++; continue; }
                 var world = t.TransformPoint(new Vector3(m.position.x, 0f, m.position.z));
+                // Nobody waits right where the player starts.
+                if (haveSpawn && new Vector2(world.x - spawnPt.x, world.z - spawnPt.z).magnitude < spawnClearance) { skipped++; continue; }
                 if (GroundBelow(world + Vector3.up * 30f, out var hit))
                 {
                     if (hit.point.y - groundY > 0.8f) { skipped++; continue; }
