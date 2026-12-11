@@ -166,7 +166,7 @@ namespace SyntyGame.StormTools
 
         // Flat interior pieces: STORM's impostor baker finds no usable mesh for them ("No mesh data found to finalize
         // impostor"), and from outside they are hidden anyway, so Unity keeps drawing them.
-        static readonly string[] KeepOutOfStorm = { "Interior_Floor", "Garage_Floor", "Interior_Ceiling" };
+        static readonly string[] KeepOutOfStorm = { "Interior_Floor", "Garage_Floor", "Interior_Ceiling", "Decal_" };
 
         static bool StaysLive(GameObject go)
         {

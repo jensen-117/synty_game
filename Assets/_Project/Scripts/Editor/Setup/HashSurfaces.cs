@@ -38,9 +38,9 @@ namespace SyntyGame.Editor.Setup
 
             var road = FindMaterial(RoadMats);
             // Ground UVs run 0.5 per metre, so a scale of s repeats the texture every 2/s metres.
-            var ground = LayerMaterial("Ground", new[] { "Terrain_Meadow_Grass_Clover_01", "Terrain_Meadow_Grass_01", "Terrain_Meadow_Grass_02" }, 6f);
-            var pocket = LayerMaterial("Pocket", new[] { "Terrain_Meadow_Grass_Debris_01", "Terrain_Meadow_Dirt_Cracked_Leaves_01", "Terrain_Meadow_Grass_Leaves_Heavy_01" }, 5f);
-            var park = LayerMaterial("Park", new[] { "Terrain_Meadow_Grass_Flowers_01", "Terrain_Meadow_Grass_02", "Terrain_Meadow_Grass_01" }, 5f);
+            var ground = LayerMaterial("Ground", new[] { "Terrain_Meadow_Grass_Clover_01", "Terrain_Meadow_Grass_01", "Terrain_Meadow_Grass_02" }, 6f, new Color(0.78f, 0.86f, 0.72f));
+            var pocket = LayerMaterial("Pocket", new[] { "Terrain_Meadow_Grass_Debris_01", "Terrain_Meadow_Dirt_Cracked_Leaves_01", "Terrain_Meadow_Grass_Leaves_Heavy_01" }, 5f, new Color(0.85f, 0.88f, 0.8f));
+            var park = LayerMaterial("Park", new[] { "Terrain_Meadow_Grass_Flowers_01", "Terrain_Meadow_Grass_02", "Terrain_Meadow_Grass_01" }, 5f, new Color(0.85f, 0.9f, 0.8f));
 
             foreach (Transform t in surfaces)
             {
@@ -75,7 +75,7 @@ namespace SyntyGame.Editor.Setup
         }
 
         /// <summary>A URP Lit material from the first terrain layer found; the texture repeats every <paramref name="metres"/>.</summary>
-        static Material LayerMaterial(string name, IEnumerable<string> layers, float metres)
+        static Material LayerMaterial(string name, IEnumerable<string> layers, float metres, Color tint)
         {
             TerrainLayer layer = null;
             foreach (var n in layers)
@@ -95,7 +95,7 @@ namespace SyntyGame.Editor.Setup
                 AssetDatabase.CreateAsset(mat, path);
             }
             mat.SetTexture("_BaseMap", layer.diffuseTexture);
-            mat.SetColor("_BaseColor", Color.white);
+            mat.SetColor("_BaseColor", tint);
             float s = 2f / metres;
             mat.SetTextureScale("_BaseMap", new Vector2(s, s));
             if (layer.normalMapTexture != null)
@@ -123,12 +123,27 @@ namespace SyntyGame.Editor.Setup
             var all = AssetDatabase.FindAssets("Generic_Decal t:Material").Select(AssetDatabase.GUIDToAssetPath)
                 .Select(AssetDatabase.LoadAssetAtPath<Material>).Where(m => m != null).ToList();
             bool IsDecal(Material m) => m.shader != null && (m.FindPass("DBufferProjector") >= 0 || m.FindPass("DecalScreenSpaceProjector") >= 0);
-            List<Material> Pick(string pattern) => all.Where(m => m.name.Contains(pattern) && IsDecal(m)).ToList();
+            // Polygon Generic's decals are surface materials (no URP decal pass): they go on flat quads laid just
+            // above the road. Real URP decal materials, if any turn up, get projectors.
+            List<Material> Pick(string pattern) => all.Where(m => m.name.Contains(pattern)).ToList();
             var cracks = Pick("Crack").Concat(Pick("Grunge")).ToList();
             var pools = Pick("Decal_Pool");
             var tyres = Pick("Decals_Tyre");
             if (cracks.Count + pools.Count + tyres.Count == 0)
-                return $"decals: none usable ({all.Count} Generic decal materials, none with a URP decal pass)";
+                return $"decals: none found ({all.Count} Generic decal materials)";
+            var quad = AssetDatabase.LoadAssetAtPath<Mesh>(Folder + "/DecalQuad.asset");
+            if (quad == null)
+            {
+                // 1 x 1 m, lying flat, facing up.
+                quad = new Mesh { name = "DecalQuad" };
+                quad.vertices = new[] { new Vector3(-0.5f, 0, -0.5f), new Vector3(-0.5f, 0, 0.5f), new Vector3(0.5f, 0, 0.5f), new Vector3(0.5f, 0, -0.5f) };
+                quad.uv = new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) };
+                quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+                quad.normals = Enumerable.Repeat(Vector3.up, 4).ToArray();
+                quad.RecalculateBounds();
+                AssetDatabase.CreateAsset(quad, Folder + "/DecalQuad.asset");
+            }
+            int projectors = 0, quads = 0;
 
             var group = new GameObject("Decals").transform;
             group.SetParent(root, false);
@@ -137,21 +152,36 @@ namespace SyntyGame.Editor.Setup
             int n = 0;
             void Put(Material m, Vector2 at, float w, float h, float yaw)
             {
-                var go = new GameObject(m.name);
+                // Named "Decal_..." so the STORM ingest leaves these flat pieces to Unity (see StormNeighborhood.KeepOutOfStorm).
+                var go = new GameObject("Decal_" + m.name);
                 go.transform.SetParent(group, false);
-                go.transform.SetPositionAndRotation(new Vector3(at.x, 0.5f, at.y), Quaternion.Euler(90f, yaw, 0f));
-                var d = go.AddComponent<DecalProjector>();
-                d.material = m;
-                d.size = new Vector3(w, h, 1.2f);
-                d.pivot = new Vector3(0f, 0f, 0.6f);
-                d.fadeFactor = R(0.6f, 0.95f);
+                if (IsDecal(m))
+                {
+                    go.transform.SetPositionAndRotation(new Vector3(at.x, 0.5f, at.y), Quaternion.Euler(90f, yaw, 0f));
+                    var d = go.AddComponent<DecalProjector>();
+                    d.material = m;
+                    d.size = new Vector3(w, h, 1.2f);
+                    d.pivot = new Vector3(0f, 0f, 0.6f);
+                    d.fadeFactor = R(0.6f, 0.95f);
+                    projectors++;
+                }
+                else
+                {
+                    go.transform.SetPositionAndRotation(new Vector3(at.x, 0.012f + 0.001f * (n % 5), at.y), Quaternion.Euler(0f, yaw, 0f));
+                    go.transform.localScale = new Vector3(w, 1f, h);
+                    go.AddComponent<MeshFilter>().sharedMesh = quad;
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = m;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    quads++;
+                }
                 n++;
             }
             foreach (var road in layout.roads)
             {
                 var r = road.rect;
                 float area = r.Width * r.Depth;
-                int count = Mathf.RoundToInt(area / 120f);
+                int count = Mathf.RoundToInt(area / 90f);
                 for (int k = 0; k < count && cracks.Count > 0; k++)
                     Put(cracks[rng.Next(cracks.Count)], new Vector2(R(r.xMin + 1f, r.xMax - 1f), R(r.zMin + 1f, r.zMax - 1f)), R(1.5f, 4f), R(1.5f, 4f), R(0f, 360f));
                 for (int k = 0; k < count / 4 && pools.Count > 0; k++)
@@ -166,7 +196,7 @@ namespace SyntyGame.Editor.Setup
                     }
                 }
             }
-            return $"decals: {n} placed (cracks/grunge {cracks.Count}, pools {pools.Count}, tyres {tyres.Count} materials)";
+            return $"decals: {n} placed ({projectors} projectors, {quads} quads; cracks/grunge {cracks.Count}, pools {pools.Count}, tyres {tyres.Count} materials)";
         }
 
         // ------------------------------------------------------------------------------------------ renderer
