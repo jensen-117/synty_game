@@ -234,15 +234,19 @@ namespace SyntyGame.Procgen
             {
                 var cells = new List<CellEdge>(plan.porch);
                 cells.Sort((p, q) => p.x.CompareTo(q.x));
+                // A porch tucked between two wings (a recessed front) ends against their walls: no post, end or side rail
+                // there, since those reach into the wing and show through its inside wall.
+                bool lowWall = cells.Count > 0 && Abuts(plan, cells[0], -1);
+                bool highWall = cells.Count > 0 && Abuts(plan, cells[cells.Count - 1], +1);
                 for (int i = 0; i < cells.Count; i++)
                 {
                     var e = cells[i];
                     OutsideFrame(e, X0, Z0, fh, out float px, out float pz, out float yaw);
                     Add(PieceKind.Deck, px, fh, pz, yaw);
                     Add(PieceKind.DeckRoof, px, fh, pz, yaw);
-                    Add(PieceKind.DeckPost, px, fh, pz, yaw);
+                    if (!(i == cells.Count - 1 && highWall)) Add(PieceKind.DeckPost, px, fh, pz, yaw);
                     if (!plan.exteriorDoors.Contains(e)) Add(PieceKind.DeckRail, px, fh, pz, yaw);
-                    if (i == 0)
+                    if (i == 0 && !lowWall)
                     {
                         float lx = px - Cell;
                         Add(PieceKind.DeckPost, lx, fh, pz, yaw);
@@ -250,7 +254,7 @@ namespace SyntyGame.Procgen
                         Add(PieceKind.DeckRoofEnd, lx, fh, pz, yaw);
                         Add(PieceKind.DeckRailEnd, lx, fh, pz, yaw);
                     }
-                    if (i == cells.Count - 1)
+                    if (i == cells.Count - 1 && !highWall)
                     {
                         Add(PieceKind.DeckEnd, px, fh, pz, yaw);
                         Add(PieceKind.DeckRoofEnd, px, fh, pz, yaw);
@@ -470,6 +474,17 @@ namespace SyntyGame.Procgen
                 case Side.East: px = x1; pz = z0; yaw = 90f; break;
                 case Side.South: px = x0; pz = z0; yaw = 180f; break;
                 default: px = x0; pz = z1; yaw = 270f; break;
+            }
+        }
+
+        /// <summary>True if the house has a cell in front of the porch run's end on the given side (dir -1: low x, +1: high x).</summary>
+        static bool Abuts(FloorPlan plan, CellEdge e, int dir)
+        {
+            switch (e.side)
+            {
+                case Side.North: return plan.Has(e.x + dir, e.z + 1);
+                case Side.South: return plan.Has(e.x + dir, e.z - 1);
+                default: return false;
             }
         }
 

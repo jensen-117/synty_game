@@ -86,6 +86,8 @@ namespace SyntyGame.World
         [Tooltip("Town demo bathroom: PolygonTown_04_B; kitchen: PolygonTown_01_B")]
         public Material bathroomFloor;
         public Material kitchenFloor;
+        [Tooltip("Wood boards for living rooms, dens, halls and mud rooms (Generic_Wood through the Synty triplanar shader). Empty: the default carpet tile.")]
+        public Material woodFloor;
         [Tooltip("Upper floor level above the ground floor.")]
         public float storeyHeight = 3f;
 
@@ -162,7 +164,7 @@ namespace SyntyGame.World
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
         public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
                                           railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null || interiorWallCap == null ||
-                                          roofFlatLip == null || garageDoorWall == null;
+                                          roofFlatLip == null || garageDoorWall == null || woodFloor == null;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

@@ -65,8 +65,9 @@ namespace SyntyGame.World
                     case PieceKind.Floor:
                     {
                         var go = Place(kit.floor, floors, instantiate, pos, pc.yaw);
-                        // Town varies floors by swapping the atlas material on the same tile (demo: kitchen 01_B, bathroom 04_B).
-                        var mat = pc.roomA == (int)RoomType.Kitchen ? kit.kitchenFloor : pc.roomA == (int)RoomType.Bathroom ? kit.bathroomFloor : null;
+                        // Town varies floors by swapping the material on the same tile (demo: kitchen 01_B, bathroom 04_B);
+                        // bedrooms keep the tile's own carpet.
+                        var mat = FloorMaterial(kit, (RoomType)pc.roomA);
                         if (mat != null)
                             foreach (var r in go.GetComponentsInChildren<Renderer>())
                             {
@@ -253,6 +254,17 @@ namespace SyntyGame.World
             ramp.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
             var box = ramp.AddComponent<BoxCollider>();
             box.size = new Vector3(1.55f, 0.2f, len + 0.1f);
+        }
+
+        static Material FloorMaterial(ModularHouseKit kit, RoomType type)
+        {
+            switch (type)
+            {
+                case RoomType.Kitchen: case RoomType.Pantry: case RoomType.Utility: return kit.kitchenFloor;
+                case RoomType.Bathroom: return kit.bathroomFloor;
+                case RoomType.Living: case RoomType.Den: case RoomType.Hall: case RoomType.MudRoom: return kit.woodFloor;
+                default: return null;
+            }
         }
 
         static void Stretch(GameObject go, Piece pc) =>
