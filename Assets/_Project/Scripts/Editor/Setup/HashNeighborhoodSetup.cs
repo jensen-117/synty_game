@@ -25,6 +25,18 @@ namespace SyntyGame.Editor.Setup
         public const string LayoutPath = NeighborhoodEditorUtil.DataFolder + "/NeighborhoodLayout_Hash.asset";
         const string SetPath = NeighborhoodEditorUtil.DataFolder + "/NeighborhoodPrefabSet_Town.asset";
         static string Out => Path.Combine(ProjectSetup.ScreenshotFolder, "hash");
+        /// <summary>Place the exterior dressing (trees, park, yards, street furniture) after building.</summary>
+        public static bool Dress = true;
+
+        [MenuItem("SyntyGame/Neighborhood/Re-dress #| Neighborhood (keep houses)")]
+        public static void RedressMenu()
+        {
+            var builder = UnityEngine.Object.FindFirstObjectByType<NeighborhoodBuilder>();
+            if (builder == null) { Debug.LogError("[Hash] Open Neighborhood_Hash first."); return; }
+            HashDressing.Dress(builder, builder.layoutAsset != null ? builder.layoutAsset.seed : 1);
+            HashAtmosphere.Apply();
+            EditorSceneManager.MarkSceneDirty(builder.gameObject.scene);
+        }
 
         public static void BatchRun()
         {
@@ -70,6 +82,8 @@ namespace SyntyGame.Editor.Setup
             builder.layoutAsset = layout;
             builder.prefabSet = set;
             NeighborhoodEditorUtil.Build(builder);
+            if (Dress) HashDressing.Dress(builder, layout.seed);
+            Debug.Log("[Hash] Atmosphere:\n" + HashAtmosphere.Apply());
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -80,17 +94,20 @@ namespace SyntyGame.Editor.Setup
         [MenuItem("SyntyGame/Neighborhood/Capture #| Screenshots")]
         public static void CaptureMenu() => Capture(UnityEngine.Object.FindFirstObjectByType<NeighborhoodBuilder>());
 
-        static void Capture(NeighborhoodBuilder builder)
+        public static void Capture(NeighborhoodBuilder builder, string folder = "hash")
         {
             if (builder == null || builder.layoutAsset == null || !builder.layoutAsset.HasLayout) return;
             var l = builder.layoutAsset.layout;
-            Directory.CreateDirectory(Out);
-            string F(string s) => Path.Combine("hash", s);
+            Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, folder));
+            string F(string s) => Path.Combine(folder, s);
             var b = l.bounds;
             var c = new Vector3(b.Center.x, 0f, b.Center.z);
             // 1600 x 1200 frame: fit the taller of the two extents (plus margin).
             float ortho = Mathf.Max(b.Depth * 0.5f, b.Width * 0.5f * 0.75f) + 8f;
 
+            // Fog is tuned for eye level; from the air it would wash everything out, so the overview shots go without.
+            bool fog = RenderSettings.fog;
+            RenderSettings.fog = false;
             // The first render after a build draws flat placeholder colours while shaders compile: warm up first.
             ProjectSetup.Shot(F("_warmup.png"), c + Vector3.up * 300f, Quaternion.Euler(90, 0, 0), true, ortho);
             File.Delete(Path.Combine(ProjectSetup.ScreenshotFolder, F("_warmup.png")));
@@ -122,6 +139,17 @@ namespace SyntyGame.Editor.Setup
                 ProjectSetup.Shot(F("pocket.png"), pp, Quaternion.LookRotation(pc - pp), false, 0);
             }
 
+            RenderSettings.fog = fog; // eye level from here on
+
+            // A thicket from head height, a few metres out.
+            var thicket = UnityEngine.Object.FindObjectsByType<SyntyGame.World.Thicket>(FindObjectsSortMode.None).OrderBy(t => t.transform.position.x).ThenBy(t => t.transform.position.z).FirstOrDefault();
+            if (thicket != null)
+            {
+                var tc = thicket.transform.position;
+                var tp = tc + new Vector3(thicket.halfSize.x + 5f, 1.7f, -thicket.halfSize.y - 5f);
+                ProjectSetup.Shot(F("thicket.png"), tp, Quaternion.LookRotation(tc + Vector3.up * 0.8f - tp), false, 0);
+            }
+
             // Street level: down each # street from its south / west end, and up the main road.
             foreach (var r in l.roads)
             {
@@ -133,7 +161,23 @@ namespace SyntyGame.Editor.Setup
                 string name = r.kind == RoadKind.Main ? "street_main.png" : $"street_{r.streetIndex}.png";
                 ProjectSetup.Shot(F(name), pos, Quaternion.LookRotation(dir), false, 0);
             }
-            Debug.Log($"[Hash] Screenshots in {Path.GetFullPath(Out)}");
+            // The same main-road view under each sky we could use.
+            var main = l.roads.FirstOrDefault(r => r.kind == RoadKind.Main);
+            var keep = RenderSettings.skybox;
+            if (main != null)
+                foreach (var (skyName, mat) in HashAtmosphere.Candidates())
+                {
+                    RenderSettings.skybox = mat;
+                    DynamicGI.UpdateEnvironment();
+                    var mc = main.rect.Center;
+                    bool along = main.rect.Depth > main.rect.Width;
+                    var sp = along ? new Vector3(mc.x + 1.5f, 2.2f, main.rect.zMin + 30f) : new Vector3(main.rect.xMin + 30f, 2.2f, mc.z + 1.5f);
+                    var sd = along ? new Vector3(0.25f, 0.06f, 1f) : new Vector3(1f, 0.06f, 0.25f);
+                    ProjectSetup.Shot(F("sky_" + skyName + ".png"), sp, Quaternion.LookRotation(sd), false, 0);
+                }
+            RenderSettings.skybox = keep;
+            DynamicGI.UpdateEnvironment();
+            Debug.Log($"[Hash] Screenshots in {Path.GetFullPath(Path.Combine(ProjectSetup.ScreenshotFolder, folder))}");
         }
 
         static void WriteSummary(NeighborhoodLayout l)
