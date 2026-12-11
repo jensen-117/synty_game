@@ -1,0 +1,22 @@
+name: house_3
+# Traced from Documents/SyntyGame/Floorplans/house_3.jpg: courtyard luxury ranch (40x75 ft),
+# protruding front-left garage, recessed center portico, west courtyard alcove, back master/great room pavilion.
+#   K kitchen/dining  L great room  M master suite  A master bath  D den/TV room
+#   F foyer           B bath        C guest 3       U utility      W powder bath  E guest 2  G garage
+grid:
+  KKLLMM
+  KKLLMM
+  KKLLAA
+  .DDFBB
+  CCCFEE
+  UUWFEE
+  GGG.EE
+  GGG...
+rooms: K=Kitchen L=Living M=Bedroom A=Bathroom D=Den F=Hall B=Bathroom C=Bedroom U=Utility W=Bathroom E=Bedroom G=Garage
+doors: F-L F-D F-B F-E F-C F-W C-U U-G L-K L-M M-A
+front: F
+back: L
+porch: F
+garagedoor: G
+roof: hip 0 0 6 3
+nowindows: W U

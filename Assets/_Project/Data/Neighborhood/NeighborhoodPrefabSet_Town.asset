@@ -39,6 +39,14 @@ MonoBehaviour:
   - 180
   - 180
   - 180
+  houseDoorOffsets: []
+  houseGarageDoorOffsets: []
+  houseSinkDepth: 0.7
+  garageSinkDepth: 0.92
+  groundByBounds: 0
+  modularKit: {fileID: 11400000, guid: b80d0ce1d4804d7458ec851b3c907b51, type: 2}
+  modularHouseEvery: 3
+  modularSettingsVersion: 0
   shedPrefab: {fileID: 1429945603137650, guid: 0a8f55cd7b76a0445a9d1482e6cfed9f, type: 3}
   shedYawOffset: 0
   placeGarages: 0
@@ -46,6 +54,29 @@ MonoBehaviour:
   garageYawOffset: 0
   fencePrefab: {fileID: 1719411279065754, guid: ffe16f9903d0b604aab93d16dfb3281d, type: 3}
   fencePostPrefab: {fileID: 1330766047959420, guid: 957c0d3270bfd844aba900730d2fbad9, type: 3}
+  sidewalkPrefab: {fileID: 0}
+  sidewalkYawOffset: 0
+  sidewalkRoadOverlap: 0
+  sidewalkDrivewayPrefab: {fileID: 0}
+  drivewayTilePrefab: {fileID: 0}
+  placeFrontSteps: 0
+  frontStepsPrefab: {fileID: 0}
+  pathBlockPrefab: {fileID: 0}
+  pathBlockTopHeight: 0.08
+  frontStepsYawOffset: 0
+  streetLampPrefab: {fileID: 0}
+  streetLampYawOffset: 0
+  generatedStreetscape: 1
+  footpathWidth: 1.8
+  kerbWidth: 0.25
+  kerbHeight: 0.15
+  attachedGarageDrivewayWidth: 4
+  mainRoadMarkings: 1
+  laneWidth: 3.75
+  footpathMaterial: {fileID: 0}
+  kerbMaterial: {fileID: 0}
+  markingWhiteMaterial: {fileID: 0}
+  markingYellowMaterial: {fileID: 0}
   groundMaterial: {fileID: 0}
   roadMaterial: {fileID: 0}
   courtMaterial: {fileID: 0}

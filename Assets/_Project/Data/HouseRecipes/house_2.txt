@@ -1,0 +1,22 @@
+name: house_2
+# Traced from Documents/SyntyGame/Floorplans/house2.png: narrow-lot modern suburban ranch (34x70 ft),
+# front-left 2-car garage, central entry hall with recessed porch, front-right bedroom wing, open back living.
+#   L great room/dining  M primary bedroom  K kitchen  A primary bath
+#   P pantry  U laundry  H entry hall  C bedroom 3  B hall bath  D bedroom 2  G 2-car garage
+grid:
+  LLLMM
+  LLLMM
+  KKKAA
+  PUHCC
+  GGHCC
+  GGHBB
+  GGHDD
+  ...DD
+rooms: L=Living M=Bedroom K=Kitchen A=Bathroom P=Pantry U=Utility H=Hall C=Bedroom B=Bathroom D=Bedroom G=Garage
+doors: H-K H-G H-U U-P H-C H-B H-D K-L L-M M-A
+front: H
+back: L
+porch: H
+garagedoor: G
+roof: hip 0 0 5 3
+nowindows: P U

@@ -28,7 +28,7 @@ namespace SyntyGame.Procgen
 {
     public static class PlanRecipe
     {
-        public static FloorPlan Parse(string text, int seed = 0)
+        public static FloorPlan Parse(string text, int seed = 0, bool mirror = false)
         {
             var lines = text.Replace("\r", "").Split('\n');
             var grid = new List<string>();
@@ -126,7 +126,10 @@ namespace SyntyGame.Procgen
                 if (!roofWords[i].Equals("hip", StringComparison.OrdinalIgnoreCase)) continue;
                 if (i + 4 >= roofWords.Count) throw new FormatException("roof: hip needs x0 z0 x1 z1.");
                 var s = new RoofSection(RoofKind.Hip, int.Parse(roofWords[i + 1]), int.Parse(roofWords[i + 2]), int.Parse(roofWords[i + 3]), int.Parse(roofWords[i + 4]));
-                if (s.z1 - s.z0 != 3 || s.x1 - s.x0 < 4) throw new FormatException("A hip section must be 3 cells deep and at least 4 wide.");
+                int rw = s.x1 - s.x0, rd = s.z1 - s.z0;
+                bool validEW = rd == 3 && rw >= 4;
+                bool validNS = rw == 3 && rd >= 4;
+                if (!validEW && !validNS) throw new FormatException("A hip section must be 3 cells deep and 4+ wide, or 3 cells wide and 4+ deep.");
                 plan.roofs.Add(s);
                 i += 4;
             }
@@ -151,7 +154,7 @@ namespace SyntyGame.Procgen
             plan.windows.RemoveAll(e => noWindows.Contains(plan.RoomAt(e.x, e.z)) || plan.InGarageDoor(e, out _));
 
             if (!plan.AllRoomsReachable()) throw new FormatException("Some rooms can't be reached from the front door.");
-            return plan;
+            return mirror ? plan.MirrorX() : plan;
         }
 
         static CellEdge Middle(List<CellEdge> walls, string what)

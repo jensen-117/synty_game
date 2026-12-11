@@ -67,32 +67,57 @@ namespace SyntyGame.StormTools
                 .FirstOrDefault(t => t.name == RootName)?.gameObject;
             if (root == null) throw new Exception("No " + RootName + " in " + SourceScene);
 
+            IngestObjectToStorm(root, Folder, "Neighborhood_Region", "Neighborhood_Featureset", TileSize);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[StormIngest] Saved " + StormScene);
+        }
+
+        /// <summary>
+        /// Hands all static meshes under <paramref name="root"/> to STORM tiles for GPU-instanced drawing,
+        /// while marking interactive/moving pieces SKIP and keeping every physics collider live for NavMesh & gameplay.
+        /// </summary>
+        internal static void IngestObjectToStorm(GameObject root, string outFolder, string regionName, string featuresetName, int tileSize = TileSize)
+        {
+            if (root == null) throw new ArgumentNullException(nameof(root));
+            Directory.CreateDirectory(outFolder);
+
             int skipped = MarkSkips(root);
             Debug.Log($"[StormIngest] Marked {skipped} interactive/moving objects to stay as normal objects.");
 
             int before = root.GetComponentsInChildren<Renderer>().Length;
-            RunSync(DoIngest(root));
+            RunSync(DoIngest(root, outFolder, regionName, featuresetName, tileSize));
 
-            // Put the ingested objects back on, colliders and all, minus their renderers.
+            // Put the ingested objects (and any container ancestors STORM deactivated) back on, colliders and all, minus their renderers.
             int restored = 0, hidden = 0;
+            void ActivateUpToRoot(Transform tr)
+            {
+                for (var p = tr; p != null; p = p.parent)
+                {
+                    if (!p.gameObject.activeSelf) p.gameObject.SetActive(true);
+                    if (p == root.transform) break;
+                }
+            }
             foreach (var list in UnityEngine.Object.FindObjectsByType<StormTransformList>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 foreach (var t in list.Transforms)
                 {
                     if (t == null) continue;
-                    t.gameObject.SetActive(true);
+                    ActivateUpToRoot(t);
                     restored++;
                     hidden += HideRenderers(t);
                 }
             }
+            // Guarantee every interactive/breachable object (doors, roll-up garages, windows) is active in hierarchy!
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (StaysLive(t.gameObject)) ActivateUpToRoot(t);
+
             int stillDrawn = root.GetComponentsInChildren<Renderer>().Count(r => r.enabled);
             Debug.Log($"[StormIngest] {before} renderers before; STORM took over {hidden} on {restored} objects; {stillDrawn} still drawn by Unity.");
 
             if (StormWorld.Instance != null) StormWorld.Instance.ForceFullRefresh();
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            AssetDatabase.SaveAssets();
-            Debug.Log("[StormIngest] Saved " + StormScene);
         }
 
         /// <summary>Logs which Synty graphs carry the STORM keyword and compile.</summary>
@@ -126,12 +151,25 @@ namespace SyntyGame.StormTools
         static int MarkSkips(GameObject root)
         {
             int n = 0;
+            void Skip(GameObject go)
+            {
+                if (go == null || go == root) return;
+                var o = go.GetComponent<StormIngestionOverride>();
+                if (o != null && o.IngestionMode == StormIngestionMode.SKIP) return;
+                if (o == null) o = go.AddComponent<StormIngestionOverride>();
+                o.IngestionMode = StormIngestionMode.SKIP;
+                n++;
+            }
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 if (t.gameObject == root || !StaysLive(t.gameObject)) continue;
-                var o = t.GetComponent<StormIngestionOverride>() ?? t.gameObject.AddComponent<StormIngestionOverride>();
-                o.IngestionMode = StormIngestionMode.SKIP;
-                n++;
+                Skip(t.gameObject);
+                // Also mark the enclosing prefab instance root (e.g. SM_Bld_House_Door_01, ExteriorWall_GarageDoor_01,
+                // InteriorWall_Door_01, SM_Bld_House_Window_01) so STORM never ingests or deactivates a prefab whose
+                // child leaf/panel/sash moves or is interacted with!
+                var prefabRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(t.gameObject);
+                if (prefabRoot != null && prefabRoot != root && prefabRoot.transform.IsChildOf(root.transform))
+                    Skip(prefabRoot);
             }
             return n;
         }
@@ -161,7 +199,7 @@ namespace SyntyGame.StormTools
         }
 
         /// <summary>What StormManagerWindow.DoIngest + DoIngestScene do for "Ingest a Game Object" into Storm Tiles.</summary>
-        static IEnumerator DoIngest(GameObject target)
+        static IEnumerator DoIngest(GameObject target, string outFolder, string regionName, string featuresetName, int tileSize)
         {
             var es = StormEditorSettings.Instance;
             es.IngestSourceType = 0;
@@ -171,7 +209,7 @@ namespace SyntyGame.StormTools
             es.IngestCaptureAlphamaps = false;
             es.IngestCreateFeatures = true;
             es.IngestCreateFeaturesets = true;
-            es.IngestTileSize = TileSize;
+            es.IngestTileSize = tileSize;
 
             StormLibrary.KeepReferences = true;
             try
@@ -181,10 +219,10 @@ namespace SyntyGame.StormTools
 
                 // Region and featureset saved as assets, so they survive a scene reload.
                 var region = ScriptableObject.CreateInstance<StormRegion>();
-                region.name = "Neighborhood_Region";
+                region.name = regionName;
                 var fs = ScriptableObject.CreateInstance<StormFeatureset>();
-                fs.name = "Neighborhood_Featureset";
-                string rPath = Folder + "/Neighborhood_Region.asset", fPath = Folder + "/Neighborhood_Featureset.asset";
+                fs.name = featuresetName;
+                string rPath = outFolder + "/" + regionName + ".asset", fPath = outFolder + "/" + featuresetName + ".asset";
                 AssetDatabase.DeleteAsset(rPath); AssetDatabase.DeleteAsset(fPath);
                 fs = StormUtils.SaveAsset(fs, fPath);
                 region = StormUtils.SaveAsset(region, rPath);
@@ -196,7 +234,7 @@ namespace SyntyGame.StormTools
                     UnityEngine.Object.DestroyImmediate(old.gameObject);
 
                 Bounds b = TargetBounds(target);
-                Bounds[] tileBounds = CalcTiles(b);
+                Bounds[] tileBounds = CalcTiles(b, tileSize);
                 Debug.Log($"[StormIngest] Area {b.size.x:F0} x {b.size.z:F0} m in {tileBounds.Length} tiles.");
 
                 var tiles = new StormTile[tileBounds.Length];
@@ -275,10 +313,10 @@ namespace SyntyGame.StormTools
             return b;
         }
 
-        static Bounds[] CalcTiles(Bounds b)
+        static Bounds[] CalcTiles(Bounds b, int tileSize)
         {
-            int cx = Mathf.Max(1, Mathf.CeilToInt(b.size.x / TileSize));
-            int cz = Mathf.Max(1, Mathf.CeilToInt(b.size.z / TileSize));
+            int cx = Mathf.Max(1, Mathf.CeilToInt(b.size.x / tileSize));
+            int cz = Mathf.Max(1, Mathf.CeilToInt(b.size.z / tileSize));
             var size = new Vector3(b.size.x / cx, b.size.y, b.size.z / cz);
             var ret = new Bounds[cx * cz];
             for (int z = 0; z < cz; z++)

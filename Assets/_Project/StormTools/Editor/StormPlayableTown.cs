@@ -8,7 +8,11 @@ using ProceduralWorlds.Storm.Core;
 using ProceduralWorlds.Storm.Utils;
 using ProceduralWorlds.Storm.Wizard;
 using SyntyGame.Buildings;
+using SyntyGame.Procgen;
 using SyntyGame.World;
+#if GENA_PRO
+using GeNa.Core;
+#endif
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -38,6 +42,12 @@ namespace SyntyGame.StormTools
         const string TownBuildingConfigPath = "Assets/Procedural Worlds/Storm Configs/SY - Synty Studios/PT - Polygon Town/Building Generator/House/SY - PT Town House.asset";
         const string NatureRegionPath = "Assets/Procedural Worlds/Storm Configs/SY - Synty Studios/PN - POLYGON Nature/Regions/PN - v2 - Default - GlobalRegion.asset";
         const string TownKitAssetPath = "Assets/_Project/Data/Neighborhood/ModularHouseKit_Town.asset";
+        const string RecipeFolder = "Assets/_Project/Data/HouseRecipes";
+        const string RoadBitumenProfilePath = "Assets/Procedural Worlds/GeNa/Resources/Road Profiles/RoadBitumenProfile.asset";
+        const string NatureGrassTexPath = "Assets/Synty/PolygonNature/Textures/Ground/Grass_01.png";
+        const string NatureGrassNormalPath = "Assets/Synty/PolygonNature/Textures/Ground/Grass_01_Normals.png";
+        const string GenericDirtTexPath = "Assets/Synty/PolygonGeneric/Textures/Generic_Dirt.png";
+        const string GenericConcreteTexPath = "Assets/Synty/PolygonGeneric/Textures/Generic_Concrete.png";
         const string RoadPrefabPath = "Assets/Synty/PolygonTown/Prefabs/Environment/SM_Env_Road_01.prefab";
         const string CrossingPrefabPath = "Assets/Synty/PolygonTown/Prefabs/Environment/SM_Env_Road_Crossing_01.prefab";
         const string NatureMaterialsRoot = "Assets/Synty/PolygonNature/Materials";
@@ -388,13 +398,83 @@ namespace SyntyGame.StormTools
             try
             {
                 BuildExperimentalStormTown();
-                BatchDiagnoseHouse01NoExit();
+                VerifyExp2DoorsNoExit();
                 EditorApplication.Exit(0);
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
                 EditorApplication.Exit(1);
+            }
+        }
+
+        public static void BatchProbeExp2Doors()
+        {
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                VerifyExp2DoorsNoExit();
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
+        }
+
+        static void VerifyExp2DoorsNoExit()
+        {
+            Physics.SyncTransforms();
+            var doors = UnityEngine.Object.FindObjectsByType<ModularDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int activeDoors = 0, rollUpDoors = 0, activeColliders = 0, visibleRenderers = 0, rayFound = 0;
+            for (int i = 0; i < doors.Length; i++)
+            {
+                var d = doors[i];
+                if (d.gameObject.activeInHierarchy) activeDoors++;
+                if (d.rollUp) rollUpDoors++;
+                var cols = d.GetComponentsInChildren<Collider>(true).Where(c => c.enabled && !c.isTrigger).ToArray();
+                if (cols.Length > 0) activeColliders++;
+                var rends = d.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled).ToArray();
+                if (rends.Length > 0) visibleRenderers++;
+
+                var p = d.Centre;
+                var dir = d.Through;
+                var origin = p + dir * 1.5f;
+                var foundFwd = SyntyGame.Interaction.InteractionDriver.FindAlongRay(new Ray(origin, -dir), 3.0f, origin, 2.2f, null, out _);
+                var originBack = p - dir * 1.5f;
+                var foundBack = SyntyGame.Interaction.InteractionDriver.FindAlongRay(new Ray(originBack, dir), 3.0f, originBack, 2.2f, null, out _);
+                if (foundFwd != null || foundBack != null) rayFound++;
+                else if (i < 10 || d.rollUp)
+                    Debug.LogWarning($"[ProbeExp2] Door#{i} ({d.name} parent={d.transform.parent?.name}) NOT hit by ray! active={d.gameObject.activeInHierarchy}");
+            }
+            Debug.Log($"[ProbeExp2] Summary: active={activeDoors}/{doors.Length}, rollUp={rollUpDoors}, withCollider={activeColliders}, withEnabledRenderer={visibleRenderers}, rayHit={rayFound}/{doors.Length}");
+            int doorFails = SyntyGame.Editor.Setup.DoorwayTest.Run();
+            Debug.Log($"[ProbeExp2] DoorwayTest failed={doorFails}");
+            // Reset all doors back to shut (DoorwayTest opens them all) and re-save scene cleanly!
+            foreach (var d in doors) d.SetOpen(false);
+            EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), ScenePath);
+        }
+
+        struct LotSpec
+        {
+            public string recipe;
+            public Vector2 roadPoint;
+            public Vector2 outNormal;
+            public float roadHalfWidth;
+            public float setback;
+            public bool mirror;
+            public int seed;
+            public bool isCulDeSac;
+        }
+
+        struct ExclusionRect
+        {
+            public Vector2 center;
+            public Vector2 axisX, axisZ;
+            public float halfX, halfZ;
+
+            public bool Contains(Vector2 p, float margin)
+            {
+                Vector2 d = p - center;
+                return Mathf.Abs(Vector2.Dot(d, axisX)) <= halfX + margin &&
+                       Mathf.Abs(Vector2.Dot(d, axisZ)) <= halfZ + margin;
             }
         }
 
@@ -408,12 +488,14 @@ namespace SyntyGame.StormTools
             if (shaderFails > 0) Debug.LogWarning($"[StormTown] {shaderFails} ShaderGraph patch issue(s); check log.");
             UpgradePolygonNatureMaterialsToURP();
 
+            var kit = EnsureTownHouseKit();
+            if (kit == null) throw new Exception("No ModularHouseKit available; import POLYGON Town first.");
+
             Directory.CreateDirectory(OutFolder);
             AssetDatabase.Refresh();
 
-            // 2. Fresh scene with crisp URP sunlight
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            var sun = UnityEngine.Object.FindFirstObjectByType<Light>();
+            var sun = UnityEngine.Object.FindAnyObjectByType<Light>();
             if (sun != null)
             {
                 sun.transform.rotation = Quaternion.Euler(46f, -35f, 0f);
@@ -427,12 +509,12 @@ namespace SyntyGame.StormTools
             RenderSettings.ambientEquatorColor = new Color(0.45f, 0.48f, 0.46f);
             RenderSettings.ambientGroundColor = new Color(0.24f, 0.26f, 0.22f);
 
-            // 3. Rolling 400x400m Terrain with flat central suburban plateau (Y = 20m) & wooded hills around edges
             const float terrainSize = 400f;
             const float plateauY = 20f;
-            var terrain = CreateValleyTerrain(terrainSize, plateauY);
+            var culDeSacCenter = new Vector2(266f, 205f);
+            const float culDeSacRadius = 14f;
+            var terrain = CreateValleyTerrain(terrainSize, plateauY, culDeSacCenter, culDeSacRadius);
 
-            // 4. Storm World configured with Synty POLYGON Nature v2 biome region for stylized woods/grass
             var world = StormWizardUtils.CreateStormWorld();
             var natureRegion = AssetDatabase.LoadAssetAtPath<StormRegion>(NatureRegionPath);
             if (natureRegion != null)
@@ -440,105 +522,199 @@ namespace SyntyGame.StormTools
                 StormUtils.AddIfNew(world.Regions, natureRegion);
                 Debug.Log($"[StormTown] Attached Storm Nature Region: {natureRegion.name}");
             }
-            else
-            {
-                Debug.LogWarning($"[StormTown] Could not load {NatureRegionPath}");
-            }
 
-            // 5. Suburban road network on the flat central plateau (200, 200) using Synty POLYGON Town roads
             var roadsRoot = new GameObject("SuburbanRoads");
-            BuildSuburbanRoads(roadsRoot.transform, plateauY);
+            var exclusions = new List<ExclusionRect>();
+            var roadPolyline = BuildGeNaSuburbanRoads(roadsRoot.transform, terrain, plateauY, culDeSacCenter, culDeSacRadius, exclusions);
 
-            // 5b. Stylized Synty POLYGON Nature woods, bushes & rocks ringing the surrounding hills
-            var woodsRoot = new GameObject("SurroundingWoods");
-            PopulateStylizedWoods(woodsRoot.transform, terrain, terrainSize, new Vector2(200f, 200f), clearRadius: 72f);
+            var townStaticRoot = new GameObject("SuburbanTown_Static");
+            var housesRoot = new GameObject("FloorplanHouses");
+            housesRoot.transform.SetParent(townStaticRoot.transform, false);
+            var drivewaysRoot = new GameObject("DrivewaysAndWalks");
+            drivewaysRoot.transform.SetParent(townStaticRoot.transform, false);
+            var yardPropsRoot = new GameObject("YardAndStreetProps");
+            yardPropsRoot.transform.SetParent(townStaticRoot.transform, false);
 
-            // 6. Spawn 8 varied SY - PT Town House buildings along the streets via Storm's Building Generator!
-            var buildingsRoot = new GameObject("StormBuildings");
-            var config = AssetDatabase.LoadAssetAtPath<BuildingConfig>(TownBuildingConfigPath);
+            var concreteMat = CreateDrivewayMaterial(OutFolder + "/M_SuburbanConcrete.mat", GenericConcreteTexPath, new Color(0.76f, 0.75f, 0.72f), 2.5f);
+
+            var lotSpecs = BuildSuburbanLotSpecs(culDeSacCenter, culDeSacRadius);
             var footprints = new List<Bounds>();
+            int placedHouses = 0, drivewaysBuilt = 0, walksBuilt = 0;
 
-            if (config != null)
+            for (int i = 0; i < lotSpecs.Length; i++)
             {
-                // 8 suburban lots flanking Main St (x=200) and Oak St (z=200)
-                var lots = new (Vector2 center, Vector2 size, float yaw, bool lShape, int seed)[]
+                var spec = lotSpecs[i];
+                string rPath = Path.Combine(RecipeFolder, spec.recipe + ".txt");
+                if (!File.Exists(rPath))
                 {
-                    (new Vector2(180f, 178f), new Vector2(12.5f, 10.0f),   0f, false, 101),
-                    (new Vector2(220f, 178f), new Vector2(12.5f, 12.5f), 180f, true,  202),
-                    (new Vector2(180f, 222f), new Vector2(12.5f, 12.5f),   0f, true,  303),
-                    (new Vector2(220f, 222f), new Vector2(10.0f, 12.5f), 180f, false, 404),
-                    (new Vector2(156f, 222f), new Vector2(12.5f, 10.0f),  90f, false, 505),
-                    (new Vector2(244f, 222f), new Vector2(12.5f, 10.0f), -90f, true,  606),
-                    (new Vector2(156f, 178f), new Vector2(10.0f, 12.5f),  90f, false, 707),
-                    (new Vector2(244f, 178f), new Vector2(12.5f, 10.0f), -90f, false, 808),
-                };
-
-                for (int i = 0; i < lots.Length; i++)
-                {
-                    var lot = lots[i];
-                    var poly = MakeLotPolygon(lot.center, lot.size, lot.yaw, lot.lShape);
-                    var bldg = BuildingGeneratorCore.SpawnBuildingFromPolygon(
-                        config, poly, plateauY + 0.05f, null, lot.seed, null, null, false, true);
-                    if (bldg == null)
-                    {
-                        Debug.LogWarning($"[StormTown] Failed to spawn house #{i + 1} at {lot.center}");
-                        continue;
-                    }
-                    bldg.name = $"StormHouse_{i + 1:00}";
-                    bldg.transform.SetParent(buildingsRoot.transform, true);
-
-                    var b = ComputeBounds(bldg);
-                    footprints.Add(b);
+                    Debug.LogWarning($"[StormTown] Missing recipe {rPath}; skipping lot {i + 1}.");
+                    continue;
                 }
-                Debug.Log($"[StormTown] Spawned {footprints.Count} Storm SY - PT Town House buildings.");
-            }
-            else
-            {
-                Debug.LogError($"[StormTown] Missing BuildingConfig at {TownBuildingConfigPath}");
-            }
 
-            // 7. Wire every Storm window, exterior door, interior door & staircase to our playable survival scripts!
-            var stats = WirePlayableOpeningsInScene();
-            Debug.Log($"[StormTown] Playable bridge wired: {stats.windows} windows, {stats.extDoors} exterior doors, {stats.intDoors} interior doors, {stats.stairs} stairs (fixed {stats.foundationsFixed} foundations, {stats.roofsFixed} roof levels).");
+                var plan = PlanRecipe.Parse(File.ReadAllText(rPath), spec.seed, spec.mirror);
+                var warnings = new List<string>();
+                var houseGo = ModularHouseBuilder.Build(
+                    plan, kit, spec.seed,
+                    (p, t) => (GameObject)PrefabUtility.InstantiatePrefab(p, t),
+                    warnings);
+                foreach (var w in warnings) Debug.LogWarning($"[StormTown] {spec.recipe}#{i + 1}: {w}");
 
-            // 8. Drop PlayableTownZone so PlayerSpawner (with CharacterCreator survivor) + ZombieNav + ZombieCrowd run on Play!
+                float houseW = plan.width * HouseAssembly.Cell;
+                float houseD = plan.depth * HouseAssembly.Cell;
+                Vector2 n = spec.outNormal.normalized;
+                Vector2 center2D = spec.roadPoint + n * (spec.roadHalfWidth + spec.setback + houseD * 0.5f);
+                float yaw = Mathf.Atan2(-n.x, -n.y) * Mathf.Rad2Deg;
+
+                FlattenTerrainPad(terrain, center2D, yaw, houseW + 5f, houseD + spec.setback + 4f, plateauY);
+
+                houseGo.name = $"House_{i + 1:00}_{spec.recipe}" + (spec.mirror ? "_M" : "");
+                houseGo.transform.SetParent(housesRoot.transform, true);
+                houseGo.transform.position = new Vector3(center2D.x, plateauY, center2D.y);
+                houseGo.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+                footprints.Add(ComputeBounds(houseGo));
+                placedHouses++;
+
+                Vector2 axisX = new Vector2(houseGo.transform.right.x, houseGo.transform.right.z).normalized;
+                Vector2 axisZ = new Vector2(houseGo.transform.forward.x, houseGo.transform.forward.z).normalized;
+                exclusions.Add(new ExclusionRect
+                {
+                    center = center2D,
+                    axisX = axisX,
+                    axisZ = axisZ,
+                    halfX = houseW * 0.5f + 2.2f,
+                    halfZ = houseD * 0.5f + 2.2f,
+                });
+
+                if (plan.garageDoors.Count > 0)
+                {
+                    HouseAssembly.Origin(plan, out float X0, out float Z0);
+                    var g = plan.garageDoors[0];
+                    Vector3 localGarage = new Vector3(X0 + (g.x + 1f) * HouseAssembly.Cell, 0f, Z0 + (g.z + 1f) * HouseAssembly.Cell);
+                    Vector3 worldGarage = houseGo.transform.TransformPoint(localGarage);
+                    float distToCurb = DistanceForwardToCurb(new Vector2(worldGarage.x, worldGarage.z), axisZ, spec.roadPoint, spec.roadHalfWidth, spec.isCulDeSac);
+                    if (distToCurb > 1f)
+                    {
+                        PlacePavedStrip(
+                            drivewaysRoot.transform, $"Driveway_{i + 1:00}",
+                            new Vector2(worldGarage.x, worldGarage.z), axisZ,
+                            width: 5.2f, startOffset: -0.6f, endOffset: distToCurb + 1.0f,
+                            y: plateauY + 0.045f, mat: concreteMat, exclusions: exclusions);
+                        drivewaysBuilt++;
+                    }
+                }
+
+                var mh = houseGo.GetComponent<ModularHouse>();
+                if (mh != null)
+                {
+                    Vector3 worldDoor = houseGo.transform.TransformPoint(mh.frontDoorLocal);
+                    float distToCurb = DistanceForwardToCurb(new Vector2(worldDoor.x, worldDoor.z), axisZ, spec.roadPoint, spec.roadHalfWidth, spec.isCulDeSac);
+                    if (distToCurb > 0.8f)
+                    {
+                        PlacePavedStrip(
+                            drivewaysRoot.transform, $"Walkway_{i + 1:00}",
+                            new Vector2(worldDoor.x, worldDoor.z), axisZ,
+                            width: 1.5f, startOffset: -0.4f, endOffset: distToCurb + 0.7f,
+                            y: plateauY + 0.05f, mat: concreteMat, exclusions: exclusions);
+                        walksBuilt++;
+                    }
+                }
+
+                DressLotYard(yardPropsRoot.transform, houseGo, plan, plateauY, exclusions, spec.seed);
+            }
+            Debug.Log($"[StormTown] Built {placedHouses} floorplan homes, {drivewaysBuilt} garage driveways, {walksBuilt} front walkways.");
+
+            PlaceStreetlamps(yardPropsRoot.transform, plateauY, culDeSacCenter, culDeSacRadius, exclusions);
+
+            var woodsRoot = new GameObject("SurroundingWoods");
+            woodsRoot.transform.SetParent(townStaticRoot.transform, false);
+            PopulateStylizedWoodsAndYards(woodsRoot.transform, terrain, terrainSize, culDeSacCenter, culDeSacRadius, roadPolyline, exclusions);
+
+            CaptureTownShots(plateauY, culDeSacCenter);
+
+            StormNeighborhood.IngestObjectToStorm(
+                townStaticRoot, OutFolder,
+                regionName: "StormTown_Exp2_Region",
+                featuresetName: "StormTown_Exp2_Featureset",
+                tileSize: 100);
+
+            if (natureRegion != null && StormWorld.Instance != null)
+                StormUtils.AddIfNew(StormWorld.Instance.Regions, natureRegion);
+
             var zoneGo = new GameObject("PlayableTownZone");
-            zoneGo.transform.position = new Vector3(200f, plateauY, 200f);
+            zoneGo.transform.position = new Vector3(205f, plateauY, 205f);
             var zone = zoneGo.AddComponent<PlayableTownZone>();
-            zone.zoneSize = new Vector2(150f, 150f);
+            zone.zoneSize = new Vector2(180f, 170f);
             zone.seed = 4201;
-            zone.zombieCount = 65;
+            zone.zombieCount = 75;
             zone.buildingFootprints = footprints;
 
             var spawnGo = new GameObject("PlayerSpawn");
             spawnGo.transform.SetParent(zoneGo.transform, false);
-            spawnGo.transform.position = new Vector3(200f, plateauY + 0.5f, 160f);
-            spawnGo.transform.rotation = Quaternion.identity; // looking north down Main Street
+            spawnGo.transform.position = new Vector3(198f, plateauY + 0.5f, 152f);
+            spawnGo.transform.rotation = Quaternion.identity;
             zone.playerSpawn = spawnGo.transform;
 
-            // Remove default scene camera so PlayerSpawner's ShoulderCamera takes clean ownership at runtime
-            // (Keep one Main Camera framed on the street so Scene/Game preview looks great even before Play!)
             var mainCam = Camera.main;
             if (mainCam != null)
             {
-                mainCam.gameObject.GetComponent<UniversalAdditionalCameraData>();
                 if (mainCam.GetComponent<UniversalAdditionalCameraData>() == null)
                     mainCam.gameObject.AddComponent<UniversalAdditionalCameraData>();
-                mainCam.transform.position = new Vector3(200f, plateauY + 2.2f, 154f);
-                mainCam.transform.LookAt(new Vector3(200f, plateauY + 1.8f, 200f), Vector3.up);
+                mainCam.transform.position = new Vector3(198f, plateauY + 2.4f, 146f);
+                mainCam.transform.LookAt(new Vector3(200f, plateauY + 2.2f, 205f), Vector3.up);
             }
 
-            if (world != null) world.ForceFullRefresh();
+            if (StormWorld.Instance != null) StormWorld.Instance.ForceFullRefresh();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[StormTown] Saved playable experimental Storm town: {ScenePath}");
-
-            // 9. Verification screenshots
-            CaptureTownShots(plateauY);
+            Debug.Log($"[StormTown] Saved playable Floorplan + GeNa + STORM town: {ScenePath}");
         }
 
-        static Terrain CreateValleyTerrain(float size, float plateauY)
+        static ModularHouseKit EnsureTownHouseKit()
+        {
+            var kit = AssetDatabase.LoadAssetAtPath<ModularHouseKit>(TownKitAssetPath);
+            if (kit == null)
+            {
+                var setGuid = AssetDatabase.FindAssets("t:NeighborhoodPrefabSet").FirstOrDefault();
+                var set = setGuid == null ? null : AssetDatabase.LoadAssetAtPath<NeighborhoodPrefabSet>(AssetDatabase.GUIDToAssetPath(setGuid));
+                if (set != null && SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.EnsureModularKit(set))
+                    kit = set.modularKit;
+            }
+            if (kit != null)
+                SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.FillNewerModularPieces(kit);
+            return kit;
+        }
+
+        static LotSpec[] BuildSuburbanLotSpecs(Vector2 culDeSacCenter, float culDeSacRadius)
+        {
+            var list = new List<LotSpec>();
+            const float roadHW = 4.0f;
+            const float setback = 8.5f;
+
+            list.Add(new LotSpec { recipe = "house_2", roadPoint = new Vector2(197f, 138f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9101 });
+            list.Add(new LotSpec { recipe = "house_8", roadPoint = new Vector2(199f, 168f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9102 });
+            list.Add(new LotSpec { recipe = "house_5", roadPoint = new Vector2(200f, 234f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = true,  seed = 9103 });
+            list.Add(new LotSpec { recipe = "house_3", roadPoint = new Vector2(198f, 266f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9104 });
+
+            list.Add(new LotSpec { recipe = "house_4", roadPoint = new Vector2(197f, 140f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9105 });
+            list.Add(new LotSpec { recipe = "house_1", roadPoint = new Vector2(199f, 174f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9106 });
+            list.Add(new LotSpec { recipe = "house_9", roadPoint = new Vector2(200f, 236f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9107 });
+            list.Add(new LotSpec { recipe = "house_6", roadPoint = new Vector2(198f, 268f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9108 });
+
+            list.Add(new LotSpec { recipe = "house_10", roadPoint = new Vector2(148f, 205f), outNormal = Vector2.up,   roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9109 });
+            list.Add(new LotSpec { recipe = "house_7",  roadPoint = new Vector2(146f, 205f), outNormal = Vector2.down, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9110 });
+
+            Vector2 Dir(float deg) => new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
+            list.Add(new LotSpec { recipe = "house_8", roadPoint = culDeSacCenter, outNormal = Dir( 95f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = true,  seed = 9111, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_2", roadPoint = culDeSacCenter, outNormal = Dir( 32f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = true,  seed = 9112, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_5", roadPoint = culDeSacCenter, outNormal = Dir(-32f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = false, seed = 9113, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_1", roadPoint = culDeSacCenter, outNormal = Dir(-95f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = true,  seed = 9114, isCulDeSac = true });
+
+            return list.ToArray();
+        }
+
+        static Terrain CreateValleyTerrain(float size, float plateauY, Vector2 culDeSacCenter, float culDeSacRadius)
         {
             const int res = 257;
             const float maxHeight = 60f;
@@ -548,7 +724,6 @@ namespace SyntyGame.StormTools
             td.heightmapResolution = res;
             td.alphamapResolution = 256;
 
-            // Gentle suburban plateau in center (r <= 72m flat at plateauY), rising softly into rolling wooded hills
             var heights = new float[res, res];
             float half = size * 0.5f;
             for (int z = 0; z < res; z++)
@@ -557,24 +732,25 @@ namespace SyntyGame.StormTools
                 {
                     float wx = (float)x / (res - 1) * size;
                     float wz = (float)z / (res - 1) * size;
-                    float dx = wx - half;
-                    float dz = wz - half;
-                    float dist = Mathf.Sqrt(dx * dx + dz * dz);
-                    float hillMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(72f, 165f, dist));
+                    var p = new Vector2(wx, wz);
 
-                    float n1 = Mathf.PerlinNoise(wx * 0.012f + 13.7f, wz * 0.012f + 4.1f);
-                    float n2 = Mathf.PerlinNoise(wx * 0.028f + 41.2f, wz * 0.028f + 9.3f);
-                    float hills = (n1 * 18f + n2 * 7f) * hillMask;
+                    float dCenter = Vector2.Distance(p, new Vector2(204f, 205f));
+                    float dCourt = Vector2.Distance(p, culDeSacCenter);
+                    float basinDist = Mathf.Min(dCenter, dCourt + 26f);
+                    float hillMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(106f, 182f, basinDist));
+
+                    float n1 = Mathf.PerlinNoise(wx * 0.011f + 13.7f, wz * 0.011f + 4.1f);
+                    float n2 = Mathf.PerlinNoise(wx * 0.026f + 41.2f, wz * 0.026f + 9.3f);
+                    float hills = (n1 * 20f + n2 * 7f) * hillMask;
                     heights[z, x] = Mathf.Clamp01((plateauY + hills) / maxHeight);
                 }
             }
             td.size = new Vector3(size, maxHeight, size);
             td.SetHeights(0, 0, heights);
-            td.size = new Vector3(size, maxHeight, size); // Enforce size after heightmapResolution/SetHeights
+            td.size = new Vector3(size, maxHeight, size);
 
-            // Stylized low-poly Synty-toned terrain layers (soft lawn green + wooded earth)
-            var lawnLayer = CreateSolidTerrainLayer(OutFolder + "/TL_StylizedGrass.terrainlayer", new Color(0.36f, 0.50f, 0.25f));
-            var dirtLayer = CreateSolidTerrainLayer(OutFolder + "/TL_WoodlandFloor.terrainlayer", new Color(0.34f, 0.30f, 0.21f));
+            var lawnLayer = CreateTexturedTerrainLayer(OutFolder + "/TL_SyntyGrass.terrainlayer", NatureGrassTexPath, NatureGrassNormalPath, new Color(0.78f, 0.88f, 0.72f), 10f);
+            var dirtLayer = CreateTexturedTerrainLayer(OutFolder + "/TL_SyntyWoodland.terrainlayer", GenericDirtTexPath, null, new Color(0.68f, 0.62f, 0.52f), 14f);
             td.terrainLayers = new[] { lawnLayer, dirtLayer };
 
             var alpha = new float[td.alphamapHeight, td.alphamapWidth, 2];
@@ -584,8 +760,10 @@ namespace SyntyGame.StormTools
                 {
                     float wx = (float)x / (td.alphamapWidth - 1) * size;
                     float wz = (float)z / (td.alphamapHeight - 1) * size;
-                    float dist = Vector2.Distance(new Vector2(wx, wz), new Vector2(half, half));
-                    float forestBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(82f, 145f, dist)) * 0.55f;
+                    float d = Mathf.Min(Vector2.Distance(new Vector2(wx, wz), new Vector2(204f, 205f)),
+                                        Vector2.Distance(new Vector2(wx, wz), culDeSacCenter) + 24f);
+                    float patch = Mathf.PerlinNoise(wx * 0.045f + 7f, wz * 0.045f + 2f);
+                    float forestBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(98f, 160f, d)) * (0.45f + 0.45f * patch);
                     alpha[z, x, 0] = 1f - forestBlend;
                     alpha[z, x, 1] = forestBlend;
                 }
@@ -597,7 +775,6 @@ namespace SyntyGame.StormTools
             go.name = "StormTown_Terrain";
             go.transform.position = Vector3.zero;
             var terrain = go.GetComponent<Terrain>();
-            var urpTerrainMat = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Terrain-Standard.mat");
             var urpTerrainShader = Shader.Find("Universal Render Pipeline/Terrain/Lit");
             if (urpTerrainShader != null)
             {
@@ -607,19 +784,353 @@ namespace SyntyGame.StormTools
                 AssetDatabase.CreateAsset(tMat, matPath);
                 terrain.materialTemplate = tMat;
             }
-            else if (urpTerrainMat != null)
-            {
-                terrain.materialTemplate = urpTerrainMat;
-            }
             Debug.Log($"[StormTown] Terrain center height={terrain.SampleHeight(new Vector3(half, 0f, half)):F2}m (target {plateauY:F2}m), size={td.size}");
             return terrain;
         }
 
-        static void PopulateStylizedWoods(Transform parent, Terrain terrain, float terrainSize, Vector2 center, float clearRadius)
+        static TerrainLayer CreateTexturedTerrainLayer(string path, string texPath, string normalPath, Color fallbackTint, float tileMeters)
+        {
+            AssetDatabase.DeleteAsset(path);
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            var norm = string.IsNullOrEmpty(normalPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            if (tex == null) return CreateSolidTerrainLayer(path, fallbackTint);
+
+            var layer = new TerrainLayer
+            {
+                diffuseTexture = tex,
+                normalMapTexture = norm,
+                normalScale = norm != null ? 0.45f : 1f,
+                tileSize = new Vector2(tileMeters, tileMeters),
+                smoothness = 0.06f,
+                specular = new Color(0.12f, 0.12f, 0.12f, 1f),
+            };
+            AssetDatabase.CreateAsset(layer, path);
+            return layer;
+        }
+
+        static void FlattenTerrainPad(Terrain terrain, Vector2 center, float yawDeg, float sizeX, float sizeZ, float targetY)
+        {
+            var td = terrain.terrainData;
+            int res = td.heightmapResolution;
+            float maxH = td.size.y;
+            float targetNorm = Mathf.Clamp01(targetY / maxH);
+            float padRadius = Mathf.Sqrt(sizeX * sizeX + sizeZ * sizeZ) * 0.5f + 7f;
+
+            int minX = Mathf.Max(0, Mathf.FloorToInt((center.x - padRadius) / td.size.x * (res - 1)));
+            int maxX = Mathf.Min(res - 1, Mathf.CeilToInt((center.x + padRadius) / td.size.x * (res - 1)));
+            int minZ = Mathf.Max(0, Mathf.FloorToInt((center.y - padRadius) / td.size.z * (res - 1)));
+            int maxZ = Mathf.Min(res - 1, Mathf.CeilToInt((center.y + padRadius) / td.size.z * (res - 1)));
+            int w = maxX - minX + 1, h = maxZ - minZ + 1;
+            if (w <= 0 || h <= 0) return;
+
+            var heights = td.GetHeights(minX, minZ, w, h);
+            float rad = -yawDeg * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad), sin = Mathf.Sin(rad);
+            float hx = sizeX * 0.5f, hz = sizeZ * 0.5f;
+            const float skirt = 6f;
+
+            for (int iz = 0; iz < h; iz++)
+            {
+                float wz = (float)(minZ + iz) / (res - 1) * td.size.z;
+                for (int ix = 0; ix < w; ix++)
+                {
+                    float wx = (float)(minX + ix) / (res - 1) * td.size.x;
+                    float dx = wx - center.x, dz = wz - center.y;
+                    float lx = Mathf.Abs(dx * cos - dz * sin);
+                    float lz = Mathf.Abs(dx * sin + dz * cos);
+                    float ox = Mathf.Max(0f, lx - hx);
+                    float oz = Mathf.Max(0f, lz - hz);
+                    float d = Mathf.Sqrt(ox * ox + oz * oz);
+                    if (d >= skirt) continue;
+                    float t = Mathf.SmoothStep(0f, 1f, d / skirt);
+                    heights[iz, ix] = Mathf.Lerp(targetNorm, heights[iz, ix], t);
+                }
+            }
+            td.SetHeights(minX, minZ, heights);
+        }
+
+        static List<(Vector2 a, Vector2 b)> BuildGeNaSuburbanRoads(
+            Transform parent, Terrain terrain, float plateauY,
+            Vector2 culDeSacCenter, float culDeSacRadius, List<ExclusionRect> exclusions)
+        {
+            var segments = new List<(Vector2 a, Vector2 b)>();
+            var pinecrest = new[]
+            {
+                new Vector3(190f, plateauY,  64f),
+                new Vector3(196f, plateauY, 126f),
+                new Vector3(200f, plateauY, 174f),
+                new Vector3(200f, plateauY, 205f),
+                new Vector3(200f, plateauY, 242f),
+                new Vector3(196f, plateauY, 286f),
+                new Vector3(186f, plateauY, 342f),
+            };
+            var cedar = new[]
+            {
+                new Vector3(200f, plateauY, 205f),
+                new Vector3(162f, plateauY, 205f),
+                new Vector3(118f, plateauY, 205f),
+            };
+            var maple = new[]
+            {
+                new Vector3(200f, plateauY, 205f),
+                new Vector3(230f, plateauY, 205f),
+                new Vector3(culDeSacCenter.x - culDeSacRadius + 3f, plateauY, culDeSacCenter.y),
+            };
+
+            void RecordPolyline(Vector3[] pts, float halfWidth)
+            {
+                for (int i = 0; i < pts.Length - 1; i++)
+                {
+                    var a = new Vector2(pts[i].x, pts[i].z);
+                    var b = new Vector2(pts[i + 1].x, pts[i + 1].z);
+                    segments.Add((a, b));
+                    Vector2 dir = (b - a).normalized;
+                    Vector2 perp = new Vector2(-dir.y, dir.x);
+                    exclusions.Add(new ExclusionRect
+                    {
+                        center = (a + b) * 0.5f,
+                        axisX = perp,
+                        axisZ = dir,
+                        halfX = halfWidth + 2.5f,
+                        halfZ = Vector2.Distance(a, b) * 0.5f + 2f,
+                    });
+                }
+            }
+            RecordPolyline(pinecrest, 4.0f);
+            RecordPolyline(cedar, 4.0f);
+            RecordPolyline(maple, 4.0f);
+
+            bool builtWithGeNa = false;
+#if GENA_PRO
+            try
+            {
+                var profile = AssetDatabase.LoadAssetAtPath<GeNaRoadProfile>(RoadBitumenProfilePath);
+                if (profile != null)
+                {
+                    Spline spline = Spline.CreateSpline("SuburbanRoads_GeNa");
+                    spline.transform.SetParent(parent, true);
+
+                    var pNodes = new GeNaNode[pinecrest.Length];
+                    for (int i = 0; i < pinecrest.Length; i++)
+                    {
+                        float hy = terrain.SampleHeight(pinecrest[i]);
+                        pNodes[i] = spline.CreateNewNode(new Vector3(pinecrest[i].x, hy, pinecrest[i].z));
+                        if (i > 0) spline.AddNode(pNodes[i - 1], pNodes[i]);
+                    }
+                    var junction = pNodes[3];
+
+                    GeNaNode prev = junction;
+                    for (int i = 1; i < cedar.Length; i++)
+                    {
+                        float hy = terrain.SampleHeight(cedar[i]);
+                        var n = spline.CreateNewNode(new Vector3(cedar[i].x, hy, cedar[i].z));
+                        spline.AddNode(prev, n);
+                        prev = n;
+                    }
+
+                    prev = junction;
+                    for (int i = 1; i < maple.Length; i++)
+                    {
+                        float hy = terrain.SampleHeight(maple[i]);
+                        var n = spline.CreateNewNode(new Vector3(maple[i].x, hy, maple[i].z));
+                        spline.AddNode(prev, n);
+                        prev = n;
+                    }
+
+                    var carve = spline.AddExtension<GeNaCarveExtension>();
+                    carve.name = "Carve";
+                    carve.Width = 10.5f;
+                    carve.Shoulder = 5.0f;
+
+                    var roads = spline.AddExtension<GeNaRoadExtension>();
+                    roads.name = "Road";
+                    roads.RoadProfile = profile;
+                    roads.Width = 8.0f;
+                    roads.AddRoadCollider = true;
+                    roads.ConformToGround = true;
+                    roads.GroundAttractDistance = 0.0f;
+
+                    spline.UpdateSpline();
+                    carve.Carve();
+                    roads.Execute();
+                    roads.Bake(false);
+                    builtWithGeNa = true;
+                    Debug.Log("[StormTown] Built & carved GeNa Pro spline roads (Pinecrest Ave, Cedar Ln, Maple Ct).");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[StormTown] GeNa spline road build fell back to Synty tiles: {ex.Message}");
+            }
+#endif
+            if (!builtWithGeNa)
+                BuildSuburbanRoads(parent, plateauY);
+
+            BuildCulDeSacDisc(parent, culDeSacCenter, culDeSacRadius, plateauY + 0.035f);
+            return segments;
+        }
+
+        static void BuildCulDeSacDisc(Transform parent, Vector2 center, float radius, float y)
+        {
+            const int segs = 36;
+            var mesh = new Mesh { name = "CulDeSac_AsphaltMesh" };
+            var verts = new Vector3[segs + 1];
+            var uvs = new Vector2[segs + 1];
+            var tris = new int[segs * 3];
+            verts[0] = Vector3.zero;
+            uvs[0] = new Vector2(0.5f, 0.5f);
+            for (int i = 0; i < segs; i++)
+            {
+                float a = i * Mathf.PI * 2f / segs;
+                float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
+                verts[i + 1] = new Vector3(cx * radius, 0f, cz * radius);
+                uvs[i + 1] = new Vector2(0.5f + cx * 3f, 0.5f + cz * 3f);
+                tris[i * 3 + 0] = 0;
+                tris[i * 3 + 1] = ((i + 1) % segs) + 1;
+                tris[i * 3 + 2] = i + 1;
+            }
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            string meshPath = OutFolder + "/Mesh_CulDeSac.asset";
+            AssetDatabase.DeleteAsset(meshPath);
+            AssetDatabase.CreateAsset(mesh, meshPath);
+
+            var go = new GameObject("MapleCt_CulDeSac");
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(center.x, y, center.y);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = CreateDrivewayMaterial(OutFolder + "/M_CulDeSacAsphalt.mat", GenericConcreteTexPath, new Color(0.24f, 0.25f, 0.27f), 1.0f);
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        static float DistanceForwardToCurb(Vector2 origin, Vector2 forward, Vector2 roadPoint, float roadHalfWidth, bool isCulDeSac)
+        {
+            float d = Vector2.Dot(roadPoint - origin, forward);
+            return Mathf.Max(0f, d - roadHalfWidth);
+        }
+
+        static void PlacePavedStrip(
+            Transform parent, string name, Vector2 origin, Vector2 forward,
+            float width, float startOffset, float endOffset, float y,
+            Material mat, List<ExclusionRect> exclusions)
+        {
+            float length = endOffset - startOffset;
+            if (length < 0.5f) return;
+            Vector2 mid = origin + forward * ((startOffset + endOffset) * 0.5f);
+            float yaw = Mathf.Atan2(forward.x, forward.y) * Mathf.Rad2Deg;
+
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, true);
+            go.transform.position = new Vector3(mid.x, y - 0.03f, mid.y);
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = new Vector3(width, 0.08f, length);
+            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
+
+            Vector2 perp = new Vector2(-forward.y, forward.x);
+            exclusions.Add(new ExclusionRect
+            {
+                center = mid,
+                axisX = perp,
+                axisZ = forward,
+                halfX = width * 0.5f + 1.2f,
+                halfZ = length * 0.5f + 0.8f,
+            });
+        }
+
+        static Material CreateDrivewayMaterial(string matPath, string texPath, Color tint, float tiling)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (existing != null) return existing;
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var m = new Material(shader) { name = Path.GetFileNameWithoutExtension(matPath) };
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex != null)
+            {
+                m.SetTexture("_BaseMap", tex);
+                m.SetTextureScale("_BaseMap", new Vector2(tiling, tiling));
+            }
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Smoothness", 0.08f);
+            AssetDatabase.CreateAsset(m, matPath);
+            return m;
+        }
+
+        static void DressLotYard(Transform parent, GameObject houseGo, FloorPlan plan, float y, List<ExclusionRect> exclusions, int seed)
+        {
+            var bushes = new[] { "SM_Env_Bush_01", "SM_Env_Bush_02", "SM_Env_Bush_03", "SM_Env_FlowerPatch_01", "SM_Env_FlowerPatch_02" }
+                .Select(n => AssetDatabase.FindAssets(n + " t:Prefab").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => Path.GetFileNameWithoutExtension(p) == n))
+                .Where(p => p != null)
+                .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
+                .Where(g => g != null)
+                .ToList();
+            if (bushes.Count == 0) return;
+
+            var rng = new System.Random(seed * 31 + 7);
+            float hw = plan.width * HouseAssembly.Cell * 0.5f;
+            float hd = plan.depth * HouseAssembly.Cell * 0.5f;
+
+            var localOffsets = new[]
+            {
+                new Vector3(-hw - 0.9f, 0f,  hd - 1.5f),
+                new Vector3( hw + 0.9f, 0f,  hd - 1.5f),
+                new Vector3(-hw - 0.9f, 0f, -hd + 1.5f),
+                new Vector3( hw + 0.9f, 0f, -hd + 1.5f),
+            };
+            foreach (var lo in localOffsets)
+            {
+                if (rng.NextDouble() > 0.65) continue;
+                Vector3 wp = houseGo.transform.TransformPoint(lo);
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(bushes[rng.Next(bushes.Count)], parent);
+                go.transform.position = new Vector3(wp.x, y, wp.z);
+                go.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                go.transform.localScale = Vector3.one * (0.85f + (float)rng.NextDouble() * 0.35f);
+            }
+        }
+
+        static void PlaceStreetlamps(Transform parent, float y, Vector2 culDeSacCenter, float culDeSacRadius, List<ExclusionRect> exclusions)
+        {
+            var lampPath = AssetDatabase.FindAssets("SM_Prop_Streetlamp_01 t:Prefab")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .FirstOrDefault(p => Path.GetFileNameWithoutExtension(p) == "SM_Prop_Streetlamp_01");
+            var lampPrefab = lampPath != null ? AssetDatabase.LoadAssetAtPath<GameObject>(lampPath) : null;
+            if (lampPrefab == null) return;
+
+            var spots = new (Vector2 pos, float yaw)[]
+            {
+                (new Vector2(193.5f, 154f),  90f),
+                (new Vector2(204.5f, 188f), -90f),
+                (new Vector2(195.5f, 222f),  90f),
+                (new Vector2(204.5f, 254f), -90f),
+                (new Vector2(174.0f, 199.5f), 0f),
+                (new Vector2(132.0f, 210.5f), 180f),
+                (new Vector2(228.0f, 199.5f), 0f),
+                (culDeSacCenter + new Vector2(Mathf.Cos(0.2f), Mathf.Sin(0.2f)) * (culDeSacRadius + 1.2f), -80f),
+                (culDeSacCenter + new Vector2(Mathf.Cos(2.3f), Mathf.Sin(2.3f)) * (culDeSacRadius + 1.2f), 140f),
+                (culDeSacCenter + new Vector2(Mathf.Cos(-2.3f), Mathf.Sin(-2.3f)) * (culDeSacRadius + 1.2f), 40f),
+            };
+            foreach (var s in spots)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(lampPrefab, parent);
+                go.transform.position = new Vector3(s.pos.x, y, s.pos.y);
+                go.transform.rotation = Quaternion.Euler(0f, s.yaw + 180f, 0f);
+            }
+        }
+
+        static void PopulateStylizedWoodsAndYards(
+            Transform parent, Terrain terrain, float terrainSize,
+            Vector2 culDeSacCenter, float culDeSacRadius,
+            List<(Vector2 a, Vector2 b)> roadSegments, List<ExclusionRect> exclusions)
         {
             var treeGuids = AssetDatabase.FindAssets("SM_Tree_ t:Prefab", new[] { "Assets/Synty/PolygonNature/Prefabs" });
             var bushGuids = AssetDatabase.FindAssets("SM_Plant_Bush_ t:Prefab", new[] { "Assets/Synty/PolygonNature/Prefabs" });
             var rockGuids = AssetDatabase.FindAssets("SM_Rock_ t:Prefab", new[] { "Assets/Synty/PolygonNature/Prefabs" });
+            var grassGuids = AssetDatabase.FindAssets("SM_Gen_Env_Grass_ t:Prefab", new[] { "Assets/Synty/PolygonGeneric/Prefabs" });
 
             var trees = treeGuids.Select(g => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g)))
                 .Where(p => p != null && p.name.IndexOf("Snow", StringComparison.OrdinalIgnoreCase) < 0
@@ -637,27 +1148,36 @@ namespace SyntyGame.StormTools
                     && p.name.IndexOf("Cave", StringComparison.OrdinalIgnoreCase) < 0
                     && p.name.IndexOf("Cluster", StringComparison.OrdinalIgnoreCase) < 0)
                 .Take(6).ToList();
+            var grasses = grassGuids.Select(g => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g)))
+                .Where(p => p != null && p.name.IndexOf("Tall", StringComparison.OrdinalIgnoreCase) < 0)
+                .Take(7).ToList();
 
-            if (trees.Count == 0) { Debug.LogWarning("[StormTown] No PolygonNature tree prefabs found."); return; }
+            bool Blocked(Vector2 p, float margin)
+            {
+                if (Vector2.Distance(p, culDeSacCenter) < culDeSacRadius + margin + 2f) return true;
+                foreach (var ex in exclusions) if (ex.Contains(p, margin)) return true;
+                return false;
+            }
 
             var rng = new System.Random(7731);
             int placed = 0;
 
-            void PlaceRing(List<GameObject> pool, int count, float minScale, float maxScale, float minRadius)
+            void Scatter(List<GameObject> pool, int attempts, float minScale, float maxScale, float minDistFromCenter, float maxDistFromCenter, float margin)
             {
                 if (pool.Count == 0) return;
-                for (int i = 0; i < count; i++)
+                for (int i = 0; i < attempts; i++)
                 {
                     float wx = 18f + (float)rng.NextDouble() * (terrainSize - 36f);
                     float wz = 18f + (float)rng.NextDouble() * (terrainSize - 36f);
-                    if (Vector2.Distance(new Vector2(wx, wz), center) < minRadius) continue;
-                    // Also keep road corridors clear out to edges
-                    if (Mathf.Abs(wx - center.x) < 10f || Mathf.Abs(wz - center.y) < 10f) continue;
+                    var p = new Vector2(wx, wz);
+                    float d = Mathf.Min(Vector2.Distance(p, new Vector2(204f, 205f)), Vector2.Distance(p, culDeSacCenter) + 20f);
+                    if (d < minDistFromCenter || d > maxDistFromCenter) continue;
+                    if (Blocked(p, margin)) continue;
 
                     float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + terrain.transform.position.y;
                     var prefab = pool[rng.Next(pool.Count)];
                     var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-                    go.transform.position = new Vector3(wx, wy - 0.15f, wz);
+                    go.transform.position = new Vector3(wx, wy - 0.12f, wz);
                     go.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
                     float sc = minScale + (float)rng.NextDouble() * (maxScale - minScale);
                     go.transform.localScale = Vector3.one * sc;
@@ -665,10 +1185,14 @@ namespace SyntyGame.StormTools
                 }
             }
 
-            PlaceRing(trees, 260, 0.85f, 1.35f, clearRadius);
-            PlaceRing(bushes, 140, 0.80f, 1.30f, clearRadius - 6f);
-            PlaceRing(rocks, 60, 0.70f, 1.40f, clearRadius - 4f);
-            Debug.Log($"[StormTown] Populated {placed} stylized PolygonNature trees, bushes & rocks around the hills.");
+            Scatter(trees, 420, 0.90f, 1.45f, 96f, 220f, 2.5f);
+            Scatter(bushes, 200, 0.80f, 1.35f, 86f, 210f, 1.5f);
+            Scatter(rocks, 80, 0.75f, 1.45f, 92f, 210f, 1.5f);
+            Scatter(trees, 75, 0.65f, 0.95f, 12f, 96f, 3.8f);
+            Scatter(bushes, 70, 0.65f, 1.00f, 12f, 96f, 1.5f);
+            Scatter(grasses, 260, 0.70f, 1.15f, 8f, 130f, 0.8f);
+
+            Debug.Log($"[StormTown] Populated {placed} stylized PolygonNature trees, yard foliage, bushes, rocks & grass tufts.");
         }
 
         static TerrainLayer CreateSolidTerrainLayer(string path, Color color)
@@ -791,13 +1315,14 @@ namespace SyntyGame.StormTools
             return b;
         }
 
-        static void CaptureTownShots(float plateauY)
+        static void CaptureTownShots(float plateauY, Vector2 culDeSacCenter)
         {
             string dir = Path.Combine("Screenshots", "storm_exp2");
             Directory.CreateDirectory(dir);
-            Shoot(Path.Combine(dir, "overview.png"), new Vector3(135f, plateauY + 42f, 135f), new Vector3(200f, plateauY + 2f, 200f));
-            Shoot(Path.Combine(dir, "street.png"), new Vector3(200f, plateauY + 2.8f, 152f), new Vector3(200f, plateauY + 2.5f, 210f));
-            Shoot(Path.Combine(dir, "closeup_house.png"), new Vector3(196f, plateauY + 3.2f, 178f), new Vector3(180f, plateauY + 3.0f, 178f));
+            Shoot(Path.Combine(dir, "overview.png"), new Vector3(112f, plateauY + 72f, 102f), new Vector3(212f, plateauY + 2f, 208f));
+            Shoot(Path.Combine(dir, "street.png"), new Vector3(198f, plateauY + 3.2f, 134f), new Vector3(200f, plateauY + 2.8f, 215f));
+            Shoot(Path.Combine(dir, "culdesac.png"), new Vector3(222f, plateauY + 14f, 185f), new Vector3(culDeSacCenter.x + 8f, plateauY + 2f, culDeSacCenter.y + 4f));
+            Shoot(Path.Combine(dir, "closeup_house.png"), new Vector3(198f, plateauY + 4.0f, 166f), new Vector3(178f, plateauY + 3.0f, 168f));
         }
 
         static void Shoot(string outPath, Vector3 pos, Vector3 lookAt)

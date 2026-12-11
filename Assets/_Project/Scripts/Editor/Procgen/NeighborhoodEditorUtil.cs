@@ -243,7 +243,7 @@ namespace SyntyGame.Editor.Procgen
         /// Fills only the kit fields added after the kit was first made (L-shape valley, porch pieces), leaving every
         /// other assignment as it is. Empty fields whose Town piece isn't imported stay empty.
         /// </summary>
-        internal static void FillNewerModularPieces(ModularHouseKit kit)
+        public static void FillNewerModularPieces(ModularHouseKit kit)
         {
             bool changed = false;
             void Fill(ref GameObject field, string name)
@@ -309,10 +309,38 @@ namespace SyntyGame.Editor.Procgen
                     changed = true;
                 }
             }
+            bool BadPalette(Material[] arr) => arr == null || arr.Length == 0 || arr.Any(m => m == null || AssetDatabase.GetAssetPath(m).StartsWith("Assets/Storm User Data/"));
+            if (BadPalette(kit.exteriorPalettes))
+            {
+                var pals = Materials("PolygonTown_01_A", "PolygonTown_02_A", "PolygonTown_03_A", "PolygonTown_04_A",
+                                     "PolygonTown_02_B", "PolygonTown_03_B", "PolygonTown_04_B",
+                                     "PolygonTown_01_C", "PolygonTown_02_C", "PolygonTown_03_C");
+                if (pals.Length > 0)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.exteriorPalettes = pals;
+                    changed = true;
+                }
+            }
+            if (BadPalette(kit.roofPalettes))
+            {
+                var roofs = Materials("PolygonTown_01_A", "PolygonTown_02_A", "PolygonTown_04_A",
+                                      "PolygonTown_02_B",
+                                      "PolygonTown_01_C", "PolygonTown_02_C", "PolygonTown_03_C", "PolygonTown_04_C");
+                if (roofs.Length > 0)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.roofPalettes = roofs;
+                    changed = true;
+                }
+            }
             if (!changed) return;
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
         }
+
+        static Material[] Materials(params string[] names) =>
+            names.Select(FindMaterial).Where(m => m != null).ToArray();
 
         static GameObject[] Prefabs(params string[] names) =>
             names.Select(FindPrefab).Where(p => p != null).ToArray();
@@ -362,7 +390,8 @@ namespace SyntyGame.Editor.Procgen
         static Material FindMaterial(string exactName) =>
             AssetDatabase.FindAssets(exactName + " t:Material")
                 .Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p => Path.GetFileNameWithoutExtension(p) == exactName)
+                .Where(p => Path.GetFileNameWithoutExtension(p) == exactName && !p.StartsWith("Assets/Storm User Data/"))
+                .OrderBy(p => p.StartsWith("Assets/Synty/") ? 0 : 1)
                 .Select(AssetDatabase.LoadAssetAtPath<Material>)
                 .FirstOrDefault(m => m != null);
 

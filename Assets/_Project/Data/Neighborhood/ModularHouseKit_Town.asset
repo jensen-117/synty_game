@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cd1abe9339e49778872052961562ba1, type: 3}
+  m_Name: ModularHouseKit_Town
+  m_EditorClassIdentifier: SyntyGame.Runtime::SyntyGame.World.ModularHouseKit
+  exteriorWalls:
+  - {fileID: 1959961954016530, guid: 4bb3ced2a3031474386e87eaf2989bcb, type: 3}
+  - {fileID: 1102613443263880, guid: 8436cb5c5857101459489af998b6cc6e, type: 3}
+  - {fileID: 1095737476707748, guid: 4e9c599ea2e380c44af83ed8460a5bef, type: 3}
+  exteriorWindowWalls:
+  - {fileID: 1929442037462364, guid: 642aa9de4ab3d994a94a76aae2abbedd, type: 3}
+  - {fileID: 1938349128438190, guid: d573c28c49f6478458872b789fea263a, type: 3}
+  - {fileID: 1374650803697774, guid: ad411455c779e734aa2e6c8c9ac5a4d5, type: 3}
+  exteriorDoorWalls:
+  - {fileID: 1013653121607654, guid: 927368ef57d09e641a22c503a6a8a026, type: 3}
+  - {fileID: 1100449452900994, guid: b1fc430a7b59f6c448a727403933a33b, type: 3}
+  - {fileID: 1817988765589216, guid: 7001bb4b2f152484aadc132897ba68f3, type: 3}
+  exteriorCorner: {fileID: 1337170893792900, guid: 191813b54814aa848971577cd2207fb6, type: 3}
+  windows:
+  - {fileID: 1261914701842200, guid: 45eb17234760762458cd62c8dfc41fa4, type: 3}
+  - {fileID: 1845947636656776, guid: 491e0215cdbbb0e4c920aa242bb805d4, type: 3}
+  - {fileID: 1915950861729582, guid: d3cfc875da5854843a48ee5b81498a78, type: 3}
+  - {fileID: 1680018576803362, guid: 7b6b83899dcce2b41b8fd2dcbcf3ea21, type: 3}
+  - {fileID: 1668065126764076, guid: b95b7b1aa36ea3e468e9ee3eb85ac7cd, type: 3}
+  doors:
+  - {fileID: 1608245415786108, guid: 3f7955898b32cda4894a11ff3669f495, type: 3}
+  - {fileID: 1762468548140348, guid: b1177e18354fd6d47a8cefb32959d8aa, type: 3}
+  - {fileID: 1716488393832562, guid: 73183991b54197e4bb1b055be34ffc6a, type: 3}
+  floor: {fileID: 1254579831209004, guid: 1e82b76f72cc0254ca9a974405343c94, type: 3}
+  ceiling: {fileID: 1736179252109108, guid: 84201fd22b3febe4b8add3e2b9a7485f, type: 3}
+  interiorWalls:
+  - {fileID: 1591981805473076, guid: 607a6d5926837b145af5c2a6d048b92e, type: 3}
+  - {fileID: 1630685424933514, guid: ed037aab81dae284facc9955d80b96a3, type: 3}
+  - {fileID: 1893922506656962, guid: 7cffb302e4cc60e4c907f318fbb5cb15, type: 3}
+  interiorDoorWall: {fileID: 1277292084947816, guid: 123d7eee89ce3d14faecef772a63a9d0, type: 3}
+  interiorCorner: {fileID: 1767080314196120, guid: 220dee38816bc4d4ea1e0f221f36c9b2, type: 3}
+  interiorWallCap: {fileID: 1390438737718664, guid: f24a09053e2629f40b2d5aafe73b4aa5, type: 3}
+  roofGutter: {fileID: 1193479274592480, guid: 1483cae5230049048a75f92f530f1516, type: 3}
+  roofHipCorner: {fileID: 1842843410218604, guid: 25724e560b30a2f44931a2d20d5bdeb8, type: 3}
+  roofRidgeEnd: {fileID: 1790258098315786, guid: ac4b7857b7dc6124b8f88c6d4ace1b1c, type: 3}
+  roofRidgeMiddle: {fileID: 1489988779571520, guid: fa655aca4d1ce7648aa644b42d24d569, type: 3}
+  roofValley: {fileID: 1589985330361910, guid: a5cf4deab3ab8b94bb780dee8670914a, type: 3}
+  ridgeHeight: 3
+  upperWalls:
+  - {fileID: 1156225321223292, guid: b55d8b2fcd66d594aa329d9744be8815, type: 3}
+  - {fileID: 1835530497522360, guid: 0ce6f003512d0b74996c4a2b90c4a12a, type: 3}
+  - {fileID: 1981566203167698, guid: d9fab8044f724e842bb7cfb1bbeb5712, type: 3}
+  upperWindowWalls:
+  - {fileID: 1101068697486128, guid: 37e0d7270574af84eb728e6b19b63b98, type: 3}
+  - {fileID: 1948358430908756, guid: 83871d0d8dec2be49a5499d2358a2b18, type: 3}
+  - {fileID: 1581688797591942, guid: 35743e5d6fe43054294e52bbd0fbad4f, type: 3}
+  upperCorner: {fileID: 1991892660071170, guid: 84379d6e673414945882c82e70d1c161, type: 3}
+  stairs: {fileID: 1475592365769372, guid: 7465d7ad9d4fbd6408e822f726dd61b5, type: 3}
+  stairRailLeft: {fileID: 1387638787043622, guid: 56b9f040aff78a04c870c04d35531349, type: 3}
+  stairRailRight: {fileID: 1900494217095938, guid: 83ce3da97cf070f48b8dd0137314a36f, type: 3}
+  landingRail: {fileID: 1487570996864594, guid: 134c9764d9c1c6d4aa82b543670cf94f, type: 3}
+  landingRailShort: {fileID: 9062344537547956414, guid: 9bab877a4c6453d4c9c6db64ba736c74, type: 3}
+  landingRailEnd: {fileID: 1617001296901996, guid: 5bf8ac8357b02674daa70b347bef47b0, type: 3}
+  railPost: {fileID: 1473927438988046, guid: 0ab33c81654a46444ab699a8f4004d4c, type: 3}
+  floorFiller: {fileID: 1989459234026224, guid: 4ab7f370b3963cc458302a940c581f7b, type: 3}
+  exteriorPalettes:
+  - {fileID: 2100000, guid: 28646867ddcf90a4989276acd313ea43, type: 2}
+  - {fileID: 2100000, guid: 465b43787f0dc5a4f8692f074f54c897, type: 2}
+  - {fileID: 2100000, guid: 8f568d2330fd6a44b9007af8d0d0331e, type: 2}
+  - {fileID: 2100000, guid: 1edf9ce093a565b4f83317e55e5486a2, type: 2}
+  - {fileID: 2100000, guid: 0f9f0db6b5e12a54f950b8713ce48093, type: 2}
+  - {fileID: 2100000, guid: f483cd15cfaea5d47b707c18e7c06174, type: 2}
+  - {fileID: 2100000, guid: a4e402d0af1617e4cacc1682d13b4411, type: 2}
+  - {fileID: 2100000, guid: bab002177b386b747b6b5085ad792f80, type: 2}
+  - {fileID: 2100000, guid: cb3e8bc1d85c7f04dafa457c27f34ce2, type: 2}
+  - {fileID: 2100000, guid: 1a832f41054861b428f328f5362b636f, type: 2}
+  roofPalettes:
+  - {fileID: 2100000, guid: 28646867ddcf90a4989276acd313ea43, type: 2}
+  - {fileID: 2100000, guid: 465b43787f0dc5a4f8692f074f54c897, type: 2}
+  - {fileID: 2100000, guid: 1edf9ce093a565b4f83317e55e5486a2, type: 2}
+  - {fileID: 2100000, guid: 0f9f0db6b5e12a54f950b8713ce48093, type: 2}
+  - {fileID: 2100000, guid: bab002177b386b747b6b5085ad792f80, type: 2}
+  - {fileID: 2100000, guid: cb3e8bc1d85c7f04dafa457c27f34ce2, type: 2}
+  - {fileID: 2100000, guid: 1a832f41054861b428f328f5362b636f, type: 2}
+  - {fileID: 2100000, guid: 7f78f6690b4971247836df99a22ede8d, type: 2}
+  bathroomFloor: {fileID: 2100000, guid: a4e402d0af1617e4cacc1682d13b4411, type: 2}
+  kitchenFloor: {fileID: 2100000, guid: 87afcd97595cd02479bfcfd00d66fda9, type: 2}
+  woodFloor: {fileID: 2100000, guid: 99a920f806df8754fab4e0187c9699c5, type: 2}
+  storeyHeight: 3
+  deck: {fileID: 1672617524853172, guid: b9b72199f51f8cb498348d7a1201d4c1, type: 3}
+  deckEnd: {fileID: 1163767708328348, guid: 3edf3e89a1600a94ca9cd47515b51430, type: 3}
+  deckPost: {fileID: 1183146145148976, guid: e39ef9d9608c34b468f398d12d133cd2, type: 3}
+  deckRail: {fileID: 1241819491097082, guid: 6fadf1c26c589ec49b775c37b4974968, type: 3}
+  deckRailEnd: {fileID: 1955562972578432, guid: d89ba7e79df20ca47823d869eb07f1e3, type: 3}
+  deckRoof: {fileID: 1537894627850034, guid: 704393afba890e04bbb2dc7b069a5de5, type: 3}
+  deckRoofEnd: {fileID: 1323235106766662, guid: 235a8c1a4718fd4468eda17eca1c1b5c, type: 3}
+  roofFlat: {fileID: 1468835408241154, guid: d3dc156f3f6a5df47bae2d8efb3473a4, type: 3}
+  roofFlatLip: {fileID: 1803562667436646, guid: 9b14a88e491ca5146bb5c61f30cf8e94, type: 3}
+  roofFlatLipCorner: {fileID: 1449392786906232, guid: 8752b9f370b145d4e9fbe8c2b5a9766a, type: 3}
+  garageDoorWall: {fileID: 1660965296716306, guid: f2e4ece45a19ec841a2d3a81557072df, type: 3}
+  garageFloor: {fileID: 1380151095480974, guid: f99e08c83de05bc45a73e623c2de7885, type: 3}
+  minWidthCells: 6
+  maxWidthCells: 7
+  depthCells: 3
+  lShapeChance: 0.5
+  frontWingShare: 0.6
+  porchChance: 0.5
+  twoStoreyChance: 0.4
+  minRooms: 4
+  maxRooms: 6
+  floorHeight: 0.2
+  doorsStartOpen: 0
+  settingsVersion: 4
+  windowBoard: {fileID: 461172039783352098, guid: 6b2aa65405a920d40be460caf79da60e, type: 3}
+  windowTuning:
+    glassHits: 2
+    boardHits: 100
+    boardSlots: 3
+    openHoldSeconds: 0.6
+    climbHoldSeconds: 0.4
+    climbSeconds: 1.2
+    boardHoldSeconds: 2.5
+    pryHoldSeconds: 4
+    slideSeconds: 0.5
+    breakNoiseRadius: 40
+    hitNoiseRadius: 14
+    boardNoiseRadius: 18
+  doorOpeningCentre: 1.27

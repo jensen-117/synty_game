@@ -1,0 +1,18 @@
+name: house_7
+# Traced from Documents/SyntyGame/Floorplans/house_7.jpg: sprawling modern twin-pavilion ranch (~100x30 ft),
+# two pitched hip pavilions (living/kitchen + bedroom wing) linked by a recessed entry bridge and left-back garage.
+#   G garage  N dining  U laundry  K kitchen  L living  F entry bridge
+#   C bedroom 1  E bedroom 2  H wing hall  B hall bath  W master bath  M master suite
+grid:
+  GG..........
+  GGUKKKKFCCEE
+  GGNLLLLFHHHB
+  ...LLLL.WWMM
+rooms: G=Garage U=Utility N=Living K=Kitchen L=Living F=Hall C=Bedroom E=Bedroom H=Hall B=Bathroom W=Bathroom M=Bedroom
+doors: F-L F-K F-H H-C H-E H-B H-M M-W L-K L-N N-U U-G
+front: F
+back: K
+porch: F
+garagedoor: G
+roof: hip 3 1 7 4 hip 8 1 12 4
+nowindows: H U

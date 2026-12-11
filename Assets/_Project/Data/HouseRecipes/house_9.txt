@@ -1,0 +1,20 @@
+name: house_9
+# Traced from Documents/SyntyGame/Floorplans/house_9.jpg: Southern farmhouse estate with full-width main hip roof,
+# wide 3-cell covered front porch tucked between master bath wing and protruding guest/garage wing.
+#   M owner's suite  L family room  K kitchen/dining  B bath  U laundry  P pantry
+#   W powder bath    H mudroom      A owner's bath    F foyer E guest bedroom  G garage
+grid:
+  MMLLKKBUU
+  MMLLKKPHH
+  MMLLKKWHH
+  AAFFFEEGG
+  AA...EEGG
+  .......GG
+rooms: M=Bedroom L=Living K=Kitchen B=Bathroom U=Utility P=Pantry W=Bathroom H=MudRoom A=Bathroom F=Hall E=Bedroom G=Garage
+doors: F-L F-K F-E L-M M-A L-K K-P K-W P-H H-U U-B H-G
+front: F
+back: L
+porch: F
+garagedoor: G
+roof: hip 0 0 9 3
+nowindows: P W
