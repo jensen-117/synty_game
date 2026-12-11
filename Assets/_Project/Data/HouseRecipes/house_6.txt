@@ -1,0 +1,18 @@
+name: house_6
+# Traced from Documents/SyntyGame/Floorplans/house6.jpg: narrow urban bungalow (26x48 ft, no garage),
+# north-south hip roof over the main living/kitchen/dining spine with a side wing and recessed front stoop.
+#   M bedroom  L living  B bathroom  K kitchen  D den  F entry  N dining/front room
+grid:
+  MLLL
+  MLLL
+  BKKK
+  DKKK
+  FNNN
+  .NNN
+rooms: M=Bedroom L=Living B=Bathroom K=Kitchen D=Den F=Hall N=Living
+doors: F-N F-D N-K K-D K-B K-L L-M M-B
+front: F
+back: L
+porch: F
+roof: hip 1 0 4 6
+nowindows: B

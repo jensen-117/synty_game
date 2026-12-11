@@ -293,13 +293,28 @@ namespace SyntyGame.Procgen
                         Gutter(new CellEdge(s.x0, z, Side.West));
                     }
                     float ry = y + dims.ridgeHeight;
-                    float rz0 = Z0 + (s.z0 + 1) * Cell, rz1 = rz0 + Cell;
-                    for (int x = s.x0 + 1; x <= s.x1 - 2; x++)
+                    if (s.z1 - s.z0 == 3)
                     {
-                        float x0 = X0 + x * Cell, x1 = x0 + Cell;
-                        if (x == s.x0 + 1) Add(PieceKind.RoofRidgeEnd, x1, ry, rz0, 0f);
-                        else if (x == s.x1 - 2) Add(PieceKind.RoofRidgeEnd, x0, ry, rz1, 180f);
-                        else Add(PieceKind.RoofRidgeMiddle, x1, ry, rz1, 0f);
+                        float rz0 = Z0 + (s.z0 + 1) * Cell, rz1 = rz0 + Cell;
+                        for (int x = s.x0 + 1; x <= s.x1 - 2; x++)
+                        {
+                            float x0 = X0 + x * Cell, x1 = x0 + Cell;
+                            if (x == s.x0 + 1) Add(PieceKind.RoofRidgeEnd, x1, ry, rz0, 0f);
+                            else if (x == s.x1 - 2) Add(PieceKind.RoofRidgeEnd, x0, ry, rz1, 180f);
+                            else Add(PieceKind.RoofRidgeMiddle, x1, ry, rz1, 0f);
+                        }
+                    }
+                    else
+                    {
+                        // North-South hip (3 cells wide, 4+ deep): rotate the ridge 90 degrees so the ridge runs along Z.
+                        float rx0 = X0 + (s.x0 + 1) * Cell, rx1 = rx0 + Cell;
+                        for (int z = s.z0 + 1; z <= s.z1 - 2; z++)
+                        {
+                            float z0 = Z0 + z * Cell, z1 = z0 + Cell;
+                            if (z == s.z0 + 1) Add(PieceKind.RoofRidgeEnd, rx1, ry, z1, 270f);      // closes the south hip
+                            else if (z == s.z1 - 2) Add(PieceKind.RoofRidgeEnd, rx0, ry, z0, 90f); // closes the north hip
+                            else Add(PieceKind.RoofRidgeMiddle, rx1, ry, z0, 90f);
+                        }
                     }
                 }
                 else

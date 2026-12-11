@@ -198,6 +198,57 @@ namespace SyntyGame.Procgen
             return seen.Count == rooms.Count;
         }
 
+        /// <summary>
+        /// Returns a left-to-right mirrored copy of this plan (x -> width - 1 - x, East <-> West).
+        /// Useful for flipping garage-right homes into garage-left variants without authoring a second recipe.
+        /// </summary>
+        public FloorPlan MirrorX()
+        {
+            var m = new FloorPlan
+            {
+                width = width,
+                depth = depth,
+                seed = seed,
+                shape = MirrorShape(shape),
+                mainZ0 = mainZ0,
+                mainDepth = mainDepth,
+                recipe = recipe,
+            };
+            if (cells != null && cells.Length == width * depth)
+            {
+                m.cells = new bool[width * depth];
+                for (int x = 0; x < width; x++)
+                    for (int z = 0; z < depth; z++)
+                        m.cells[(width - 1 - x) * depth + z] = cells[x * depth + z];
+            }
+            foreach (var r in rooms)
+                m.rooms.Add(new Room { id = r.id, type = r.type, x0 = width - r.x1, x1 = width - r.x0, z0 = r.z0, z1 = r.z1 });
+            CellEdge Flip(CellEdge e) => new CellEdge(
+                width - 1 - e.x,
+                e.z,
+                e.side == Side.East ? Side.West : e.side == Side.West ? Side.East : e.side);
+            foreach (var e in porch) m.porch.Add(Flip(e));
+            foreach (var e in interiorDoors) m.interiorDoors.Add(Flip(e));
+            foreach (var e in exteriorDoors) m.exteriorDoors.Add(Flip(e));
+            foreach (var e in windows) m.windows.Add(Flip(e));
+            foreach (var s in roofs) m.roofs.Add(new RoofSection(s.kind, width - s.x1, s.z0, width - s.x0, s.z1));
+            // A 2-cell garage door spans [g.x, g.x + 1]; after mirroring, its new left (-X) cell is width - 2 - g.x.
+            foreach (var g in garageDoors) m.garageDoors.Add(new CellEdge(width - 2 - g.x, g.z, g.side));
+            return m;
+        }
+
+        static HouseShape MirrorShape(HouseShape s)
+        {
+            switch (s)
+            {
+                case HouseShape.LFrontLeft: return HouseShape.LFrontRight;
+                case HouseShape.LFrontRight: return HouseShape.LFrontLeft;
+                case HouseShape.LBackLeft: return HouseShape.LBackRight;
+                case HouseShape.LBackRight: return HouseShape.LBackLeft;
+                default: return s;
+            }
+        }
+
         public override string ToString()
         {
             var sb = new System.Text.StringBuilder();

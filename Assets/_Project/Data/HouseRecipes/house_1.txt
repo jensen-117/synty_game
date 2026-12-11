@@ -1,0 +1,18 @@
+name: house_1
+# Traced from Documents/SyntyGame/Floorplans/house_1.jpg: compact Craftsman cottage (33x44 ft, no garage),
+# recessed front-left porch tucked beside a protruding Great Room.
+#   B bathroom   H back hall   U laundry/utility   M bedroom   K kitchen
+#   P pantry     N dining/den  E entry             L great room
+grid:
+  BHHU
+  MKKP
+  MKKN
+  ELLL
+  .LLL
+rooms: B=Bathroom H=Hall U=Utility M=Bedroom K=Kitchen P=Pantry N=Den E=Hall L=Living
+doors: E-L L-K K-N K-P K-M K-H H-U H-B
+front: E
+back: H
+porch: E
+roof: hip 0 0 4 3
+nowindows: P

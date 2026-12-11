@@ -1,0 +1,20 @@
+name: house_4
+# Traced from Documents/SyntyGame/Floorplans/house_4.jpg: wide suburban ranch with protruding left 3-car garage,
+# recessed front entry porch between den and protruding great room, bedroom wing along the back.
+#   C bedroom 2  H hall    B bath  A master bath  M master bedroom  E bedroom 3
+#   K kitchen    U laundry N dining  G 3-car garage  D den  F entry  L great room
+grid:
+  ...CCHBAMM
+  ...EEHKKMM
+  GGGUUHKKNN
+  GGGDDFLLL.
+  GGGDD.LLL.
+  ......LLL.
+rooms: C=Bedroom H=Hall B=Bathroom A=Bathroom M=Bedroom E=Bedroom K=Kitchen U=Utility N=Living G=Garage D=Den F=Hall L=Living
+doors: F-H H-C H-E H-U H-B H-K U-D U-G K-N K-L K-M M-A
+front: F
+back: H
+porch: F
+garagedoor: G
+roof: hip 3 0 10 3
+nowindows: H U

@@ -1,0 +1,18 @@
+name: house_5
+# Traced from Documents/SyntyGame/Floorplans/house5.jpg: compact starter ranch with recessed back-left garage,
+# covered front porch on the great room, kitchen-to-garage pantry bridge, and 3 compact bedrooms.
+#   G garage  P pantry/mudroom  K kitchen  C bedroom 2  E bedroom 3
+#   L great room  H hall  B hall bath  M master bedroom  W master bath
+grid:
+  GG......
+  GGPKKCEE
+  GG.LLHHB
+  ...LLMMW
+rooms: G=Garage P=Pantry K=Kitchen C=Bedroom E=Bedroom L=Living H=Hall B=Bathroom M=Bedroom W=Bathroom
+doors: L-K K-P P-G L-H H-C H-E H-B H-M M-W
+front: L
+back: K
+porch: L
+garagedoor: G
+roof: hip 3 1 8 4
+nowindows: P

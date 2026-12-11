@@ -44,6 +44,8 @@ namespace SyntyGame.World
             var doorLeaf = PickAt(kit.doors, rng.Next(Mathf.Max(1, Count(kit.doors))));
             var upperWall = PickAt(kit.upperWalls, style) ?? wall;
             var upperWindowWall = PickAt(kit.upperWindowWalls, style) ?? upperWall;
+            var exteriorMat = PickAt(kit.exteriorPalettes, seed);
+            var roofMat = PickAt(kit.roofPalettes, seed * 3 + 1);
             var stairsGroup = two != null ? Group(root, "Stairs") : null;
 
             var dims = new HouseAssembly.Dims
@@ -189,6 +191,18 @@ namespace SyntyGame.World
             }
             Rooms(plan, kit.floorHeight, "");
             if (two != null) Rooms(two.upper, kit.floorHeight + kit.storeyHeight, "Upper");
+
+            // Apply exterior siding & roof atlas variants cleanly (only swaps PolygonTown_* slots, never glass).
+            if (exteriorMat != null)
+            {
+                SwapTownMaterial(walls, exteriorMat);
+                foreach (Transform child in porch)
+                {
+                    bool isDeckRoof = child.name.IndexOf("Roof", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                    SwapTownMaterial(child, isDeckRoof && roofMat != null ? roofMat : exteriorMat);
+                }
+            }
+            if (roofMat != null) SwapTownMaterial(roof, roofMat);
 
             var house = root.AddComponent<ModularHouse>();
             house.seed = seed;
@@ -371,6 +385,39 @@ namespace SyntyGame.World
             foreach (var g in list)
                 if (g != null && target-- == 0) return g;
             return null;
+        }
+
+        static Material PickAt(Material[] list, int index)
+        {
+            if (list == null || list.Length == 0) return null;
+            int n = 0;
+            foreach (var m in list) if (m != null) n++;
+            if (n == 0) return null;
+            int target = ((index % n) + n) % n;
+            foreach (var m in list)
+                if (m != null && target-- == 0) return m;
+            return null;
+        }
+
+        static void SwapTownMaterial(Transform root, Material target)
+        {
+            if (root == null || target == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] != null && mats[i].name.StartsWith("PolygonTown_", System.StringComparison.OrdinalIgnoreCase)
+                        && mats[i].name.IndexOf("Glass", System.StringComparison.OrdinalIgnoreCase) < 0
+                        && mats[i].name.IndexOf("Emissive", System.StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        mats[i] = target;
+                        changed = true;
+                    }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
         }
     }
 }

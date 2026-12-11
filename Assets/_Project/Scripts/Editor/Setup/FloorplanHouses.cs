@@ -22,7 +22,7 @@ namespace SyntyGame.Editor.Setup
     {
         public const string RecipeFolder = "Assets/_Project/Data/HouseRecipes";
         public const string ScenePath = "Assets/_Project/Scenes/FloorplanHouses.unity";
-        const float Spacing = 35f;
+        const float Spacing = 42f;
         static string Out => Path.Combine(ProjectSetup.ScreenshotFolder, "floorplans");
 
         public static void BatchRun()
@@ -44,21 +44,24 @@ namespace SyntyGame.Editor.Setup
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return 0;
             var guid = AssetDatabase.FindAssets("t:ModularHouseKit").FirstOrDefault();
             var kit = guid == null ? null : AssetDatabase.LoadAssetAtPath<ModularHouseKit>(AssetDatabase.GUIDToAssetPath(guid));
-            if (kit == null) throw new Exception("No Modular House Kit asset. Build the neighbourhood once first.");
-            if (kit.MissingNewerPieces)
+            if (kit == null)
             {
-                SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.FillNewerModularPieces(kit);
-                EditorUtility.SetDirty(kit);
-                AssetDatabase.SaveAssets();
+                var setGuid = AssetDatabase.FindAssets("t:NeighborhoodPrefabSet").FirstOrDefault();
+                var set = setGuid == null ? null : AssetDatabase.LoadAssetAtPath<NeighborhoodPrefabSet>(AssetDatabase.GUIDToAssetPath(setGuid));
+                if (set != null && SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.EnsureModularKit(set)) kit = set.modularKit;
             }
+            if (kit == null) throw new Exception("No Modular House Kit asset and no POLYGON Town pieces found.");
+            SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.FillNewerModularPieces(kit);
             Directory.CreateDirectory(Out);
 
-            var recipes = Directory.GetFiles(RecipeFolder, "*.txt").OrderBy(p => p).ToList();
+            var recipes = Directory.GetFiles(RecipeFolder, "*.txt")
+                .OrderBy(p => System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(p), @"\d+", m => m.Value.PadLeft(6, '0')))
+                .ToList();
             EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
-            ground.transform.localScale = new Vector3(Mathf.Max(6f, recipes.Count * Spacing / 10f + 4f), 1f, 6f);
-            ground.transform.position = new Vector3((recipes.Count - 1) * Spacing * 0.5f, 0f, 0f);
+            ground.transform.localScale = new Vector3(Mathf.Max(6f, recipes.Count * Spacing / 10f + 6f), 1f, 12f);
+            ground.transform.position = new Vector3((recipes.Count - 1) * Spacing * 0.5f, 0f, 16f);
             var grass = AssetDatabase.FindAssets("t:Material Generated_Grass").Select(AssetDatabase.GUIDToAssetPath).Select(AssetDatabase.LoadAssetAtPath<Material>).FirstOrDefault();
             if (grass != null) ground.GetComponent<Renderer>().sharedMaterial = grass;
 
@@ -83,6 +86,28 @@ namespace SyntyGame.Editor.Setup
                 {
                     failed++;
                     Debug.LogError($"[Floorplans] {name} failed: {e.Message}\n{e.StackTrace}");
+                }
+            }
+
+            // Also build a mirrored + alternate-palette copy of house_8 behind the main row to verify MirrorX & palettes visually.
+            var h8Path = recipes.FirstOrDefault(p => Path.GetFileNameWithoutExtension(p) == "house_8");
+            if (h8Path != null)
+            {
+                try
+                {
+                    var mirrorPlan = PlanRecipe.Parse(File.ReadAllText(h8Path), seed: 8105, mirror: true);
+                    var warnings = new List<string>();
+                    var mirrorGo = ModularHouseBuilder.Build(mirrorPlan, kit, mirrorPlan.seed, (p, t) => (GameObject)PrefabUtility.InstantiatePrefab(p, t), warnings);
+                    mirrorGo.name = "House_house_8_mirrored";
+                    int h8Idx = recipes.IndexOf(h8Path);
+                    mirrorGo.transform.position = new Vector3(h8Idx * Spacing, 0f, 38f);
+                    foreach (var w in warnings) Debug.LogWarning($"[Floorplans] house_8_mirrored: {w}");
+                    houses.Add(("house_8_mirrored", mirrorGo, mirrorPlan));
+                }
+                catch (Exception e)
+                {
+                    failed++;
+                    Debug.LogError($"[Floorplans] house_8_mirrored failed: {e.Message}\n{e.StackTrace}");
                 }
             }
 

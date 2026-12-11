@@ -82,6 +82,12 @@ namespace SyntyGame.World
         [Tooltip("SM_Bld_House_InteriorWall_UpperFloorFiller_01 (strip covering the gap between storeys round the stair well)")]
         public GameObject floorFiller;
 
+        [Header("Exterior & roof palettes (Town atlas variants; empty = prefab default)")]
+        [Tooltip("Clapboard, stone and stucco PolygonTown_* atlas variants swapped onto exterior walls & porch.")]
+        public Material[] exteriorPalettes = new Material[0];
+        [Tooltip("Standing-seam metal, slate and shingle PolygonTown_* atlas variants swapped onto roofs.")]
+        public Material[] roofPalettes = new Material[0];
+
         [Header("Floor materials (Town atlas variants on the same floor tile; empty = default)")]
         [Tooltip("Town demo bathroom: PolygonTown_04_B; kitchen: PolygonTown_01_B")]
         public Material bathroomFloor;
@@ -164,7 +170,9 @@ namespace SyntyGame.World
         /// <summary>True when pieces added in later versions are still empty, so auto-fill should run again.</summary>
         public bool MissingNewerPieces => roofValley == null || deck == null || stairs == null || upperCorner == null ||
                                           railPost == null || floorFiller == null || bathroomFloor == null || windowBoard == null || interiorWallCap == null ||
-                                          roofFlatLip == null || garageDoorWall == null || woodFloor == null;
+                                          roofFlatLip == null || garageDoorWall == null || woodFloor == null ||
+                                          exteriorPalettes == null || exteriorPalettes.Length == 0 ||
+                                          roofPalettes == null || roofPalettes.Length == 0;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

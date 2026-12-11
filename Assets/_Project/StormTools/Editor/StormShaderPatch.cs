@@ -37,6 +37,10 @@ namespace SyntyGame.StormTools
             "Assets/Synty/PolygonGeneric/Shaders/PolygonShader.shadergraph",
             "Assets/Synty/PolygonGeneric/Shaders/PolygonShaderTransparent.shadergraph",
             "Assets/Synty/PolygonGeneric/Shaders/Triplanar_Basic.shadergraph",
+            "Assets/Synty/PolygonNature/Shaders/SyntyStudios_LOD.shadergraph",
+            "Assets/Synty/PolygonNature/Shaders/SyntyStudios_Moss.shadergraph",
+            "Assets/Synty/PolygonNature/Shaders/SyntyStudios_Trees.shadergraph",
+            "Assets/Synty/PolygonNature/Shaders/SyntyStudios_Vines.shadergraph",
         };
 
         const string StormIndirectGuid = "2774973d1b0c49049bdd0ca1c5d6684c"; // Storm/Scripts/Shaders/Storm_Indirect.shadersubgraph

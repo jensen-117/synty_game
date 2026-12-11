@@ -1,0 +1,20 @@
+name: house_10
+# Traced from Documents/SyntyGame/Floorplans/house_10.jpg: split-wing executive ranch with recessed front entry,
+# master suite wing on the left, great room/kitchen center, and laundry/mudroom leading to protruding right garage.
+#   M master suite  L great room  K kitchen  A master bath  P pantry  U laundry
+#   C master closet B bath  D study/den  F foyer  N dining  H mudroom  G 3-car garage
+grid:
+  MMLLLKK...
+  MMLLLKK...
+  AALLLKKPUU
+  CBDFFNNHHH
+  CBD..NNGGG
+  .......GGG
+rooms: M=Bedroom L=Living K=Kitchen A=Bathroom P=Pantry U=Utility C=Closet B=Bathroom D=Den F=Hall N=Living H=MudRoom G=Garage
+doors: F-L F-D F-N D-B B-A A-M A-C L-M L-K K-N K-P H-U N-H H-G
+front: F
+back: L
+porch: F
+garagedoor: G
+roof: hip 0 0 7 3
+nowindows: C P B
