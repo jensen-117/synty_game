@@ -105,6 +105,9 @@ namespace SyntyGame.Procgen
         Surface,
     }
 
+    /// <summary>How much bathroom a room's floor holds: see <see cref="RoomFurnisher.BathTierFor"/>.</summary>
+    public enum BathTier { Half, ThreeQuarter, Full }
+
     /// <summary>
     /// One furniture item placed in house-local metres: (x, y, z) is the anchor point of the piece's
     /// footprint (floor bottom-center for Floor/Surface, back-center for Wall, top-center for Ceiling),
@@ -156,6 +159,23 @@ namespace SyntyGame.Procgen
                 x0 - pad < o.x1 && x1 + pad > o.x0 && z0 - pad < o.z1 && z1 + pad > o.z0;
             public bool Contains(Rect2 inner) =>
                 inner.x0 >= x0 && inner.x1 <= x1 && inner.z0 >= z0 && inner.z1 <= z1;
+        }
+
+        /// <summary>Floor area (m², inside the walls) below which a bathroom is a half bath: toilet and sink only.</summary>
+        public const float HalfBathMaxArea = 7f;
+        /// <summary>Floor area below which a bathroom gets a shower stall rather than a tub.</summary>
+        public const float ThreeQuarterBathMaxArea = 14f;
+
+        /// <summary>
+        /// Which bathroom fits a room of this inside size: under 7 m² (one cell) a half bath, under 14 m² (two cells) a
+        /// three-quarter bath with a shower, otherwise a full bath with a tub. A full bath also needs 2.2 m both ways.
+        /// </summary>
+        public static BathTier BathTierFor(float width, float depth)
+        {
+            float area = width * depth;
+            if (area < HalfBathMaxArea) return BathTier.Half;
+            if (area < ThreeQuarterBathMaxArea || Math.Min(width, depth) < 2.2f) return BathTier.ThreeQuarter;
+            return BathTier.Full;
         }
 
         public static List<FurniturePlacement> Plan(FloorPlan plan, float floorHeight, int seed, TwoStoreyPlan two = null)
@@ -794,31 +814,37 @@ namespace SyntyGame.Procgen
                     break;
 
                 case RoomType.Bathroom:
+                {
+                    var tier = BathTierFor(bounds.Width, bounds.Depth);
                     if (TryWall(FurnitureKind.Toilet, 0.62f, 0.86f, frontClearance: 0.45f))
                     {
                         int tWall = lastWall; float tAlong = lastAlong;
                         if (!TryWallMountAt(FurnitureKind.ToiletRollMounted, tWall, tAlong + 0.46f, 0.20f, 0.20f, 0.76f))
                             TryWallMountAt(FurnitureKind.ToiletRollMounted, tWall, tAlong - 0.46f, 0.20f, 0.20f, 0.76f);
-                        TryWall(FurnitureKind.ToiletBrush, 0.24f, 0.24f, frontClearance: 0.20f, preferredWall: tWall);
+                        if (tier != BathTier.Half) TryWall(FurnitureKind.ToiletBrush, 0.24f, 0.24f, frontClearance: 0.20f, preferredWall: tWall);
                     }
                     if (TryWall(FurnitureKind.BathroomSink, 0.96f, 0.70f, isContainer: true, containerKind: ContainerKind.BathroomCabinet, surfaceHeight: 0.85f, allowSurfaceLoot: true, frontClearance: 0.45f, hasSurfaceDecor: true, surfaceDecorKind: FurnitureKind.BathroomClutter))
                     {
                         TryWallMountAt(FurnitureKind.Mirror, lastWall, lastAlong, 0.95f, 0.08f, 1.72f);
                     }
-                    if (r.Area >= 3)
+                    // Half bath: toilet, sink and mirror, a towel. Three-quarter: plus a shower stall and a cabinet.
+                    // Full: a tub (a shower if no wall takes the tub), cabinet and a rug.
+                    if (tier == BathTier.Full)
                     {
                         if (!TryWall(FurnitureKind.BathTub, 2.54f, 1.32f, frontClearance: 0.45f))
                             TryWall(FurnitureKind.Shower, 1.32f, 1.30f, frontClearance: 0.45f);
                     }
-                    else
+                    else if (tier == BathTier.ThreeQuarter)
                     {
                         TryWall(FurnitureKind.Shower, 1.32f, 1.30f, frontClearance: 0.40f);
                     }
-                    TryWall(FurnitureKind.BathroomCabinet, 0.95f, 0.52f, isContainer: true, containerKind: ContainerKind.BathroomCabinet, frontClearance: 0.40f);
+                    if (tier != BathTier.Half)
+                        TryWall(FurnitureKind.BathroomCabinet, 0.95f, 0.52f, isContainer: true, containerKind: ContainerKind.BathroomCabinet, frontClearance: 0.40f);
                     TryWallMount(FurnitureKind.TowelRack, 0.85f, 0.16f, 1.32f);
-                    if (bounds.Width >= 2.2f && bounds.Depth >= 2.2f)
+                    if (tier == BathTier.Full && bounds.Width >= 2.2f && bounds.Depth >= 2.2f)
                         TryPoint(FurnitureKind.BathroomRug, midX, midZ, 0f, 1.66f, 0.94f, isFloorDecor: true);
                     break;
+                }
 
                 case RoomType.Utility:
                     {

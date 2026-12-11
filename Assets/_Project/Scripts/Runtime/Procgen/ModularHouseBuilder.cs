@@ -12,6 +12,8 @@ namespace SyntyGame.World
     public static class ModularHouseBuilder
     {
         public const float Cell = HouseAssembly.Cell;
+        /// <summary>How much of its checked footprint a rug may fill (Joseph: rugs a little smaller all round).</summary>
+        public const float RugFootprintFill = 0.9f;
         /// <summary>Interior_Stairs_01 is 1.5 m wide, towards local -X from its pivot.</summary>
         const float StairWidth = 1.5f;
 
@@ -658,7 +660,23 @@ namespace SyntyGame.World
                     float allowZ = rot90 ? p.width : p.depth;
                     float sx = b.size.x > 0.01f ? allowX / b.size.x : 1f;
                     float sz = b.size.z > 0.01f ? allowZ / b.size.z : 1f;
-                    float minScale = (p.kind == FurnitureKind.FloorMat || p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug) ? 0.65f : 0.92f;
+                    bool rug = p.kind == FurnitureKind.FloorMat || p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug;
+                    float minScale = rug ? 0.65f : 0.92f;
+                    if (rug)
+                    {
+                        // Rugs always fit the footprint the furnisher checked (it already keeps 30 cm off the walls),
+                        // whatever scale it asked for, at 90% of it so they read smaller. Measured in the house's own
+                        // frame: the world box of a rug in a house turned 90 degrees has its sides swapped.
+                        var keepRot = go.transform.rotation;
+                        go.transform.rotation = Quaternion.Euler(0f, p.yaw + yawOffset, 0f);
+                        var lb = rs[0].bounds;
+                        for (int k = 1; k < rs.Length; k++) lb.Encapsulate(rs[k].bounds);
+                        go.transform.rotation = keepRot;
+                        float fx = lb.size.x > 0.01f ? allowX / lb.size.x : 1f;
+                        float fz = lb.size.z > 0.01f ? allowZ / lb.size.z : 1f;
+                        fit = Mathf.Clamp(Mathf.Min(fx, fz) * RugFootprintFill, 0.3f, 1f);
+                    }
+                    else
                     fit = (hasExplicitScale || p.mount == PlacementMount.Ceiling || p.mount == PlacementMount.Wall)
                         ? 1f
                         : Mathf.Clamp(Mathf.Min(1f, Mathf.Min(sx, sz)), minScale, 1f);
