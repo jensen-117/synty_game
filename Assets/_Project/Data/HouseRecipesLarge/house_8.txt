@@ -1,0 +1,18 @@
+name: house_8
+# Expanded (~+55% floor area) executive ranch with 4x3 living room, 3x2 master, 3x2 kitchen, and 3x4 garage.
+grid:
+  MMMLLLLKKK
+  MMMLLLLKKK
+  BBBLLLLPUU
+  DDDFFWHGGG
+  DDDFFWHGGG
+  DDD....GGG
+  .......GGG
+rooms: M=Bedroom L=Living K=Kitchen B=Bathroom P=Pantry U=Utility D=Den F=Hall W=Bathroom H=MudRoom G=Garage
+doors: F-L F-D F-W L-H H-G L-M M-B L-K K-P K-U
+front: F
+back: L
+porch: F W H
+garagedoor: G
+roof: hip 0 0 10 3
+nowindows: P W

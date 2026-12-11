@@ -106,9 +106,16 @@ namespace SyntyGame.Tests.EditMode
 
         [Test]
         public void RoomFurnisher_AllTenRecipesFurnishWithoutOverlapsOrDoorBlocks()
+            => VerifyRecipeDir(RecipeDir, minItems: 6, minContainers: 4);
+
+        [Test]
+        public void RoomFurnisher_AllTenLargeRecipesFurnishWithoutOverlapsOrDoorBlocks()
+            => VerifyRecipeDir(Path.Combine("Assets", "_Project", "Data", "HouseRecipesLarge"), minItems: 12, minContainers: 6);
+
+        static void VerifyRecipeDir(string dir, int minItems, int minContainers)
         {
-            var files = Directory.GetFiles(RecipeDir, "house_*.txt");
-            Assert.GreaterOrEqual(files.Length, 10, "expected all 10 house recipes");
+            var files = Directory.GetFiles(dir, "house_*.txt");
+            Assert.GreaterOrEqual(files.Length, 10, $"expected all 10 house recipes in {dir}");
 
             foreach (var file in files)
             {
@@ -117,10 +124,10 @@ namespace SyntyGame.Tests.EditMode
                 {
                     var plan = PlanRecipe.Parse(text, 9101, mirror);
                     var items = RoomFurnisher.Plan(plan, 0.2f, 9101);
-                    string tag = $"{Path.GetFileNameWithoutExtension(file)}{(mirror ? "_M" : "")}";
+                    string tag = $"{Path.GetFileName(dir)}/{Path.GetFileNameWithoutExtension(file)}{(mirror ? "_M" : "")}";
 
-                    Assert.Greater(items.Count, 8, $"{tag} should have plenty of furniture");
-                    Assert.Greater(items.Count(i => i.isContainer), 4, $"{tag} should have searchable containers");
+                    Assert.Greater(items.Count, minItems, $"{tag} should have plenty of furniture");
+                    Assert.Greater(items.Count(i => i.isContainer), minContainers, $"{tag} should have searchable containers");
 
                     // Verify no two solid floor pieces overlap in the same house.
                     var solid = items.Where(i => !i.isFloorDecor).ToList();

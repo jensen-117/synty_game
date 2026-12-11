@@ -1,0 +1,18 @@
+name: house_10
+# Expanded (~+40% floor area) split-wing executive ranch with 4x3 living, 3x3 kitchen, and protruding garage.
+grid:
+  MMMLLLLKKK..
+  MMMLLLLKKK..
+  AAALLLLKKKPU
+  CBDDFFNNNHHH
+  CBDDFFNNNGGG
+  ..DD..NNNGGG
+  .........GGG
+rooms: M=Bedroom L=Living K=Kitchen A=Bathroom P=Pantry U=Utility C=Closet B=Bathroom D=Den F=Hall N=Living H=MudRoom G=Garage
+doors: F-L F-D F-N D-B B-A A-M A-C L-M L-K K-N K-P K-H H-U H-G
+front: F
+back: L
+porch: F
+garagedoor: G
+roof: hip 0 0 10 3
+nowindows: C P B

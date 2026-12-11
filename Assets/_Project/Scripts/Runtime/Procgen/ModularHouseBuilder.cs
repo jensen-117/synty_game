@@ -647,14 +647,16 @@ namespace SyntyGame.World
                     var b = rs[0].bounds;
                     for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
 
-                    // Gently scale down uniformly if the prefab slightly exceeds the reserved footprint so it never clips walls or doorways.
+                    // Keep furniture at true 1.0x Synty human scale; allow at most an 8% gentle trim if a variant
+                    // slightly exceeds its reserved footprint so pieces never shrink into miniature dollhouse scale.
                     bool rot90 = Mathf.Abs(((p.yaw % 180f) + 180f) % 180f - 90f) < 1f;
                     float allowX = rot90 ? p.depth : p.width;
                     float allowZ = rot90 ? p.width : p.depth;
                     float sx = b.size.x > 0.01f ? allowX / b.size.x : 1f;
                     float sz = b.size.z > 0.01f ? allowZ / b.size.z : 1f;
-                    fit = Mathf.Min(1f, Mathf.Min(sx, sz));
-                    if (fit < 0.99f && fit > 0.35f)
+                    float rawFit = Mathf.Min(1f, Mathf.Min(sx, sz));
+                    fit = Mathf.Clamp(rawFit, 0.92f, 1f);
+                    if (fit < 0.995f)
                     {
                         go.transform.localScale = Vector3.one * fit;
                         b = rs[0].bounds;

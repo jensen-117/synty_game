@@ -16,7 +16,6 @@ MonoBehaviour:
   - kind: 0
     frontYawOffset: 0
     prefabs:
-    - {fileID: 1974496140602406, guid: c87bc12aeb2e34943bb666836db3eec9, type: 3}
     - {fileID: 1693644164599690, guid: 25236079c9f60024fa37eb8a8eeac99c, type: 3}
   - kind: 1
     frontYawOffset: 0
@@ -49,11 +48,11 @@ MonoBehaviour:
     frontYawOffset: 0
     prefabs:
     - {fileID: 1484965352408356, guid: 4c607c68ae6b1ba469147aa839864a91, type: 3}
-    - {fileID: 1356227548348618, guid: 1aa6f917d1681b548964ea51691f0713, type: 3}
-    - {fileID: 1982460206909446, guid: 53a65c8baae336a4cbbdea0c35b0f478, type: 3}
   - kind: 8
     frontYawOffset: 0
     prefabs:
+    - {fileID: 1356227548348618, guid: 1aa6f917d1681b548964ea51691f0713, type: 3}
+    - {fileID: 1982460206909446, guid: 53a65c8baae336a4cbbdea0c35b0f478, type: 3}
     - {fileID: 1151227440873642, guid: 419b03f06680d66468213533dc59243b, type: 3}
     - {fileID: 1801476723521116, guid: ac8f5c6c7b7162f4d8776e86306a5e0e, type: 3}
   - kind: 9
@@ -64,7 +63,6 @@ MonoBehaviour:
   - kind: 10
     frontYawOffset: 0
     prefabs:
-    - {fileID: 1551739599243302, guid: 620abb905dd09314e9235dc6888ed94c, type: 3}
     - {fileID: 1008302923995122, guid: 03a6afc2af2b9914bb3630401caf4554, type: 3}
   - kind: 11
     frontYawOffset: 0
@@ -78,7 +76,6 @@ MonoBehaviour:
   - kind: 13
     frontYawOffset: 0
     prefabs:
-    - {fileID: 1236893364415800, guid: 1be47e0219b10a64ba213a0e15ead076, type: 3}
     - {fileID: 1778056189493944, guid: 35df7bdec7b38e64c8533780e80dc1ac, type: 3}
   - kind: 14
     frontYawOffset: 0
@@ -118,7 +115,6 @@ MonoBehaviour:
     frontYawOffset: 0
     prefabs:
     - {fileID: 1038834509236388, guid: b9770f440146d8b499ac9349d4feb002, type: 3}
-    - {fileID: 1217024824713286, guid: 9d28dc297775d484aba8dda43c20ac66, type: 3}
     - {fileID: 1511794136444630, guid: d6112e16f7e54344099937776b3d7f38, type: 3}
   - kind: 22
     frontYawOffset: 0
@@ -158,7 +154,6 @@ MonoBehaviour:
     frontYawOffset: 0
     prefabs:
     - {fileID: 1733900099522542, guid: a4e1aae2f7c4a244e895ddaea9b7bd23, type: 3}
-    - {fileID: 1937372293484488, guid: b72538d009f90464e863cc5188857850, type: 3}
   - kind: 30
     frontYawOffset: 0
     prefabs:

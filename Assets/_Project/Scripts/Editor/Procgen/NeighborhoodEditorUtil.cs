@@ -431,7 +431,7 @@ namespace SyntyGame.Editor.Procgen
             fk.furniture = new[]
             {
                 // Kitchen
-                Entry(SyntyGame.Procgen.FurnitureKind.Fridge,             0f, "SM_Prop_Kitchen_Fridge_01", "SM_Prop_Kitchen_Fridge_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Fridge,             0f, "SM_Prop_Kitchen_Fridge_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Oven,               0f, "SM_Prop_Oven_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.KitchenCounter,     0f, "SM_Prop_Kitchen_Counter_01", "SM_Prop_Kitchen_Counter_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.KitchenSinkCounter, 0f, "SM_Prop_Kitchen_CounterSink_01"),
@@ -440,13 +440,13 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.RubbishBin,         0f, "SM_Prop_RubbishBin_Small_01"),
 
                 // Living / Den
-                Entry(SyntyGame.Procgen.FurnitureKind.Couch,              0f, "SM_Prop_Couch_01", "SM_Prop_Couch_02", "SM_Prop_Couch_03"),
-                Entry(SyntyGame.Procgen.FurnitureKind.Armchair,           0f, "SM_Prop_Chair_01", "SM_Prop_Chair_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Couch,              0f, "SM_Prop_Couch_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Armchair,           0f, "SM_Prop_Couch_02", "SM_Prop_Couch_03", "SM_Prop_Chair_01", "SM_Prop_Chair_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.CoffeeTable,        0f, "SM_Prop_CoffeeTable_01", "SM_Prop_CoffeeTable_02"),
-                Entry(SyntyGame.Procgen.FurnitureKind.TVCabinet,          0f, "SM_Prop_TVCabinet_01", "SM_Prop_TVCabinet_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.TVCabinet,          0f, "SM_Prop_TVCabinet_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.FlatTV,             0f, "SM_Prop_Television_Flat_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Bookshelf,          0f, "SM_Prop_Bookshelf_01", "SM_Prop_Bookshelf_02"),
-                Entry(SyntyGame.Procgen.FurnitureKind.Desk,               0f, "SM_Prop_Desk_01", "SM_Prop_Desk_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Desk,               0f, "SM_Prop_Desk_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.DeskChair,          0f, "SM_Prop_DeskChair_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Rug,                0f, "SM_Prop_Rug_01", "SM_Prop_Rug_02", "SM_Prop_Rug_03"),
                 Entry(SyntyGame.Procgen.FurnitureKind.FloorLamp,          0f, "SM_Prop_LampStanding_01", "SM_Prop_LampStanding_02"),
@@ -456,7 +456,7 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.DoubleBed,          0f, "SM_Prop_Bed_Double_01", "SM_Prop_Bed_Double_02", "SM_Prop_Bed_Double_03"),
                 Entry(SyntyGame.Procgen.FurnitureKind.SingleBed,          0f, "SM_Prop_Bed_Single_01", "SM_Prop_Bed_Single_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.BedsideTable,       0f, "SM_Prop_BedsideTable_01"),
-                Entry(SyntyGame.Procgen.FurnitureKind.Dresser,            0f, "SM_Prop_Dresser_01", "SM_Prop_Dresser_02", "SM_Prop_Dresser_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Dresser,            0f, "SM_Prop_Dresser_01", "SM_Prop_Dresser_03"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Wardrobe,           0f, "SM_Prop_Wardrobe_01", "SM_Prop_Wardrobe_02"),
 
                 // Bathroom
@@ -468,7 +468,7 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.BathroomRug,        0f, "SM_Prop_BathroomRug_01", "SM_Prop_BathroomRug_02"),
 
                 // Utility / Pantry / Closet
-                Entry(SyntyGame.Procgen.FurnitureKind.Washer,             0f, "SM_Prop_Laundry_WasherFront_01", "SM_Prop_Laundry_WasherTop_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Washer,             0f, "SM_Prop_Laundry_WasherFront_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.LaundryBin,         0f, "SM_Prop_LaundryBin_01"),
                 Entry(SyntyGame.Procgen.FurnitureKind.ClosetShelf,        0f, "SM_Prop_Shelf_01"),
 

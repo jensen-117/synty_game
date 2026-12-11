@@ -42,7 +42,7 @@ namespace SyntyGame.StormTools
         const string TownBuildingConfigPath = "Assets/Procedural Worlds/Storm Configs/SY - Synty Studios/PT - Polygon Town/Building Generator/House/SY - PT Town House.asset";
         const string NatureRegionPath = "Assets/Procedural Worlds/Storm Configs/SY - Synty Studios/PN - POLYGON Nature/Regions/PN - v2 - Default - GlobalRegion.asset";
         const string TownKitAssetPath = "Assets/_Project/Data/Neighborhood/ModularHouseKit_Town.asset";
-        const string RecipeFolder = "Assets/_Project/Data/HouseRecipes";
+        const string RecipeFolder = "Assets/_Project/Data/HouseRecipesLarge";
         const string RoadBitumenProfilePath = "Assets/Procedural Worlds/GeNa/Resources/Road Profiles/RoadBitumenProfile.asset";
         const string NatureGrassTexPath = "Assets/Synty/PolygonNature/Textures/Ground/Grass_01.png";
         const string NatureGrassNormalPath = "Assets/Synty/PolygonNature/Textures/Ground/Grass_01_Normals.png";
@@ -534,8 +534,8 @@ namespace SyntyGame.StormTools
 
             const float terrainSize = 400f;
             const float plateauY = 20f;
-            var culDeSacCenter = new Vector2(266f, 205f);
-            const float culDeSacRadius = 14f;
+            var culDeSacCenter = new Vector2(276f, 205f);
+            const float culDeSacRadius = 17f;
             var terrain = CreateValleyTerrain(terrainSize, plateauY, culDeSacCenter, culDeSacRadius);
 
             var world = StormWizardUtils.CreateStormWorld();
@@ -667,7 +667,7 @@ namespace SyntyGame.StormTools
             var zoneGo = new GameObject("PlayableTownZone");
             zoneGo.transform.position = new Vector3(205f, plateauY, 205f);
             var zone = zoneGo.AddComponent<PlayableTownZone>();
-            zone.zoneSize = new Vector2(180f, 170f);
+            zone.zoneSize = new Vector2(210f, 205f);
             zone.seed = 4201;
             zone.zombieCount = 75;
             zone.buildingFootprints = footprints;
@@ -705,7 +705,17 @@ namespace SyntyGame.StormTools
                     kit = set.modularKit;
             }
             if (kit != null)
+            {
                 SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.FillNewerModularPieces(kit);
+                var fk = SyntyGame.Editor.Procgen.NeighborhoodEditorUtil.EnsureFurnitureKit();
+                if (fk != null && fk.IsPopulated && kit.furnitureKit != fk)
+                {
+                    kit.furnitureKit = fk;
+                    kit.furnishRooms = true;
+                    EditorUtility.SetDirty(kit);
+                    AssetDatabase.SaveAssetIfDirty(kit);
+                }
+            }
             return kit;
         }
 
@@ -713,26 +723,27 @@ namespace SyntyGame.StormTools
         {
             var list = new List<LotSpec>();
             const float roadHW = 4.0f;
-            const float setback = 8.5f;
+            const float setback = 9.0f;
 
-            list.Add(new LotSpec { recipe = "house_2", roadPoint = new Vector2(197f, 138f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9101 });
-            list.Add(new LotSpec { recipe = "house_8", roadPoint = new Vector2(199f, 168f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9102 });
-            list.Add(new LotSpec { recipe = "house_5", roadPoint = new Vector2(200f, 234f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = true,  seed = 9103 });
-            list.Add(new LotSpec { recipe = "house_3", roadPoint = new Vector2(198f, 266f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9104 });
+            // Spaced 42-46 m apart along Pinecrest Ave to fit the ~50% larger suburban homes cleanly with full side yards.
+            list.Add(new LotSpec { recipe = "house_2", roadPoint = new Vector2(196f, 118f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9101 });
+            list.Add(new LotSpec { recipe = "house_8", roadPoint = new Vector2(199f, 162f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9102 });
+            list.Add(new LotSpec { recipe = "house_5", roadPoint = new Vector2(200f, 240f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = true,  seed = 9103 });
+            list.Add(new LotSpec { recipe = "house_3", roadPoint = new Vector2(196f, 286f), outNormal = Vector2.left,  roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9104 });
 
-            list.Add(new LotSpec { recipe = "house_4", roadPoint = new Vector2(197f, 140f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9105 });
-            list.Add(new LotSpec { recipe = "house_1", roadPoint = new Vector2(199f, 174f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9106 });
-            list.Add(new LotSpec { recipe = "house_9", roadPoint = new Vector2(200f, 236f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9107 });
-            list.Add(new LotSpec { recipe = "house_6", roadPoint = new Vector2(198f, 268f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9108 });
+            list.Add(new LotSpec { recipe = "house_4", roadPoint = new Vector2(196f, 120f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9105 });
+            list.Add(new LotSpec { recipe = "house_1", roadPoint = new Vector2(199f, 166f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9106 });
+            list.Add(new LotSpec { recipe = "house_9", roadPoint = new Vector2(200f, 244f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9107 });
+            list.Add(new LotSpec { recipe = "house_6", roadPoint = new Vector2(196f, 288f), outNormal = Vector2.right, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9108 });
 
-            list.Add(new LotSpec { recipe = "house_10", roadPoint = new Vector2(148f, 205f), outNormal = Vector2.up,   roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9109 });
-            list.Add(new LotSpec { recipe = "house_7",  roadPoint = new Vector2(146f, 205f), outNormal = Vector2.down, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9110 });
+            list.Add(new LotSpec { recipe = "house_10", roadPoint = new Vector2(138f, 205f), outNormal = Vector2.up,   roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9109 });
+            list.Add(new LotSpec { recipe = "house_7",  roadPoint = new Vector2(136f, 205f), outNormal = Vector2.down, roadHalfWidth = roadHW, setback = setback, mirror = false, seed = 9110 });
 
             Vector2 Dir(float deg) => new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
-            list.Add(new LotSpec { recipe = "house_8", roadPoint = culDeSacCenter, outNormal = Dir( 95f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = true,  seed = 9111, isCulDeSac = true });
-            list.Add(new LotSpec { recipe = "house_2", roadPoint = culDeSacCenter, outNormal = Dir( 32f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = true,  seed = 9112, isCulDeSac = true });
-            list.Add(new LotSpec { recipe = "house_5", roadPoint = culDeSacCenter, outNormal = Dir(-32f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = false, seed = 9113, isCulDeSac = true });
-            list.Add(new LotSpec { recipe = "house_1", roadPoint = culDeSacCenter, outNormal = Dir(-95f), roadHalfWidth = culDeSacRadius, setback = 7.5f, mirror = true,  seed = 9114, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_8", roadPoint = culDeSacCenter, outNormal = Dir( 96f), roadHalfWidth = culDeSacRadius, setback = 9.5f, mirror = true,  seed = 9111, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_2", roadPoint = culDeSacCenter, outNormal = Dir( 30f), roadHalfWidth = culDeSacRadius, setback = 9.5f, mirror = true,  seed = 9112, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_5", roadPoint = culDeSacCenter, outNormal = Dir(-30f), roadHalfWidth = culDeSacRadius, setback = 9.5f, mirror = false, seed = 9113, isCulDeSac = true });
+            list.Add(new LotSpec { recipe = "house_1", roadPoint = culDeSacCenter, outNormal = Dir(-96f), roadHalfWidth = culDeSacRadius, setback = 9.5f, mirror = true,  seed = 9114, isCulDeSac = true });
 
             return list.ToArray();
         }
@@ -1349,30 +1360,31 @@ namespace SyntyGame.StormTools
             var h6 = GameObject.Find("House_06_house_1");
             if (h6 != null)
             {
-                // Living Room looking at corner (1,4) + Entry/Kitchen doors + porch window
+                // Expanded house_1 (6x6, X0=-7.5, Z0=-7.5):
+                // Living Room L (x=3..6, z=3..6 -> local x=0..+7.5, z=0..+7.5)
                 Shoot(Path.Combine(dir, "interior_corner_house1.png"),
-                    h6.transform.TransformPoint(new Vector3(0.4f, 1.65f, 4.2f)),
-                    h6.transform.TransformPoint(new Vector3(-2.5f, 1.35f, 3.1f)));
-                // Kitchen (house_1 cells x=1..2, z=1..2 -> local x=-2.5..+2.5, z=-3.75..+1.25)
+                    h6.transform.TransformPoint(new Vector3(6.2f, 1.75f, 6.2f)),
+                    h6.transform.TransformPoint(new Vector3(1.2f, 1.15f, 1.2f)));
+                // Kitchen K (x=2..5, z=1..3 -> local x=-2.5..+5.0, z=-5.0..0.0)
                 Shoot(Path.Combine(dir, "interior_kitchen_house1.png"),
-                    h6.transform.TransformPoint(new Vector3(1.8f, 1.65f, 0.5f)),
-                    h6.transform.TransformPoint(new Vector3(-2.2f, 1.35f, -3.2f)));
-                // Bedroom M (house_1 cell x=0, z=1..2 -> local x=-5..-2.5, z=-3.75..+1.25)
+                    h6.transform.TransformPoint(new Vector3(4.0f, 1.75f, -0.7f)),
+                    h6.transform.TransformPoint(new Vector3(-1.8f, 1.15f, -4.3f)));
+                // Bedroom M (x=0..2, z=1..3 -> local x=-7.5..-2.5, z=-5.0..0.0)
                 Shoot(Path.Combine(dir, "interior_bedroom_house1.png"),
-                    h6.transform.TransformPoint(new Vector3(-3.3f, 1.65f, 0.6f)),
-                    h6.transform.TransformPoint(new Vector3(-4.5f, 1.15f, -3.2f)));
-                // Bathroom B (house_1 cell x=0, z=0 -> local x=-5..-2.5, z=-6.25..-3.75)
+                    h6.transform.TransformPoint(new Vector3(-3.1f, 1.75f, -0.7f)),
+                    h6.transform.TransformPoint(new Vector3(-6.8f, 1.05f, -4.3f)));
+                // Bathroom B (x=0..2, z=0..1 -> local x=-7.5..-2.5, z=-7.5..-5.0)
                 Shoot(Path.Combine(dir, "interior_bath_house1.png"),
-                    h6.transform.TransformPoint(new Vector3(-2.9f, 1.60f, -4.1f)),
-                    h6.transform.TransformPoint(new Vector3(-4.7f, 1.00f, -5.9f)));
+                    h6.transform.TransformPoint(new Vector3(-3.1f, 1.65f, -5.5f)),
+                    h6.transform.TransformPoint(new Vector3(-6.9f, 1.00f, -6.9f)));
             }
             var h1 = GameObject.Find("House_01_house_2");
             if (h1 != null)
             {
-                // Garage G in house_2 (width 5, depth 8 -> X0=-6.25, Z0=-10; G is x=0..1, z=4..6 -> local x=-6.25..-1.25, z=0..+7.5)
+                // Expanded house_2 (7x8, X0=-8.75, Z0=-10.0): Garage G (x=0..3, z=5..8 -> local x=-8.75..-1.25, z=2.5..10.0)
                 Shoot(Path.Combine(dir, "interior_garage_house2.png"),
-                    h1.transform.TransformPoint(new Vector3(-2.0f, 1.75f, 6.2f)),
-                    h1.transform.TransformPoint(new Vector3(-5.2f, 1.05f, 1.2f)));
+                    h1.transform.TransformPoint(new Vector3(-2.0f, 1.85f, 9.0f)),
+                    h1.transform.TransformPoint(new Vector3(-7.8f, 1.05f, 3.5f)));
             }
         }
 
