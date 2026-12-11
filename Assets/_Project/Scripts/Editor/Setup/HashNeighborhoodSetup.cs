@@ -82,6 +82,7 @@ namespace SyntyGame.Editor.Setup
             builder.layoutAsset = layout;
             builder.prefabSet = set;
             NeighborhoodEditorUtil.Build(builder);
+            Debug.Log("[Hash] Surfaces:\n" + HashSurfaces.Apply(builder.FindGeneratedRoot(), layout.seed));
             if (Dress) HashDressing.Dress(builder, layout.seed);
             Debug.Log("[Hash] Atmosphere:\n" + HashAtmosphere.Apply());
 

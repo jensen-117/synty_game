@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SyntyGame.Editor.Procgen;
@@ -58,6 +59,17 @@ namespace SyntyGame.Editor.Setup
                     .FirstOrDefault(x => x != null);
                 if (m != null) list.Add((n, m));
             }
+            // Any other skybox in the project (an Asset Store sky pack, say), up to a dozen.
+            foreach (var p in AssetDatabase.FindAssets("t:Material", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath))
+            {
+                if (list.Count >= 14) break;
+                if (p.StartsWith("Assets/_Project/") || p.StartsWith("Assets/_Local/")) continue;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+                if (m == null || m.shader == null || list.Any(x => x.Item2 == m)) continue;
+                var sn = m.shader.name;
+                bool sky = sn.StartsWith("Skybox/") || (sn.IndexOf("Skybox", StringComparison.OrdinalIgnoreCase) >= 0 && !sn.Contains("Hidden"));
+                if (sky && !m.name.Contains("Mountain")) list.Add((m.name, m));
+            }
             return list;
         }
 
@@ -65,7 +77,7 @@ namespace SyntyGame.Editor.Setup
         {
             var log = new List<string>();
             var old = GameObject.Find(RootName);
-            if (old != null) Object.DestroyImmediate(old);
+            if (old != null) UnityEngine.Object.DestroyImmediate(old);
             var root = new GameObject(RootName);
 
             // --- Sky ---------------------------------------------------------------------------------
@@ -76,7 +88,7 @@ namespace SyntyGame.Editor.Setup
             log.Add("skybox " + AssetDatabase.GetAssetPath(sky) + "; candidates: " + string.Join(", ", Candidates().Select(c => c.name)));
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = 1f;
-            var sun = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
+            var sun = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
             if (sun != null)
             {
                 RenderSettings.sun = sun;
@@ -102,7 +114,7 @@ namespace SyntyGame.Editor.Setup
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 AssetDatabase.CreateAsset(profile, ProfilePath);
             }
-            foreach (var c in profile.components.ToList()) { profile.Remove(c.GetType()); Object.DestroyImmediate(c, true); }
+            foreach (var c in profile.components.ToList()) { profile.Remove(c.GetType()); UnityEngine.Object.DestroyImmediate(c, true); }
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.Neutral);
@@ -129,7 +141,7 @@ namespace SyntyGame.Editor.Setup
             log.Add("post volume " + ProfilePath + " (neutral tonemap, grade, bloom 0.35, vignette 0.18)");
 
             // Cameras already in the scene draw post-processing too (screenshot cameras turn it on themselves).
-            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+            foreach (var cam in UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
 
             return string.Join("\n", log);
