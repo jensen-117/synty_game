@@ -94,7 +94,7 @@ namespace SyntyGame.Procgen
                     if (!plan.Has(x, z)) continue;
                     float px = X0 + (x + 1) * Cell, pz = Z0 + (z + 1) * Cell;
                     if (!plan.IsGarage(x, z)) Add(PieceKind.Floor, px, fh, pz, 0f, default, TypeAt(plan, x, z));
-                    if (dims.ceilings && !InWell(x, z)) Add(PieceKind.Ceiling, px, fh, pz, 0f);
+                    if (dims.ceilings && !InWell(x, z)) Add(PieceKind.Ceiling, px, fh - (two == null && UnderFlatNextToHip(plan, x, z) ? FlatCeilingDrop : 0f), pz, 0f);
                 }
 
             // Garage: one Garage_Floor_01 (a plane at local y -0.4 over x -5..0, z -5..0) stretched over each garage room.
@@ -288,11 +288,10 @@ namespace SyntyGame.Procgen
         static void SectionRoofs(FloorPlan plan, Dims dims, float X0, float Z0, float fh, float up, List<Piece> pieces, AddFn Add)
         {
             float y = fh + up;
-            bool hasFlat = false;
-            foreach (var r in plan.roofs) if (r.kind == RoofKind.Flat) { hasFlat = true; break; }
-            // When a hip roof adjoins a flat-roofed wing, lift the hip section 8 cm so its overhanging rain gutters
-            // never poke down through the adjacent room's coffered ceiling tiles.
-            float hipY = hasFlat ? y + 0.08f : y;
+            // The hip sits right on the walls (lifting it opened a gap under the eaves). Where it meets a flat wing there
+            // are no straight gutters (see Gutter), and that wing's ceilings drop FlatCeilingDrop so the
+            // hip's corner gutters can't show through them.
+            float hipY = y;
             foreach (var s in plan.roofs)
             {
                 if (s.kind == RoofKind.Hip)
@@ -371,9 +370,35 @@ namespace SyntyGame.Procgen
 
             void Gutter(CellEdge e)
             {
+                if (!FloorPlan.IsExterior(plan, e)) return; // the hip meets another section here: no gutter over its ceiling
                 OutsideFrame(e, X0, Z0, hipY, out float px, out float pz, out float yaw);
                 Add(PieceKind.RoofGutter, px, hipY, pz, yaw);
             }
+        }
+
+        /// <summary>How far ceilings under a flat roof drop where they touch a hip section, clear of its eave gutters.</summary>
+        public const float FlatCeilingDrop = 0.12f;
+
+        /// <summary>
+        /// A cell under a flat roof section that touches a hip section anywhere (beside or diagonally, for the corner
+        /// gutters). The whole section counts, so a room's ceiling stays at one height.
+        /// </summary>
+        public static bool UnderFlatNextToHip(FloorPlan plan, int x, int z)
+        {
+            if (plan.roofs == null) return false;
+            foreach (var f in plan.roofs)
+            {
+                if (f.kind != RoofKind.Flat || !f.Contains(x, z)) continue;
+                for (int cx = f.x0; cx < f.x1; cx++)
+                    for (int cz = f.z0; cz < f.z1; cz++)
+                        for (int dx = -1; dx <= 1; dx++)
+                            for (int dz = -1; dz <= 1; dz++)
+                            {
+                                if (!plan.Has(cx + dx, cz + dz)) continue;
+                                foreach (var h in plan.roofs) if (h.kind == RoofKind.Hip && h.Contains(cx + dx, cz + dz)) return true;
+                            }
+            }
+            return false;
         }
 
         /// <summary>True if exactly one of the four cells round the vertex is in the house (an outside corner).</summary>

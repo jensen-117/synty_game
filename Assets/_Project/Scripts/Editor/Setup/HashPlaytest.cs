@@ -88,10 +88,88 @@ namespace SyntyGame.Editor.Setup
             report.AppendLine($"Nav check {(nav ? "passed" : "FAILED")}");
 
             report.AppendLine().Append(NightShots());
+            report.AppendLine().Append(HouseShots());
             var path = Path.Combine(ProjectSetup.ScreenshotFolder, ShotDir, "play_check.txt");
             File.WriteAllText(path, report.ToString());
             Debug.Log("[HashPlay] " + report);
             return nav && hasClock && hasSpawn;
+        }
+
+        /// <summary>
+        /// By day: the eaves of a house with a hip roof next to a flat wing (no sky under the roof), the ceiling of the
+        /// flat room beside the hip (no gutters through it), a bathroom and a living room (rugs inside the walls, the
+        /// mirror), plus a porch at night.
+        /// </summary>
+        static string HouseShots()
+        {
+            var sb = new StringBuilder();
+            var cycle = UnityEngine.Object.FindFirstObjectByType<SkyCycle>();
+            var houses = UnityEngine.Object.FindObjectsByType<ModularHouse>(FindObjectsSortMode.None).OrderBy(h => h.name).ToArray();
+            if (cycle != null) cycle.Apply(12f, 0f);
+            Vector3 W(ModularHouse house, float x, float y, float z) => house.transform.TransformPoint(new Vector3(x, y, z));
+            int shots = 0;
+
+            var mixed = houses.FirstOrDefault(h => h.plan != null && !h.TwoStorey && h.plan.roofs != null
+                && h.plan.roofs.Any(r => r.kind == RoofKind.Hip) && h.plan.roofs.Any(r => r.kind == RoofKind.Flat));
+            sb.AppendLine($"House shots: {houses.Length} houses; hip-and-flat house: {(mixed != null ? mixed.name : "none")}");
+            if (mixed != null)
+            {
+                var plan = mixed.plan;
+                HouseAssembly.Origin(plan, out float X0, out float Z0);
+                const float C = HouseAssembly.Cell;
+                for (int x = 0; x < plan.width && shots < 2; x++)
+                    for (int z = 0; z < plan.depth && shots < 2; z++)
+                    {
+                        if (!plan.Has(x, z) || !HouseAssembly.UnderFlatNextToHip(plan, x, z)) continue;
+                        // Toward the hip: the neighbouring cell that's under it.
+                        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                        {
+                            if (!plan.Has(x + dx, z + dz) || !plan.roofs.Any(r => r.kind == RoofKind.Hip && r.Contains(x + dx, z + dz))) continue;
+                            float cx = X0 + (x + 0.5f) * C, cz = Z0 + (z + 0.5f) * C;
+                            var eye = W(mixed, cx - dx * 0.8f, 1.5f, cz - dz * 0.8f);
+                            var look = W(mixed, cx + dx * C * 0.5f, 3.1f, cz + dz * C * 0.5f);
+                            ProjectSetup.Shot($"{ShotDir}/house_flat_ceiling.png", eye, Quaternion.LookRotation(look - eye), false, 0);
+                            shots++;
+                            // Outside: the junction from the yard, looking along the wall at eave height.
+                            var outEye = mixed.transform.position + (W(mixed, cx, 0, cz) - mixed.transform.position) * 2.2f + Vector3.up * 2.6f;
+                            var outLook = W(mixed, cx + dx * C * 0.5f, 3.0f, cz + dz * C * 0.5f);
+                            ProjectSetup.Shot($"{ShotDir}/house_eaves_junction.png", outEye, Quaternion.LookRotation(outLook - outEye), false, 0);
+                            shots++;
+                            break;
+                        }
+                    }
+            }
+            // The front of a hip-roofed house: under the eaves along the front wall.
+            var any = houses.FirstOrDefault(h => !h.TwoStorey);
+            if (any != null)
+            {
+                var door = any.transform.TransformPoint(any.frontDoorLocal);
+                var outward = (door - any.transform.position); outward.y = 0f; outward.Normalize();
+                var side = Vector3.Cross(Vector3.up, outward);
+                var eye = door + outward * 3.5f + side * 4f + Vector3.up * 2.2f;
+                ProjectSetup.Shot($"{ShotDir}/house_front_eaves.png", eye, Quaternion.LookRotation(door + Vector3.up * 3f - side * 3f - eye), false, 0);
+                shots++;
+            }
+            // A bathroom and a living room in the first few houses.
+            foreach (var (type, file) in new[] { (RoomType.Bathroom, "house_bathroom"), (RoomType.Living, "house_living") })
+            {
+                foreach (var h in houses.Where(h => h.plan != null).Take(6))
+                {
+                    var room = h.plan.rooms.FirstOrDefault(r => r.type == type);
+                    if (room == null) continue;
+                    HouseAssembly.Origin(h.plan, out float X0, out float Z0);
+                    const float C = HouseAssembly.Cell;
+                    var corner = W(h, X0 + room.x0 * C + 0.35f, 1.75f, Z0 + room.z0 * C + 0.35f);
+                    var far = W(h, X0 + room.x1 * C - 0.5f, 0.3f, Z0 + room.z1 * C - 0.5f);
+                    ProjectSetup.Shot($"{ShotDir}/{file}_{h.name}.png", corner, Quaternion.LookRotation(far - corner), false, 0);
+                    sb.AppendLine($"{file}: {h.name} room {room.id} {room.Width}x{room.Depth} cells");
+                    shots++;
+                    break;
+                }
+            }
+            sb.AppendLine($"House shots taken: {shots}");
+            if (cycle != null) cycle.Apply(cycle.startHour, 0f);
+            return sb.ToString();
         }
 
         /// <summary>Street views at dusk and through the night with the practical lights on, plus a flashlight stand-in.</summary>

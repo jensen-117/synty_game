@@ -120,6 +120,9 @@ namespace SyntyGame.World
             return (from, to, Mathf.Clamp01(t));
         }
 
+        /// <summary>Skybox reflection strength for a light level: full by day, about a quarter on a dark night.</summary>
+        public static float ReflectionLevel(float exposure, float ambient) => Mathf.Lerp(0.12f, 1f, Mathf.Clamp01(Mathf.Clamp01(exposure) * ambient * 1.25f));
+
         /// <summary>Sun (or moon) direction for an hour: up from 6 to 18, the moon from 18 to 6.</summary>
         public Quaternion SunRotation(float hour, out bool moon)
         {
@@ -181,6 +184,8 @@ namespace SyntyGame.World
             RenderSettings.ambientSkyColor = zenith * ambient;
             RenderSettings.ambientEquatorColor = horizon * ambient;
             RenderSettings.ambientGroundColor = groundColour * Mathf.Clamp01(exposure) * ambient;
+            // Mirrors and glass reflect the skybox: dim that with the light, or they glow with a daylit sky at night.
+            RenderSettings.reflectionIntensity = ReflectionLevel(exposure, ambient);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;

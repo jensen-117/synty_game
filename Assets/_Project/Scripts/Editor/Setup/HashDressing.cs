@@ -437,6 +437,34 @@ namespace SyntyGame.Editor.Setup
 
         // ------------------------------------------------------------------------------------------ prefabs
 
+        /// <summary>Pools whose props stand on the ground by themselves and so must be at least this tall.</summary>
+        static readonly Dictionary<string, float> MinHeight = new Dictionary<string, float>
+        {
+            { "mailbox", 0.9f },
+            { "hydrant", 0.4f },
+            { "sign", 1.5f },
+            { "forsale", 0.6f },
+        };
+
+        /// <summary>Lowest and highest point of a prefab's meshes above its pivot (prefab assets have no live renderer bounds).</summary>
+        static (float bottom, float top) PrefabSpan(GameObject prefab)
+        {
+            float top = float.MinValue, bottom = float.MaxValue;
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                var b = mf.sharedMesh.bounds;
+                var m = prefab.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                    top = Mathf.Max(top, c.y);
+                    bottom = Mathf.Min(bottom, c.y);
+                }
+            }
+            return top == float.MinValue ? (0f, 0f) : (bottom, top);
+        }
+
         static Dictionary<string, Pool> FindPools()
         {
             var all = AssetDatabase.FindAssets("t:Prefab")
@@ -456,7 +484,18 @@ namespace SyntyGame.Editor.Setup
                                      .GroupBy(a => a.name).Select(g => g.First()).Take(24))
                 {
                     var go = AssetDatabase.LoadAssetAtPath<GameObject>(g.path);
-                    if (go != null && go.GetComponentsInChildren<Renderer>(true).Length > 0) pool.prefabs.Add(go);
+                    if (go == null || go.GetComponentsInChildren<Renderer>(true).Length == 0) continue;
+                    // Names don't say what shape a thing is: a "LetterBox" can be a wall-mounted box with no post.
+                    if (MinHeight.TryGetValue(name, out float minH))
+                    {
+                        var (bottom, top) = PrefabSpan(go);
+                        if (top < minH || bottom > 0.15f)
+                        {
+                            Debug.Log($"[Hash] {name}: skipped {go.name} (mesh from {bottom:0.00} to {top:0.00} m; it must reach the ground and stand {minH} m tall)");
+                            continue;
+                        }
+                    }
+                    pool.prefabs.Add(go);
                 }
                 pools[name] = pool;
             }

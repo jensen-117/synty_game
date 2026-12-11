@@ -25,7 +25,7 @@ namespace SyntyGame.World
         [Range(0f, 1f)] public float deadLamps = 0.12f;
         [Header("Porch lights")]
         public Color porchColour = new Color(1f, 0.80f, 0.55f);
-        public float porchIntensity = 3.5f, porchRange = 7f;
+        public float porchIntensity = 1.8f, porchRange = 6f;
         [Range(0f, 1f)] public float deadPorches = 0.35f;
         [Range(0f, 1f)] public float flickering = 0.08f;
         [Tooltip("A storm darker than this turns the lights on by day.")]
@@ -108,7 +108,7 @@ namespace SyntyGame.World
                 var out_ = Outward(house, door);
                 // Beside the door frame, about head height, half a metre out from the wall.
                 var side = Vector3.Cross(Vector3.up, out_) * (rng.NextDouble() < 0.5 ? 0.75f : -0.75f);
-                var pos = door + out_ * 0.55f + side + Vector3.up * 2.35f;
+                var pos = door + out_ * 1.1f + side + Vector3.up * 2.4f;
                 var l = Make("Porch", pos, Quaternion.identity, LightType.Point);
                 l.color = porchColour;
                 l.range = porchRange;
