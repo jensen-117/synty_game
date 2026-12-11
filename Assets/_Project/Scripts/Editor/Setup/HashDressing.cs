@@ -54,7 +54,7 @@ namespace SyntyGame.Editor.Setup
             ("sign", @"^SM_Prop_(Sign_Stop|StreetSign_0)", @""),
             ("forsale", @"^SM_Prop_ForSaleSign", @""),
             ("yard", @"^SM_(Prop|Gen_Prop)_(BBQ|Barbecue|Outdoor_?Chair|Outdoor_Table|Deck_?Chair|Garden_?Chair|Lawn_?Chair|Sun_?Lounger|Trampoline|Swing|Clothes_?Line|Washing_?Line|Kennel|Doghouse|Paddling|Wheelbarrow|Garden_?Table|Patio|HoseReel)", @"Broken|Burnt|Interior"),
-            ("junk", @"^SM_(Prop|Gen_Prop|Gen_Env|Env)_(Tyre|Tire|Pallet|Barrel|Crate|Junk|Trash_?Pile|TrashBag|Rubbish_?Pile|Scrap|Cardboard_?Box|Plank|Leaves_Pile)", @"Stack_Large|Interior|Ammo|Weapon|Gold|Treasure|Preset"),
+            ("junk", @"^SM_(Prop|Gen_Prop|Gen_Env|Env)_(Tyre|Tire|Pallet|Barrel|Crate|Junk|Trash_?Pile|TrashBag|Rubbish_?Pile|Scrap|Cardboard_?Box|Plank|Leaves_Pile)", @"Stack_Large|Interior|Ammo|Weapon|Gold|Treasure|Preset|Tyremarks"),
             ("car", @"^SM_(Gen_)?Veh_(Car|Sedan|Hatch|Hatchback|SUV|Ute|Pickup|Station|Wagon|Van|Muscle|Coupe|Compact|Small|Convertable|Convertible)", @"Police|Taxi|Ambulance|Fire|Bus|Truck|Interior|Wheel|Door|LOD"),
             ("wreck", @"^SM_(Veh|Prop|Env)_.*(Wreck|Burnt|Destroyed|Rusted|Abandoned)", @"Wheel|Door|Plane|Heli|Boat|Interior"),
             // No barricade pieces in the imported packs: a roadblock is a pile-up of barrels, crates, boxes and planks.
@@ -150,14 +150,6 @@ namespace SyntyGame.Editor.Setup
                 var parent = G("Park_" + park.cell);
                 var r = park.rect;
                 var c = new Vector2(r.Center.x, r.Center.z);
-                // Tree ring, inset from the fence; the middle of each side (the gates) stays open.
-                for (float s = 0f; s < 1f; s += 0.11f)
-                    foreach (var side in new[] { 0, 1, 2, 3 })
-                    {
-                        if (Math.Abs(s - 0.5f) < 0.16f) continue;
-                        var p = Edge(r, side, s, 3.6f) + new Vector2(Rnd(-0.5f, 0.5f), Rnd(-0.5f, 0.5f));
-                        Place(pools["tree"], parent, p, Yaw(), Rnd(0.85f, 1.2f), 1.5f, "park tree");
-                    }
                 // Benches facing the middle, a bin beside each, off the gate paths.
                 for (int side = 0; side < 4; side++)
                 {
@@ -166,6 +158,14 @@ namespace SyntyGame.Editor.Setup
                     var b = Place(pools["bench"], parent, p, Mathf.Atan2(look.x, look.y) * Mathf.Rad2Deg, 1f, 1.4f, "park bench");
                     if (b != null) Place(pools["bin"], parent, Edge(r, side, 0.22f, 5f), Yaw(), 1f, 0.6f, "park bin");
                 }
+                // Tree ring, inset from the fence; the middle of each side (the gates) stays open.
+                for (float s = 0f; s < 1f; s += 0.11f)
+                    foreach (var side in new[] { 0, 1, 2, 3 })
+                    {
+                        if (Math.Abs(s - 0.5f) < 0.16f) continue;
+                        var p = Edge(r, side, s, 3.6f) + new Vector2(Rnd(-0.5f, 0.5f), Rnd(-0.5f, 0.5f));
+                        Place(pools["tree"], parent, p, Yaw(), Rnd(0.85f, 1.2f), 1.5f, "park tree");
+                    }
                 Place(pools["picnic"], parent, c + new Vector2(4f, -4f), Rnd(-20f, 20f), 1f, 1.8f, "picnic table");
                 // A little playground in the middle: one of each piece there is, round the centre.
                 for (int k = 0; k < pools["play"].prefabs.Count; k++)
@@ -250,14 +250,14 @@ namespace SyntyGame.Editor.Setup
                     var onLine = front + right * along + fwd * -0.5f; // just inside the lot
                     float half = (Math.Abs(f.x) > 0.5f ? dw.Depth : dw.Width) * 0.5f;
                     float yaw = Mathf.Atan2(fwd.x, fwd.y) * Mathf.Rad2Deg;
-                    Place(pools["mailbox"], parent, onLine + right * (half + 0.9f), yaw, 1f, 0.4f, "mailbox");
-                    Place(pools["bin"], parent, onLine - right * (half + 0.9f), yaw + Rnd(-15f, 15f), 1f, 0.5f, "wheelie bin");
+                    Place(pools["mailbox"], parent, onLine + right * (half + 1.6f), yaw, 1f, 0.3f, "mailbox", force: true);
+                    Place(pools["bin"], parent, onLine - right * (half + 1.6f), yaw + Rnd(-15f, 15f), 1f, 0.4f, "wheelie bin", force: true);
                     if (rng.NextDouble() < 0.15) Place(pools["forsale"], parent, onLine - right * (half + 3f) - fwd * 1.5f, yaw, 1f, 0.5f, "for sale sign");
                 }
                 foreach (var lamp in layout.lamps)
                 {
                     var p = new Vector2(lamp.position.x, lamp.position.z);
-                    Place(pools["sign"], parent, p + new Vector2(-1.6f, 0f), 0f, 1f, 0.4f, "corner sign");
+                    Place(pools["sign"], parent, p + new Vector2(-1.6f, 0f), 0f, 1f, 0.4f, "corner sign", force: true);
                 }
                 // Abandoned cars at the kerb of the # streets, away from crossings and driveways.
                 var cars = pools["car"].Any ? pools["car"] : pools["wreck"];
