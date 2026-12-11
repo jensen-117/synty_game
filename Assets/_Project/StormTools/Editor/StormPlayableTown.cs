@@ -1111,10 +1111,10 @@ namespace SyntyGame.StormTools
 
             var localOffsets = new[]
             {
-                new Vector3(-hw - 0.9f, 0f,  hd - 1.5f),
-                new Vector3( hw + 0.9f, 0f,  hd - 1.5f),
-                new Vector3(-hw - 0.9f, 0f, -hd + 1.5f),
-                new Vector3( hw + 0.9f, 0f, -hd + 1.5f),
+                new Vector3(-hw - 1.85f, 0f,  hd - 1.5f),
+                new Vector3( hw + 1.85f, 0f,  hd - 1.5f),
+                new Vector3(-hw - 1.85f, 0f, -hd + 1.5f),
+                new Vector3( hw + 1.85f, 0f, -hd + 1.5f),
             };
             foreach (var lo in localOffsets)
             {

@@ -72,6 +72,25 @@ namespace SyntyGame.Editor.Setup
                 "SM_Gen_Prop_Crate_01", "SM_Gen_Prop_Crate_02",
                 "SM_Prop_CardboardBox_01", "SM_Prop_CardboardBox_02",
                 "SM_Prop_Cooler_01",
+                // Phase 1C — Wall/ceiling/window/clutter
+                "SM_Prop_Kitchen_CounterWashing_01", "SM_Prop_KitchenCabinet_01", "SM_Prop_Kitchen_Extractor_01",
+                "SM_Prop_Microwave_01", "SM_Prop_CoffeeMachine_01", "SM_Prop_Toaster_01", "SM_Prop_BreadBin_01",
+                "SM_Prop_FruitBowl_01", "SM_Prop_CuttingBoard_01", "SM_Prop_CookingPot_01",
+                "SM_Prop_Mirror_01", "SM_Prop_Mirror_02",
+                "SM_Prop_TowelRack_01", "SM_Prop_TowelRack_02",
+                "SM_Item_ToiletRoll_Mounted_01", "SM_Prop_ToiletBrush_01", "SM_Item_Toothbrush_Cup_01",
+                "SM_Prop_Art_01", "SM_Prop_Art_02", "SM_Prop_Art_05", "SM_Prop_Art_09",
+                "SM_Prop_Clock_01", "SM_Prop_Clock_02",
+                "SM_Bld_House_Window_Curtains_01", "SM_Bld_House_Window_Curtains_Closed_01",
+                "SM_Bld_House_Window_Blinds_01", "SM_Bld_House_Window_Blinds_Closed_01",
+                "SM_Prop_CeilingLight_01", "SM_Prop_CeilingLight_02", "SM_Prop_CeilingLight_05", "SM_Prop_CeilingFan_01",
+                "SM_Prop_PotPlant_01", "SM_Prop_PotPlant_03", "SM_Prop_PotPlant_05",
+                "SM_Prop_Lamp_01", "SM_Prop_Lamp_02", "SM_Prop_Lamp_03",
+                "SM_Prop_Book_Group_01", "SM_Prop_Book_Group_03",
+                "SM_Prop_Computer_Screen_01", "SM_Prop_Computer_Keyboard_01",
+                "SM_Prop_FloorMat_01",
+                "SM_Prop_ToolBoard_01_Combined", "SM_Prop_Ladder_01", "SM_Prop_Barrel_01",
+                "SM_Prop_TrashBag_01", "SM_Prop_Bucket_01",
             };
 
             int missingFurn = 0, missingItems = 0;

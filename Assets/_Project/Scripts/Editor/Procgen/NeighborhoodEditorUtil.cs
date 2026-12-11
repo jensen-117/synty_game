@@ -461,7 +461,7 @@ namespace SyntyGame.Editor.Procgen
 
                 // Bathroom
                 Entry(SyntyGame.Procgen.FurnitureKind.Toilet,             0f, "SM_Prop_Toilet_01", "SM_Prop_Toilet_02"),
-                Entry(SyntyGame.Procgen.FurnitureKind.BathroomSink,       0f, "SM_Prop_BathroomSink_01", "SM_Prop_BathroomSink_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BathroomSink,       0f, "SM_Prop_BathroomSink_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.BathTub,            0f, "SM_Prop_Bath_01", "SM_Prop_Bath_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Shower,             0f, "SM_Prop_Shower_01", "SM_Prop_Shower_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.BathroomCabinet,    0f, "SM_Prop_Cabinet_01"),
@@ -479,6 +479,36 @@ namespace SyntyGame.Editor.Procgen
                 Entry(SyntyGame.Procgen.FurnitureKind.GarageCrate,        0f, "SM_Gen_Prop_Crate_01", "SM_Gen_Prop_Crate_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.StorageBox,         0f, "SM_Prop_CardboardBox_01", "SM_Prop_CardboardBox_02"),
                 Entry(SyntyGame.Procgen.FurnitureKind.Cooler,             0f, "SM_Prop_Cooler_01"),
+
+                // Phase 1C — Kitchen run, wall mounts, windows, ceilings & lived-in clutter
+                Entry(SyntyGame.Procgen.FurnitureKind.KitchenDishwasher,  0f, "SM_Prop_Kitchen_CounterWashing_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.KitchenWallCabinet, 0f, "SM_Prop_KitchenCabinet_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.KitchenExtractor,   0f, "SM_Prop_Kitchen_Extractor_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.KitchenAppliance,   0f, "SM_Prop_Microwave_01", "SM_Prop_CoffeeMachine_01", "SM_Prop_Toaster_01", "SM_Prop_BreadBin_01", "SM_Prop_FruitBowl_01", "SM_Prop_CuttingBoard_01", "SM_Prop_CookingPot_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.Mirror,             0f, "SM_Prop_Mirror_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.TowelRack,          0f, "SM_Prop_TowelRack_01", "SM_Prop_TowelRack_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ToiletRollMounted,  0f, "SM_Item_ToiletRoll_Mounted_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ToiletBrush,        0f, "SM_Prop_ToiletBrush_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BathroomClutter,    0f, "SM_Item_Toothbrush_Cup_01", "SM_Item_Soap_02", "SM_Prop_Candles_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WallArt,            0f, "SM_Prop_Art_01", "SM_Prop_Art_02", "SM_Prop_Art_03", "SM_Prop_Art_04", "SM_Prop_Art_05", "SM_Prop_Art_06", "SM_Prop_Art_07", "SM_Prop_Art_08", "SM_Prop_Art_09"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WallClock,          0f, "SM_Prop_Clock_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WindowCurtainsOpen,   180f, "SM_Bld_House_Window_Curtains_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WindowCurtainsClosed, 180f, "SM_Bld_House_Window_Curtains_Closed_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WindowBlindsOpen,     180f, "SM_Bld_House_Window_Blinds_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.WindowBlindsClosed,   180f, "SM_Bld_House_Window_Blinds_Closed_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.CeilingLight,       0f, "SM_Prop_CeilingLight_01", "SM_Prop_CeilingLight_02", "SM_Prop_CeilingLight_03", "SM_Prop_CeilingLight_04", "SM_Prop_CeilingLight_05", "SM_Prop_CeilingLight_06"),
+                Entry(SyntyGame.Procgen.FurnitureKind.CeilingFan,         0f, "SM_Prop_CeilingFan_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.PotPlant,           0f, "SM_Prop_PotPlant_01", "SM_Prop_PotPlant_02", "SM_Prop_PotPlant_03", "SM_Prop_PotPlant_04", "SM_Prop_PotPlant_05"),
+                Entry(SyntyGame.Procgen.FurnitureKind.TableLamp,          0f, "SM_Prop_Lamp_01", "SM_Prop_Lamp_02", "SM_Prop_Lamp_03"),
+                Entry(SyntyGame.Procgen.FurnitureKind.BookGroup,          0f, "SM_Prop_Book_Group_01", "SM_Prop_Book_Group_02", "SM_Prop_Book_Group_03", "SM_Prop_Book_Group_04", "SM_Prop_Book_Group_05", "SM_Prop_Book_Group_06"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ComputerMonitor,    0f, "SM_Prop_Computer_Screen_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ComputerKeyboard,   0f, "SM_Prop_Computer_Keyboard_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.FloorMat,           0f, "SM_Prop_FloorMat_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.ToolBoard,          0f, "SM_Prop_ToolBoard_01_Combined"),
+                Entry(SyntyGame.Procgen.FurnitureKind.GarageLadder,       0f, "SM_Prop_Ladder_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.GarageBarrel,       0f, "SM_Prop_Barrel_01"),
+                Entry(SyntyGame.Procgen.FurnitureKind.TrashBag,           0f, "SM_Prop_TrashBag_01", "SM_Prop_TrashBag_02"),
+                Entry(SyntyGame.Procgen.FurnitureKind.GarageBucket,       0f, "SM_Prop_Bucket_01"),
             };
 
             var itemNames = SyntyGame.Procgen.ItemManifest.All

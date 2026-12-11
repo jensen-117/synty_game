@@ -623,7 +623,7 @@ namespace SyntyGame.World
             NeighborhoodSceneBuilder.InstantiateFn instantiate)
         {
             var placements = RoomFurnisher.Plan(plan, floorY, seed, two);
-            float lastTvCabinetTopY = floorY + 0.65f;
+            float lastTvCabinetTopY = floorY + 0.74f;
             for (int i = 0; i < placements.Count; i++)
             {
                 var p = placements[i];
@@ -643,19 +643,20 @@ namespace SyntyGame.World
                 var rs = go.GetComponentsInChildren<Renderer>(true);
                 if (rs.Length > 0)
                 {
-                    // Measure the placed object's actual world bounds (house root is at origin/identity during Build).
                     var b = rs[0].bounds;
                     for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
 
-                    // Keep furniture at true 1.0x Synty human scale; allow at most an 8% gentle trim if a variant
-                    // slightly exceeds its reserved footprint so pieces never shrink into miniature dollhouse scale.
+                    // Keep floor furniture at true 1.0x Synty human scale (at most 8% gentle trim).
+                    // Thin rugs/mats can trim slightly more if placed in narrow foyers.
                     bool rot90 = Mathf.Abs(((p.yaw % 180f) + 180f) % 180f - 90f) < 1f;
                     float allowX = rot90 ? p.depth : p.width;
                     float allowZ = rot90 ? p.width : p.depth;
                     float sx = b.size.x > 0.01f ? allowX / b.size.x : 1f;
                     float sz = b.size.z > 0.01f ? allowZ / b.size.z : 1f;
-                    float rawFit = Mathf.Min(1f, Mathf.Min(sx, sz));
-                    fit = Mathf.Clamp(rawFit, 0.92f, 1f);
+                    float minScale = (p.kind == FurnitureKind.FloorMat || p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug) ? 0.65f : 0.92f;
+                    fit = p.mount == PlacementMount.Ceiling || p.mount == PlacementMount.Wall
+                        ? 1f
+                        : Mathf.Clamp(Mathf.Min(1f, Mathf.Min(sx, sz)), minScale, 1f);
                     if (fit < 0.995f)
                     {
                         go.transform.localScale = Vector3.one * fit;
@@ -667,22 +668,55 @@ namespace SyntyGame.World
                         fit = 1f;
                     }
 
-                    // Seat bottom center dead-flush at (p.x, targetY, p.z).
-                    float yLift = (p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug) ? 0.005f : 0f;
-                    go.transform.localPosition += new Vector3(p.x - b.center.x, (targetY + yLift) - b.min.y, p.z - b.center.z);
+                    if (p.mount == PlacementMount.Ceiling)
+                    {
+                        // Flush top-center directly to ceiling plane at targetY.
+                        go.transform.localPosition += new Vector3(p.x - b.center.x, targetY - b.max.y, p.z - b.center.z);
+                        topY = targetY;
+                    }
+                    else if (p.mount == PlacementMount.Wall)
+                    {
+                        // Flush back-face against wall plane (using p.yaw forward vector into room) and center vertically at targetY,
+                        // except curtains/blinds whose top aligns cleanly to the window header at targetY.
+                        bool alignTop = p.kind == FurnitureKind.WindowCurtainsOpen || p.kind == FurnitureKind.WindowCurtainsClosed ||
+                                        p.kind == FurnitureKind.WindowBlindsOpen || p.kind == FurnitureKind.WindowBlindsClosed;
+                        float dy = alignTop ? (targetY - b.max.y) : (targetY - b.center.y);
 
-                    // Prefabs with tall backboards/hutches/faucets (Workbench pegboard, Desk_01 hutch, BathroomSink mirror)
-                    // have bounds.size.y well above their actual tabletop surface; use the tabletop height instead.
-                    if (p.kind == FurnitureKind.Workbench)
-                        topY = targetY + b.size.y * 0.43f;
-                    else if (p.surfaceHeight > 0.01f && b.size.y > p.surfaceHeight * 1.25f)
-                        topY = targetY + p.surfaceHeight * fit;
+                        // Shift horizontally so center lies on (p.x, p.z) and back face sits cleanly inside the room.
+                        float dx = p.x - b.center.x;
+                        float dz = p.z - b.center.z;
+                        // Keep the back face flush with the wall edge (bounds was centered at depth*0.5 from wall).
+                        Vector3 fwd = Quaternion.Euler(0f, p.yaw, 0f) * Vector3.forward;
+                        float wallShift = (p.depth * 0.5f) - (Mathf.Abs(fwd.x) > 0.5f ? b.extents.x : b.extents.z);
+                        dx -= fwd.x * wallShift;
+                        dz -= fwd.z * wallShift;
+                        go.transform.localPosition += new Vector3(dx, dy, dz);
+                        topY = targetY + b.extents.y;
+                    }
                     else
-                        topY = targetY + b.size.y;
+                    {
+                        // Floor / Surface: seat bottom center dead-flush at (p.x, targetY, p.z).
+                        float yLift = (p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug || p.kind == FurnitureKind.FloorMat) ? 0.005f : 0f;
+                        go.transform.localPosition += new Vector3(p.x - b.center.x, (targetY + yLift) - b.min.y, p.z - b.center.z);
+
+                        // Prefabs with tall backboards/hutches/faucets (Workbench pegboard, KitchenSink faucet, BathroomSink mirror)
+                        // have bounds.size.y well above their actual tabletop surface; use the tabletop height instead.
+                        if (p.kind == FurnitureKind.Workbench)
+                            topY = targetY + b.size.y * 0.43f;
+                        else if (p.surfaceHeight > 0.01f && b.size.y > p.surfaceHeight * 1.25f)
+                            topY = targetY + p.surfaceHeight * fit;
+                        else
+                            topY = targetY + b.size.y;
+                    }
                 }
                 if (p.kind == FurnitureKind.TVCabinet) lastTvCabinetTopY = topY;
 
-                if (p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug)
+                bool disableColliders =
+                    p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug || p.kind == FurnitureKind.FloorMat ||
+                    p.mount == PlacementMount.Ceiling ||
+                    (p.mount == PlacementMount.Wall && !p.isContainer);
+
+                if (disableColliders)
                 {
                     foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
                 }
@@ -708,6 +742,31 @@ namespace SyntyGame.World
                             itemPos,
                             Quaternion.Euler(0f, yawItem, 0f),
                             furnitureGroup, instantiate);
+                    }
+                }
+                else if (p.hasSurfaceDecor)
+                {
+                    var decorPrefab = fkit.PickFurniture(p.surfaceDecorKind, p.seed ^ 0x41C64E6D, out float decorYawOff);
+                    if (decorPrefab != null)
+                    {
+                        var decorGo = instantiate(decorPrefab, furnitureGroup);
+                        decorGo.name = $"{p.surfaceDecorKind}_On_{p.kind}_{i:00}";
+                        decorGo.isStatic = false;
+                        float dYaw = p.yaw + decorYawOff;
+                        Vector3 decorPos = new Vector3(p.x, topY, p.z);
+                        if (p.kind == FurnitureKind.BathroomSink)
+                            decorPos += Quaternion.Euler(0f, p.yaw, 0f) * new Vector3(0.28f, 0f, -0.10f);
+                        decorGo.transform.localRotation = Quaternion.Euler(0f, dYaw, 0f);
+                        decorGo.transform.localPosition = decorPos;
+                        decorGo.transform.localScale = Vector3.one;
+                        var drs = decorGo.GetComponentsInChildren<Renderer>(true);
+                        if (drs.Length > 0)
+                        {
+                            var db = drs[0].bounds;
+                            for (int k = 1; k < drs.Length; k++) db.Encapsulate(drs[k].bounds);
+                            decorGo.transform.localPosition += new Vector3(decorPos.x - db.center.x, topY - db.min.y, decorPos.z - db.center.z);
+                        }
+                        foreach (var c in decorGo.GetComponentsInChildren<Collider>(true)) c.enabled = false;
                     }
                 }
             }
