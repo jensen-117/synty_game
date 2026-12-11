@@ -42,6 +42,9 @@ namespace SyntyGame.World
         /// POLYGON Town is not uniform here (e.g. ExteriorWall_01 puts inside on sub0 / outside on sub1, while
         /// ExteriorWall_03 puts outside on sub0 / inside on sub1), so we measure triangle normals directly.
         /// </summary>
+        /// <summary>Town's FBX meshes have Read/Write off, but the editor can still read their vertices; builds can't.</summary>
+        static bool CanRead(Mesh m) => m.isReadable || Application.isEditor;
+
         public static void FindExteriorSubmeshes(Mesh src, out int exteriorSub, out int interiorSub)
         {
             exteriorSub = 0;
@@ -53,7 +56,7 @@ namespace SyntyGame.World
                 interiorSub = cached.inside;
                 return;
             }
-            if (!src.isReadable)
+            if (!CanRead(src))
             {
                 interiorSub = 1;
                 ExteriorSubmeshCache[src] = (0, 1);
@@ -90,7 +93,7 @@ namespace SyntyGame.World
         public static Mesh GetExteriorWallMesh(Mesh src, bool planarInside, out int exteriorSub, out int interiorSub)
         {
             FindExteriorSubmeshes(src, out exteriorSub, out interiorSub);
-            if (src == null || interiorSub < 0 || !planarInside || !src.isReadable) return src;
+            if (src == null || interiorSub < 0 || !planarInside || !CanRead(src)) return src;
 
             string key = $"{Sanitize(src.name)}_ExtA_IntP";
             int extIdx = exteriorSub, intIdx = interiorSub;
@@ -106,7 +109,7 @@ namespace SyntyGame.World
         public static Mesh GetInteriorWallMesh(Mesh src, bool planarNegZ, bool planarPosZ, out bool hasTrimSubmesh)
         {
             hasTrimSubmesh = false;
-            if (src == null || !src.isReadable) return src;
+            if (src == null || !CanRead(src)) return src;
 
             string key = $"{Sanitize(src.name)}_{(planarNegZ ? "P" : "A")}_{(planarPosZ ? "P" : "A")}";
             var mesh = GetOrCreate(key, () => BuildTwoSidedInteriorWall(src, planarNegZ, planarPosZ));
@@ -120,7 +123,7 @@ namespace SyntyGame.World
         /// </summary>
         public static Mesh GetCornerPostMesh(Mesh src, bool planar)
         {
-            if (src == null || !planar || !src.isReadable) return src;
+            if (src == null || !planar || !CanRead(src)) return src;
             string key = $"{Sanitize(src.name)}_Planar";
             return GetOrCreate(key, () => BuildPlanarCorner(src));
         }
