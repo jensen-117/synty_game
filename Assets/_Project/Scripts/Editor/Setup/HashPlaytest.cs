@@ -58,6 +58,7 @@ namespace SyntyGame.Editor.Setup
             EditorSceneManager.OpenScene(HashNeighborhoodSetup.ScenePath);
             SetClock();
             var cycle = UnityEngine.Object.FindFirstObjectByType<SkyCycle>();
+            bool hasClock = cycle != null; // the nav check reopens the scene, so this reference won't survive it
             report.AppendLine(cycle != null ? $"Clock: {cycle.minutesPerDay} min per day ({cycle.minutesPerDay * 60f / 24f:0} s per hour), starts {cycle.startHour}h" : "Clock: NO SkyCycle in the scene");
 
             bool hasSpawn = PlayerSpawner.SpawnPoint(out var spawn, out var facing);
@@ -90,7 +91,7 @@ namespace SyntyGame.Editor.Setup
             var path = Path.Combine(ProjectSetup.ScreenshotFolder, ShotDir, "play_check.txt");
             File.WriteAllText(path, report.ToString());
             Debug.Log("[HashPlay] " + report);
-            return nav && cycle != null && hasSpawn;
+            return nav && hasClock && hasSpawn;
         }
 
         /// <summary>Street views at dusk and through the night with the practical lights on, plus a flashlight stand-in.</summary>
