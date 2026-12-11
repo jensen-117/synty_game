@@ -75,6 +75,44 @@ namespace SyntyGame.Editor.Setup
                 Masks(0f, 0f);
                 CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_nomasks.png", cam, look, fit: false);
                 Masks(dark0, dirt0);
+
+                // Is it the body-shape blendshapes (their normal deltas) or the authored normals?
+                var smrs = new[] { goA, goB }.SelectMany(g => g.GetComponentsInChildren<SkinnedMeshRenderer>(true)).ToList();
+                var saved = smrs.Select(r => (r, r.sharedMesh, Enumerable.Range(0, r.sharedMesh != null ? r.sharedMesh.blendShapeCount : 0).Select(r.GetBlendShapeWeight).ToArray())).ToList();
+                var sbW = new StringBuilder("[SkinDiag] blendshape weights in use:");
+                foreach (var (r, m, w) in saved)
+                    for (int i = 0; i < w.Length; i++) if (Mathf.Abs(w[i]) > 0.01f) sbW.Append($" {m.GetBlendShapeName(i)}={w[i]:F0}");
+                Debug.Log(sbW.ToString());
+
+                foreach (var (r, m, w) in saved) for (int i = 0; i < w.Length; i++) r.SetBlendShapeWeight(i, 0f);
+                CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_noshapes.png", cam, look, fit: false);
+                foreach (var (r, m, w) in saved) for (int i = 0; i < w.Length; i++) r.SetBlendShapeWeight(i, w[i]);
+
+                // Blendshapes kept but without their normal deltas.
+                var copies = new List<Mesh>();
+                foreach (var (r, m, w) in saved)
+                {
+                    if (m == null || m.blendShapeCount == 0) continue;
+                    var c = UnityEngine.Object.Instantiate(m);
+                    c.ClearBlendShapes();
+                    var dv = new Vector3[m.vertexCount];
+                    for (int i = 0; i < m.blendShapeCount; i++)
+                        for (int f = 0; f < m.GetBlendShapeFrameCount(i); f++)
+                        {
+                            m.GetBlendShapeFrameVertices(i, f, dv, null, null);
+                            c.AddBlendShapeFrame(m.GetBlendShapeName(i), m.GetBlendShapeFrameWeight(i, f), dv, null, null);
+                        }
+                    r.sharedMesh = c;
+                    for (int i = 0; i < w.Length; i++) r.SetBlendShapeWeight(i, w[i]);
+                    copies.Add(c);
+                }
+                CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_shapes_no_normal_deltas.png", cam, look, fit: false);
+
+                // Authored normals replaced by recalculated ones (shared vertices smoothed, split ones stay hard).
+                foreach (var c in copies) c.RecalculateNormals();
+                CharacterCreatorSetup.SampleIdleAndShoot(items, "survivor/diag_knees_recalc_normals.png", cam, look, fit: false);
+                foreach (var (r, m, w) in saved) { r.sharedMesh = m; for (int i = 0; i < w.Length; i++) r.SetBlendShapeWeight(i, w[i]); }
+                foreach (var c in copies) UnityEngine.Object.DestroyImmediate(c);
                 LogUv2(DayOneCatalog.BaseHips);
                 LogUv2(DayOneCatalog.BaseLegLeft);
 
