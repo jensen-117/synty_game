@@ -639,6 +639,7 @@ namespace SyntyGame.World
                 go.transform.localScale = Vector3.one;
 
                 float topY = targetY + p.surfaceHeight;
+                float fit = 1f;
                 var rs = go.GetComponentsInChildren<Renderer>(true);
                 if (rs.Length > 0)
                 {
@@ -652,18 +653,30 @@ namespace SyntyGame.World
                     float allowZ = rot90 ? p.width : p.depth;
                     float sx = b.size.x > 0.01f ? allowX / b.size.x : 1f;
                     float sz = b.size.z > 0.01f ? allowZ / b.size.z : 1f;
-                    float fit = Mathf.Min(1f, Mathf.Min(sx, sz));
+                    fit = Mathf.Min(1f, Mathf.Min(sx, sz));
                     if (fit < 0.99f && fit > 0.35f)
                     {
                         go.transform.localScale = Vector3.one * fit;
                         b = rs[0].bounds;
                         for (int k = 1; k < rs.Length; k++) b.Encapsulate(rs[k].bounds);
                     }
+                    else
+                    {
+                        fit = 1f;
+                    }
 
                     // Seat bottom center dead-flush at (p.x, targetY, p.z).
                     float yLift = (p.kind == FurnitureKind.Rug || p.kind == FurnitureKind.BathroomRug) ? 0.005f : 0f;
                     go.transform.localPosition += new Vector3(p.x - b.center.x, (targetY + yLift) - b.min.y, p.z - b.center.z);
-                    topY = targetY + b.size.y;
+
+                    // Prefabs with tall backboards/hutches/faucets (Workbench pegboard, Desk_01 hutch, BathroomSink mirror)
+                    // have bounds.size.y well above their actual tabletop surface; use the tabletop height instead.
+                    if (p.kind == FurnitureKind.Workbench)
+                        topY = targetY + b.size.y * 0.43f;
+                    else if (p.surfaceHeight > 0.01f && b.size.y > p.surfaceHeight * 1.25f)
+                        topY = targetY + p.surfaceHeight * fit;
+                    else
+                        topY = targetY + b.size.y;
                 }
                 if (p.kind == FurnitureKind.TVCabinet) lastTvCabinetTopY = topY;
 
@@ -685,9 +698,12 @@ namespace SyntyGame.World
                     if (itemPrefab != null)
                     {
                         float yawItem = (Mathf.Abs(p.seed) % 360);
+                        Vector3 itemPos = new Vector3(p.x, topY, p.z);
+                        if (p.kind == FurnitureKind.Workbench)
+                            itemPos += Quaternion.Euler(0f, p.yaw, 0f) * new Vector3(0f, 0f, 0.08f * fit);
                         WorldItemPickup.Spawn(
                             itemPrefab, def.id, 1,
-                            new Vector3(p.x, topY, p.z),
+                            itemPos,
                             Quaternion.Euler(0f, yawItem, 0f),
                             furnitureGroup, instantiate);
                     }

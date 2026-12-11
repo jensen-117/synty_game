@@ -152,4 +152,6 @@ MonoBehaviour:
     breakNoiseRadius: 40
     hitNoiseRadius: 14
     boardNoiseRadius: 18
+  furnishRooms: 1
+  furnitureKit: {fileID: 11400000, guid: c1e470ff9f344a94a99e812613aef652, type: 2}
   doorOpeningCentre: 1.27

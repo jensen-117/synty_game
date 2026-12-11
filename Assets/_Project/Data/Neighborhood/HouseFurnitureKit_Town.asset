@@ -1,0 +1,322 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c223a6d4a72d63a4cb4079990aca23b3, type: 3}
+  m_Name: HouseFurnitureKit_Town
+  m_EditorClassIdentifier: SyntyGame.Runtime::SyntyGame.World.HouseFurnitureKit
+  furniture:
+  - kind: 0
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1974496140602406, guid: c87bc12aeb2e34943bb666836db3eec9, type: 3}
+    - {fileID: 1693644164599690, guid: 25236079c9f60024fa37eb8a8eeac99c, type: 3}
+  - kind: 1
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1548270900318190, guid: 61804a9727c173448967a4c4c68a5fc8, type: 3}
+  - kind: 2
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1320930750091858, guid: 9b067ffd8944f8b49bfcbaa66d4b13b0, type: 3}
+    - {fileID: 1526665992311050, guid: 557244deb7e8d444197b5b6fd8e650a9, type: 3}
+  - kind: 3
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1605675975734952, guid: 3357bbf065512654ab1e8d6d9ab58201, type: 3}
+  - kind: 4
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1574373323952738, guid: b7e6e1778e30b654cb4a682eea372a86, type: 3}
+    - {fileID: 1201819886812380, guid: 50560b11e2ba5d544be4d21578930eee, type: 3}
+  - kind: 5
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1348969466283686, guid: 4e08f084885c1ed41b9f205ca0e25fb9, type: 3}
+    - {fileID: 1345656058296872, guid: a032d1889503d2246a80dfefa3b46f30, type: 3}
+  - kind: 6
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1423876225047376, guid: d3192e0e9909c144c93200bbb1e25c54, type: 3}
+  - kind: 7
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1484965352408356, guid: 4c607c68ae6b1ba469147aa839864a91, type: 3}
+    - {fileID: 1356227548348618, guid: 1aa6f917d1681b548964ea51691f0713, type: 3}
+    - {fileID: 1982460206909446, guid: 53a65c8baae336a4cbbdea0c35b0f478, type: 3}
+  - kind: 8
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1151227440873642, guid: 419b03f06680d66468213533dc59243b, type: 3}
+    - {fileID: 1801476723521116, guid: ac8f5c6c7b7162f4d8776e86306a5e0e, type: 3}
+  - kind: 9
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1054463850520318, guid: 9c70c4388eb765c41a92aad3a16ac5df, type: 3}
+    - {fileID: 1782651614030118, guid: 9311c2216a86fc049b817877941d991a, type: 3}
+  - kind: 10
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1551739599243302, guid: 620abb905dd09314e9235dc6888ed94c, type: 3}
+    - {fileID: 1008302923995122, guid: 03a6afc2af2b9914bb3630401caf4554, type: 3}
+  - kind: 11
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1964391107067192, guid: e47bf5bcf0d7a5a48bb0e204c3cd5892, type: 3}
+  - kind: 12
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1498312501108542, guid: 193ece0069db35d4299e1a7c7ceb0b49, type: 3}
+    - {fileID: 1768426297550048, guid: 92fcb0ebbf4219244b7217942592e986, type: 3}
+  - kind: 13
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1236893364415800, guid: 1be47e0219b10a64ba213a0e15ead076, type: 3}
+    - {fileID: 1778056189493944, guid: 35df7bdec7b38e64c8533780e80dc1ac, type: 3}
+  - kind: 14
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1048742036900396, guid: 4111176909a415243b007a751a274d70, type: 3}
+  - kind: 15
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1809841070471890, guid: 0e4082dba9eb0ad4b821534ba7c54dd3, type: 3}
+    - {fileID: 1823289685449104, guid: ac6635c94a1124440bc95f976363db86, type: 3}
+    - {fileID: 1446089899020160, guid: 49e6d2ee9a7f7624294848b5216a25eb, type: 3}
+  - kind: 16
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1085771202277206, guid: 11ba1debff4c9694aa125f6b25481218, type: 3}
+    - {fileID: 1137125217942554, guid: ec506e4a58168e548bd23c92bc59a3fd, type: 3}
+  - kind: 17
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1230595887381328, guid: 920f22e60f1d8834b942a420720a6e82, type: 3}
+  - kind: 18
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1639530465133374, guid: 2a19a84f8e814564d96853291c221b31, type: 3}
+    - {fileID: 1974144029669800, guid: 1368117cf543a924b8fe2c3e05d469c0, type: 3}
+    - {fileID: 1590609773821566, guid: 0bc2425fecca7854dbc4830de53899a8, type: 3}
+  - kind: 19
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1296588007907970, guid: f0bf7294cedd0f34e8a32a4292903641, type: 3}
+    - {fileID: 1743534198957006, guid: 225320064355baa409b644cf50030177, type: 3}
+  - kind: 20
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1279201605963086, guid: 6b175562dadefb44abdb3cc1b40abbbc, type: 3}
+  - kind: 21
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1038834509236388, guid: b9770f440146d8b499ac9349d4feb002, type: 3}
+    - {fileID: 1217024824713286, guid: 9d28dc297775d484aba8dda43c20ac66, type: 3}
+    - {fileID: 1511794136444630, guid: d6112e16f7e54344099937776b3d7f38, type: 3}
+  - kind: 22
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1677048426986446, guid: 91b27f08ff87e3d4b9cde07bd52adf8d, type: 3}
+    - {fileID: 1558838013616282, guid: e5358b7e13371c447bff90bfbfb25fdf, type: 3}
+  - kind: 23
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1808077790586524, guid: 3af8725c7d688f1428361f60690cbf31, type: 3}
+    - {fileID: 1292852477053292, guid: 3c28ca59406ceed48845a72858197491, type: 3}
+  - kind: 24
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1432007806278482, guid: 9d4c3b0bbc620b547aaa8f15ebf91c8f, type: 3}
+    - {fileID: 1968099655922704, guid: 78f7746717d5863458535382759b701f, type: 3}
+  - kind: 25
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1440636743291842, guid: e4ce5783bc1350d41a3f600c301d2abc, type: 3}
+    - {fileID: 1514461986614936, guid: a61ed4ed335f8c54f90c242b55369ce5, type: 3}
+  - kind: 26
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1707824195376740, guid: 780aaf92e0495084e95481509a79f186, type: 3}
+    - {fileID: 1564269826310030, guid: 7b809e8489b1c904b8dac7b5ea37d6e4, type: 3}
+  - kind: 27
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1464821069531548, guid: df588736a6a09944c846e950062b9458, type: 3}
+  - kind: 28
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1514872856459784, guid: 069265700d81b0a468d77fa1f88f5cb7, type: 3}
+    - {fileID: 1665678588126670, guid: dcc6f60f8c2c88a4ebdcd56f1151a43d, type: 3}
+  - kind: 29
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1733900099522542, guid: a4e1aae2f7c4a244e895ddaea9b7bd23, type: 3}
+    - {fileID: 1937372293484488, guid: b72538d009f90464e863cc5188857850, type: 3}
+  - kind: 30
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1218547546927278, guid: 3cf868f02889f53478266ac9f169f38b, type: 3}
+  - kind: 31
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1871012037339190, guid: 47ad4708a09dc994b99c065d4bbe511b, type: 3}
+  - kind: 32
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1846391537875316, guid: 364c964818c66da4aaf23d96ab7f3227, type: 3}
+  - kind: 33
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1801076241052580, guid: d3fd59107df73c34e9a915dd32174bcc, type: 3}
+  - kind: 34
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1463608583571732, guid: 460021f9062a51b4c8ce90b5741f5775, type: 3}
+  - kind: 35
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1414887969237499401, guid: 6e3cfe8cda1ce5449b002fd1348507fc, type: 3}
+    - {fileID: 3813589974846415466, guid: 70ffc489c79a14a4caf59aa6cb7d74c2, type: 3}
+  - kind: 36
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1419842700032774, guid: e840bcfb57a564f47982a45198f87725, type: 3}
+    - {fileID: 1552746946814654, guid: ccaf6e6b649b6e648be75d7f9669a07e, type: 3}
+  - kind: 37
+    frontYawOffset: 0
+    prefabs:
+    - {fileID: 1698631261183650, guid: 64ec8930c2042bf43ba1fb401a50c560, type: 3}
+  worldItems:
+  - prefabName: SM_Chr_Attach_Knife_01
+    prefab: {fileID: 1689707436974440, guid: 999cfdd227bab7c42a0c913084a37072, type: 3}
+  - prefabName: SM_Gen_Prop_Bottle_01
+    prefab: {fileID: 3124339606396573936, guid: 7302c324977714240a3414e268f3d896, type: 3}
+  - prefabName: SM_Gen_Prop_Food_Bread_01
+    prefab: {fileID: 5738579904125759928, guid: 78f905348b6fbd6468f2ea23735f39fa, type: 3}
+  - prefabName: SM_Gen_Prop_Food_Meat_01
+    prefab: {fileID: 9105465624791796968, guid: bb5a692c175398541a0145aa72c15bf9, type: 3}
+  - prefabName: SM_Gen_Prop_Food_Vegetable_01
+    prefab: {fileID: 8493272996063192780, guid: afc80491f843c5c4b95fe69abbddc991, type: 3}
+  - prefabName: SM_Gen_Prop_Key_01
+    prefab: {fileID: 6742710865999467948, guid: a1305d146fd253e4daa203b0034c37b1, type: 3}
+  - prefabName: SM_Gen_Prop_Medkit_01
+    prefab: {fileID: 1464732720955938588, guid: bdf6235d3ceae7d45ab839bf99616cbe, type: 3}
+  - prefabName: SM_Gen_Prop_Phone_01
+    prefab: {fileID: 114580397276098486, guid: ebf535f823374f24894dde67c25b6901, type: 3}
+  - prefabName: SM_Gen_Prop_Plank_01
+    prefab: {fileID: 461172039783352098, guid: 6b2aa65405a920d40be460caf79da60e, type: 3}
+  - prefabName: SM_Gen_Prop_Plank_02
+    prefab: {fileID: 5426267665804594891, guid: 3f54f68ff6899d34a85247498b4b2633, type: 3}
+  - prefabName: SM_Gen_Prop_Rope_01
+    prefab: {fileID: 4483551530821011083, guid: 3ada364af1fef304e888c5bca2824b66, type: 3}
+  - prefabName: SM_Gen_Wep_Axe_01
+    prefab: {fileID: 936837361358885588, guid: c037a3d7cf0b14449a2efc99e7a8f759, type: 3}
+  - prefabName: SM_Gen_Wep_Pickaxe_01
+    prefab: {fileID: 203093951140853599, guid: 02233d3c799d9b746bcfa1a8b34a3ade, type: 3}
+  - prefabName: SM_Gen_Wep_Spade_01
+    prefab: {fileID: 6515175352612152215, guid: d24101f0bd4410148b0505c0ea4028e5, type: 3}
+  - prefabName: SM_Item_Alcohol_01
+    prefab: {fileID: 1610639356653788, guid: 58ee3df2b81b0de49a953371616e8154, type: 3}
+  - prefabName: SM_Item_Alcohol_02
+    prefab: {fileID: 1979001051842680, guid: 5313621d332ebb24cb1b12d175865cd5, type: 3}
+  - prefabName: SM_Item_Alcohol_03
+    prefab: {fileID: 1257984996261748, guid: 5ecd7ef4327b4dd40800a95e990697ef, type: 3}
+  - prefabName: SM_Item_Boxcutter_01
+    prefab: {fileID: 1606037051875582, guid: f6175718291029a4492fe3747e00a4af, type: 3}
+  - prefabName: SM_Item_Bread_01
+    prefab: {fileID: 1129127352818462, guid: ea8fc872ca6a2dd43aff8e9c1cfe6b6d, type: 3}
+  - prefabName: SM_Item_Can_01
+    prefab: {fileID: 1475631568837504, guid: 43c02ad0264295844bda05a0e56a7b21, type: 3}
+  - prefabName: SM_Item_Can_02
+    prefab: {fileID: 1435732578635654, guid: 5f3d8b2c4e94c7647b280ab37c8452a4, type: 3}
+  - prefabName: SM_Item_Corn_01
+    prefab: {fileID: 1159053801845894, guid: e0491670c1cde0f478a570172b84d9b4, type: 3}
+  - prefabName: SM_Item_Cutlery_Knife_01
+    prefab: {fileID: 1931291483081638, guid: 4f4d5e72eebe6f24d98850cffe73dc36, type: 3}
+  - prefabName: SM_Item_Drill_01
+    prefab: {fileID: 1623643481754954, guid: 4aa8af90f171ec2498954973f66a10e5, type: 3}
+  - prefabName: SM_Item_Drink_01
+    prefab: {fileID: 1847027969511464, guid: 907f8303af992f44289b29cb614b45c5, type: 3}
+  - prefabName: SM_Item_Drink_02
+    prefab: {fileID: 1181754652597960, guid: a527f7e58d066214fb1a1de3e7e377c6, type: 3}
+  - prefabName: SM_Item_Drink_03
+    prefab: {fileID: 1117486454106644, guid: 0d84afd7281fd6c4686d69848ddbfff3, type: 3}
+  - prefabName: SM_Item_Garden_Fork_01
+    prefab: {fileID: 1291737305751772, guid: 096d13e4b42b6184ab7e5033a6827bf8, type: 3}
+  - prefabName: SM_Item_Hacksaw_01
+    prefab: {fileID: 1047257864016080, guid: fc818871a139d9b44bd2bad64d0f1c81, type: 3}
+  - prefabName: SM_Item_Hammer_01
+    prefab: {fileID: 1587097182874730, guid: 977baff8a9a515a4b82f6f396733c273, type: 3}
+  - prefabName: SM_Item_JuiceJug_01
+    prefab: {fileID: 1824392500771174, guid: 09dfa7188353cc147b6bebcd32a1b79d, type: 3}
+  - prefabName: SM_Item_Mallet_01
+    prefab: {fileID: 1966926063458234, guid: 15e0351198b1c5c488d3a55772ed2fec, type: 3}
+  - prefabName: SM_Item_Mouthwash_01
+    prefab: {fileID: 1593417829797992, guid: 444b7de3b0acf7747b68aee7512f0fe3, type: 3}
+  - prefabName: SM_Item_Nails_01
+    prefab: {fileID: 1647600215988808, guid: 4ed7475781c9d494095f3e46347ff0de, type: 3}
+  - prefabName: SM_Item_Onion_01
+    prefab: {fileID: 1255459087293416, guid: 88c33268b4ed53a4896a57ce6d104aeb, type: 3}
+  - prefabName: SM_Item_Pizza_Box_01
+    prefab: {fileID: 1748519026072702, guid: 672b72c698c29a44a8bb71f6a318bc45, type: 3}
+  - prefabName: SM_Item_Pumpkin_01
+    prefab: {fileID: 1476921203752414, guid: 5ccacc3e93d101844acd5b727f87ccd7, type: 3}
+  - prefabName: SM_Item_Sausage_Cooked_01
+    prefab: {fileID: 1159811377540052, guid: ad75cb370c07b0048b41b81cb5742fce, type: 3}
+  - prefabName: SM_Item_Sausage_Raw_01
+    prefab: {fileID: 1235474313391460, guid: 8bc4d4bd0bfa4d948b5de79c09cb9116, type: 3}
+  - prefabName: SM_Item_Saw_01
+    prefab: {fileID: 1632221206251272, guid: f74e94c3eacc1e04daba472f02dc1ef6, type: 3}
+  - prefabName: SM_Item_Screwdriver_01
+    prefab: {fileID: 1149242124064592, guid: 56414030ce76cc94fac41fb45a2b791e, type: 3}
+  - prefabName: SM_Item_Soap_01
+    prefab: {fileID: 1203435127091238, guid: 960035d0d08328d419fc739357ccca1e, type: 3}
+  - prefabName: SM_Item_Soap_02
+    prefab: {fileID: 1153934228493694, guid: 6f0be03bde55ec746b44c1aa6e80e38d, type: 3}
+  - prefabName: SM_Item_Spanner_01
+    prefab: {fileID: 1390165945240024, guid: d8d5863faac41cd48b8b66afee45a510, type: 3}
+  - prefabName: SM_Item_ToiletRoll_01
+    prefab: {fileID: 1570423547910164, guid: 75b01244d9dd4f348a274014bd29902d, type: 3}
+  - prefabName: SM_Item_Tomato_01
+    prefab: {fileID: 1967612108536486, guid: 2c44b437a43c97847aa829568fa8fa8e, type: 3}
+  - prefabName: SM_Item_ToolBox_01
+    prefab: {fileID: 1071261844051570, guid: bb1e70588bda78b458ae3d532496663f, type: 3}
+  - prefabName: SM_Item_Toothpaste_01
+    prefab: {fileID: 1313563210962000, guid: ee21d0d5ed254fe4f8cd8e81b5a7edba, type: 3}
+  - prefabName: SM_Item_Wirecutter_01
+    prefab: {fileID: 1913851771705754, guid: 4229c1bf0fca93a4bb95d5e14235f52b, type: 3}
+  - prefabName: SM_Item_Wrench_01
+    prefab: {fileID: 1625431102557920, guid: 3d92efb1a4eb0f045a859042220a3e02, type: 3}
+  - prefabName: SM_Prop_Book_01
+    prefab: {fileID: 1715134994359026, guid: b775d6f8636a4a1479b5ca240470eb08, type: 3}
+  - prefabName: SM_Prop_Book_02
+    prefab: {fileID: 1131038191041548, guid: 4b6f9cbbca81a6449a7084070dbc5f92, type: 3}
+  - prefabName: SM_Prop_Candles_01
+    prefab: {fileID: 1303061535618254, guid: 4e3ad1ef34e34a341a861ee9c29305f0, type: 3}
+  - prefabName: SM_Prop_Cheese_01
+    prefab: {fileID: 1285805021342734, guid: 56c2972ef22f36e49b6a01897a85e62d, type: 3}
+  - prefabName: SM_Prop_Clock_01
+    prefab: {fileID: 1714144268185612, guid: 095b43af10e0b5743a9a785ccebe730f, type: 3}
+  - prefabName: SM_Prop_Dumbbell_01
+    prefab: {fileID: 1902237266027164, guid: 1fcddc9707c207a459228012fce35179, type: 3}
+  - prefabName: SM_Prop_Handbag_01
+    prefab: {fileID: 1088851510683410, guid: 0214784aaae8b2b418ebe2663d754cec, type: 3}
+  - prefabName: SM_Prop_HeartGlasses_01
+    prefab: {fileID: 1545402756438908, guid: ebee39fc66b642c49bce11bdbdcbdda2, type: 3}
+  - prefabName: SM_Prop_Jar_01
+    prefab: {fileID: 1594750157602072, guid: 95866a10ee7ef514882fef25053e3d10, type: 3}
+  - prefabName: SM_Prop_Laundry_Pile_01
+    prefab: {fileID: 1351194054494356, guid: 799e78eae4addb34697b4c40ebe5eea3, type: 3}
+  - prefabName: SM_Prop_Pan_01
+    prefab: {fileID: 1335890822894770, guid: 0056b36596874344d8f4adb07dab8d83, type: 3}
+  - prefabName: SM_Prop_RebarClub_01
+    prefab: {fileID: 1176571010008756, guid: 89c5c9d4cc27d724e9eb8db3f60e25d8, type: 3}
+  - prefabName: SM_Prop_RollingPin_01
+    prefab: {fileID: 1512971347720338, guid: b95fd31568ae28043bf724997c168471, type: 3}

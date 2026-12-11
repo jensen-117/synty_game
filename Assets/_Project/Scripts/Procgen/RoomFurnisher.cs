@@ -473,8 +473,16 @@ namespace SyntyGame.Procgen
                 }
             }
 
-            foreach (var d in plan.interiorDoors) AddEdgeZone(d, 0.72f, 1.35f);
-            foreach (var d in plan.exteriorDoors) AddEdgeZone(d, 0.72f, 1.35f);
+            foreach (var d in plan.interiorDoors)
+            {
+                AddEdgeZone(d, 0.72f, 1.35f);
+                AddEdgeZone(d, 0.50f, 1.90f);
+            }
+            foreach (var d in plan.exteriorDoors)
+            {
+                AddEdgeZone(d, 0.72f, 1.35f);
+                AddEdgeZone(d, 0.50f, 1.90f);
+            }
             foreach (var w in plan.windows) AddEdgeZone(w, 0.65f, 0.85f);
             foreach (var g in plan.garageDoors)
             {
