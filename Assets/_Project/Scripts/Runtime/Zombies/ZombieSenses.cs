@@ -130,7 +130,9 @@ namespace SyntyGame.Zombies
         public float HeardLoudness { get; private set; }
 
         public float SightRange => WorldClock.Night ? nightSightRange : sightRange;
-        public float Hearing => Mathf.Max(0.1f, hearing - (WorldClock.Night ? 0f : dayHearingPenalty));
+        /// <summary>Hearing multiplier: worse by day, and rain drowns noise out (down to x0.7 in a full storm).</summary>
+        public float Hearing => Mathf.Max(0.1f, hearing - (WorldClock.Night ? 0f : dayHearingPenalty)) * Mathf.Lerp(1f, StormHearing, WorldClock.Storm);
+        public const float StormHearing = 0.7f;
         /// <summary>Distance from the zombie to the last noise it took.</summary>
         public float HeardDistance { get; private set; }
         public Vector3 Eye => transform.position + Vector3.up * (body != null && (body.Crawling || body.Down) ? 0.5f : 1.6f);
