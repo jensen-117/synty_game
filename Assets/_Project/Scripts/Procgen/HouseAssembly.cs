@@ -102,21 +102,22 @@ namespace SyntyGame.Procgen
                 if (r.type == RoomType.Garage)
                     list.Add(new Piece { kind = PieceKind.GarageFloor, x = X0 + r.x1 * Cell, y = fh + 0.4f, z = Z0 + r.z1 * Cell, sx = r.Width * Cell / 5f, sz = r.Depth * Cell / 5f, roomA = -1, roomB = -1 });
 
-            // Outside walls.
+            // Outside walls (roomA records the inside room touching the -Z face so its interior matches the room).
             bool hasFront = plan.exteriorDoors.Count > 0;
             foreach (var e in plan.ExteriorEdges())
             {
                 OutsideFrame(e, X0, Z0, fh, out float px, out float pz, out float yaw);
+                int insideRoom = plan.RoomAt(e.x, e.z);
                 if (plan.InGarageDoor(e, out bool rightCell))
                 {
                     // ExteriorWall_GarageDoor_01 spans 5 m along local -X from the right cell's pivot.
-                    if (rightCell) Add(PieceKind.GarageDoorWall, px, fh, pz, yaw, e);
+                    if (rightCell) Add(PieceKind.GarageDoorWall, px, fh, pz, yaw, e, insideRoom);
                     continue;
                 }
                 bool isDoor = plan.exteriorDoors.Contains(e);
                 bool isWindow = !isDoor && plan.windows.Contains(e);
                 Add(isDoor ? PieceKind.DoorWall : isWindow ? PieceKind.WindowWall : PieceKind.Wall, px, fh, pz, yaw, e,
-                    front: isDoor && hasFront && e.Equals(plan.FrontDoor));
+                    ra: insideRoom, front: isDoor && hasFront && e.Equals(plan.FrontDoor));
             }
 
             // Corners of the outline. Convex: corner post + hip corner. Concave (inside of an L): roof valley.
@@ -175,18 +176,18 @@ namespace SyntyGame.Procgen
 
             // Interior walls between rooms, on the grid line (Town demo convention). The 0.2 m thickness goes into the
             // room that is not a hall, so halls and the stair well keep their full width; otherwise to +X / +Z.
-            // Where two walls meet in an L whose thickness sits on opposite sides, the outer corner would show a
-            // 0.2 m notch; a corner post (InteriorWall_Corner_01) fills it.
+            // Town's wall pieces have open (uncapped) 0.2 m ends, so wherever an end opens into uncovered room space
+            // — an opposite-sided L-corner, a recessed exterior corner where an interior wall meets an outside wall on
+            // the opposite side of the line, or a straight wall whose thickness flips beside a hall — a corner post
+            // (InteriorWall_Corner_01) seals the 0.2 x 0.2 m notch flush.
             void InteriorWalls(FloorPlan fp, float y)
             {
                 var covered = new HashSet<(int, int, int, int)>(); // vertex + quadrant (qx, qz in -1/+1)
-                var beyond = new Dictionary<(int, int, int, int), int>();
-                void End(int vx, int vz, int qx, int qz, int bx, int bz)
-                {
-                    covered.Add((vx, vz, qx, qz));
-                    var k = (vx, vz, bx, bz);
-                    beyond[k] = beyond.TryGetValue(k, out int c) ? c + 1 : 1;
-                }
+                var exposed = new HashSet<(int, int, int, int)>(); // uncovered inside quadrant facing an open 0.2 m wall end
+                var ends = new List<(int vx, int vz, int bx, int bz, bool vertical)>();
+                bool WallOnX(int vx, int row) => fp.RoomAt(vx - 1, row) != fp.RoomAt(vx, row);
+                bool WallOnZ(int col, int vz) => fp.RoomAt(col, vz - 1) != fp.RoomAt(col, vz);
+
                 foreach (var e in fp.InteriorWallEdges())
                 {
                     bool isDoor = fp.interiorDoors.Contains(e);
@@ -194,34 +195,48 @@ namespace SyntyGame.Procgen
                     int ra = fp.RoomAt(e.x, e.z), rb = fp.RoomAt(nb.x, nb.z);
                     int sgn = ThicknessSide(fp, e.x, e.z, nb.x, nb.z);
                     var kind = isDoor ? PieceKind.InteriorDoorWall : PieceKind.InteriorWall;
-                    int lo = Math.Min(ra, rb), hi = Math.Max(ra, rb);
+                    // Store rooms by piece face: roomA = local -Z side, roomB = local +Z side.
+                    int negRoom = sgn > 0 ? ra : rb;
+                    int posRoom = sgn > 0 ? rb : ra;
                     if (e.side == Side.East)
                     {
                         int vx = e.x + 1;
                         float lx = X0 + vx * Cell, z0 = Z0 + e.z * Cell;
-                        if (sgn > 0) Add(kind, lx, y, z0, 90f, e, lo, hi);
-                        else Add(kind, lx, y, z0 + Cell, 270f, e, lo, hi);
-                        End(vx, e.z, sgn, 1, sgn, -1);      // south end: covers the square north of the vertex
-                        End(vx, e.z + 1, sgn, -1, sgn, 1);  // north end
+                        if (sgn > 0) Add(kind, lx, y, z0, 90f, e, negRoom, posRoom);
+                        else Add(kind, lx, y, z0 + Cell, 270f, e, negRoom, posRoom);
+                        covered.Add((vx, e.z, sgn, 1));
+                        covered.Add((vx, e.z + 1, sgn, -1));
+                        ends.Add((vx, e.z, sgn, -1, true));     // south cut end faces (sgn, -1)
+                        ends.Add((vx, e.z + 1, sgn, 1, true));  // north cut end faces (sgn, +1)
                     }
                     else
                     {
                         int vz = e.z + 1;
                         float lz = Z0 + vz * Cell, x0 = X0 + e.x * Cell;
-                        if (sgn > 0) Add(kind, x0 + Cell, y, lz, 0f, e, lo, hi);
-                        else Add(kind, x0, y, lz, 180f, e, lo, hi);
-                        End(e.x, vz, 1, sgn, -1, sgn);      // west end
-                        End(e.x + 1, vz, -1, sgn, 1, sgn);  // east end
+                        if (sgn > 0) Add(kind, x0 + Cell, y, lz, 0f, e, negRoom, posRoom);
+                        else Add(kind, x0, y, lz, 180f, e, negRoom, posRoom);
+                        covered.Add((e.x, vz, 1, sgn));
+                        covered.Add((e.x + 1, vz, -1, sgn));
+                        ends.Add((e.x, vz, -1, sgn, false));     // west cut end faces (-1, sgn)
+                        ends.Add((e.x + 1, vz, 1, sgn, false));  // east cut end faces (+1, sgn)
                     }
                 }
-                foreach (var kv in beyond)
+                foreach (var (vx, vz, qx, qz, vertical) in ends)
                 {
-                    if (kv.Value < 2 || covered.Contains(kv.Key)) continue;
-                    var (vx, vz, qx, qz) = kv.Key;
+                    var key = (vx, vz, qx, qz);
+                    if (covered.Contains(key)) continue;
+                    int col = qx > 0 ? vx : vx - 1, row = qz > 0 ? vz : vz - 1;
                     // Outside the footprint the square is inside an outside wall.
-                    if (!fp.Has(qx > 0 ? vx : vx - 1, qz > 0 ? vz : vz - 1)) continue;
+                    if (!fp.Has(col, row)) continue;
+                    // A perpendicular wall (interior or exterior) across the cut end seals it flush.
+                    if (vertical ? WallOnZ(col, vz) : WallOnX(vx, row)) continue;
+                    exposed.Add(key);
+                }
+                foreach (var (vx, vz, qx, qz) in exposed)
+                {
+                    int col = qx > 0 ? vx : vx - 1, row = qz > 0 ? vz : vz - 1;
                     float yaw = qx > 0 ? (qz > 0 ? 0f : 90f) : (qz < 0 ? 180f : 270f);
-                    Add(PieceKind.InteriorCorner, X0 + vx * Cell, y, Z0 + vz * Cell, yaw);
+                    Add(PieceKind.InteriorCorner, X0 + vx * Cell, y, Z0 + vz * Cell, yaw, ra: fp.RoomAt(col, row));
                 }
             }
             InteriorWalls(plan, fh);
@@ -385,7 +400,7 @@ namespace SyntyGame.Procgen
             foreach (var e in u.ExteriorEdges())
             {
                 OutsideFrame(e, X0, Z0, y, out float px, out float pz, out float yaw);
-                Add(u.windows.Contains(e) ? PieceKind.UpperWindowWall : PieceKind.UpperWall, px, y, pz, yaw, e);
+                Add(u.windows.Contains(e) ? PieceKind.UpperWindowWall : PieceKind.UpperWall, px, y, pz, yaw, e, ra: u.RoomAt(e.x, e.z));
             }
             interiorWalls(u, y);
 
