@@ -2,7 +2,8 @@
     "name": "SyntyGame.Runtime",
     "rootNamespace": "SyntyGame",
     "references": [
-        "SyntyGame.Procgen"
+        "SyntyGame.Procgen",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,6 +1,8 @@
+using SyntyGame.Character;
 using SyntyGame.Procgen;
 using SyntyGame.World;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SyntyGame.Player
 {
@@ -8,12 +10,26 @@ namespace SyntyGame.Player
     /// Puts a player into any scene with a NeighborhoodBuilder when Play starts: the survivor if
     /// SyntyGame/Setup/Build Survivor Player has made Resources/SurvivorPlayer (it lives in the git-ignored
     /// Assets/_Local folder because it's built from Synty files), otherwise the debug walk camera.
+    /// If a custom survivor recipe exists from the Character Creator, applies it via SurvivorAppearanceDriver.
+    /// Runs on Play and again on every later scene load (Character Creator -> back into the world).
     /// </summary>
     public static class PlayerSpawner
     {
         public const string SurvivorResource = "SurvivorPlayer";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void OnPlay()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            AutoSpawn();
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Single) AutoSpawn();
+        }
+
         static void AutoSpawn()
         {
             if (Object.FindFirstObjectByType<DebugWalkCamera>() != null) return;
@@ -53,7 +69,17 @@ namespace SyntyGame.Player
                 DebugWalkCamera.Spawn(spawn, facing);
                 return;
             }
-            Object.Instantiate(prefab, spawn, facing).name = "SurvivorPlayer";
+            var player = Object.Instantiate(prefab, spawn, facing);
+            player.name = "SurvivorPlayer";
+
+            var driver = player.GetComponent<SurvivorAppearanceDriver>();
+            if (driver == null) driver = player.AddComponent<SurvivorAppearanceDriver>();
+
+            if (SidekickCharacterAssembler.IsAvailable && SurvivorAppearance.TryLoad(out var saved))
+            {
+                if (driver.ApplyAppearance(saved))
+                    Debug.Log($"[Player] Applied saved survivor appearance ({saved.body.bodyType}, top={saved.equipment.top.itemId}, bottoms={saved.equipment.bottoms.itemId}).");
+            }
         }
     }
 }

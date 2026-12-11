@@ -39,6 +39,19 @@ namespace SyntyGame.Zombies
         public const string RootName = "ZombieCrowd";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void OnPlay()
+        {
+            // Also after later scene loads (e.g. back from the Character Creator), not just the first.
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            AutoAdd();
+        }
+
+        static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single) AutoAdd();
+        }
+
         static void AutoAdd()
         {
             if (FindFirstObjectByType<ZombieCrowd>() != null) return;
