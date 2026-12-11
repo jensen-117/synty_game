@@ -23,7 +23,7 @@ namespace SyntyGame.Character
 
         [Header("Orbit Limits")]
         public float minDistance = 0.95f;
-        public float maxDistance = 3.8f;
+        public float maxDistance = 4.5f;
         public float minPitch = -10f;
         public float maxPitch = 28f;
         public float dragSensitivity = 0.35f;
@@ -34,6 +34,15 @@ namespace SyntyGame.Character
         [Tooltip("Horizontal framing shift so the character sits cleanly to the right of the customization panel.")]
         public float fullBodyScreenOffsetX = -0.42f;
         public float headScreenOffsetX = -0.18f;
+
+        [Tooltip("Head-to-toe margin as a fraction of the character's height (each end) in the Full Body view.")]
+        public float fullBodyMargin = 0.08f;
+
+        // Full Body framing, refitted to the current character by FitToBounds (defaults suit a ~1.8 m survivor).
+        float fullBodyHeight = 0.93f;
+        float fullBodyDistance = 3.3f;
+        CameraFrameMode currentMode = CameraFrameMode.FullBody;
+        Camera cam;
 
         float targetYaw = 180f; // Character faces +Z; camera sits at +Z looking back toward -Z.
         float targetPitch = 6f;
@@ -52,11 +61,41 @@ namespace SyntyGame.Character
 
         void Awake()
         {
+            cam = GetComponent<Camera>();
             ApplyFrameImmediate(CameraFrameMode.FullBody);
+        }
+
+        /// <summary>
+        /// Distance at which a camera with this vertical FOV and aspect sees all of <paramref name="b"/>, plus
+        /// <paramref name="margin"/> (fraction of the size) at each edge.
+        /// </summary>
+        public static float FitDistance(Bounds b, float verticalFov, float aspect, float margin)
+        {
+            float tanV = Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad);
+            float tanH = tanV * Mathf.Max(0.1f, aspect);
+            float halfH = b.extents.y * (1f + 2f * margin);
+            float halfW = Mathf.Max(b.extents.x, b.extents.z) * (1f + 2f * margin);
+            return Mathf.Max(halfH / tanV, halfW / tanH) + Mathf.Max(b.extents.x, b.extents.z);
+        }
+
+        /// <summary>Refits the Full Body view to the character's height (hats and big builds included).</summary>
+        public void FitToBounds(Bounds b)
+        {
+            if (cam == null) cam = GetComponent<Camera>();
+            float baseY = pivot != null ? pivot.position.y : 0f;
+            fullBodyHeight = b.center.y - baseY;
+            // Height only: the arms of the bind pose shouldn't push the camera back.
+            var tall = new Bounds(b.center, new Vector3(0.6f, b.size.y, 0.6f));
+            float fov = cam != null ? cam.fieldOfView : 34f;
+            // The left panel covers part of the screen, so fit against the open part's aspect.
+            float aspect = cam != null ? cam.aspect * 0.6f : 1f;
+            fullBodyDistance = Mathf.Clamp(FitDistance(tall, fov, aspect, fullBodyMargin), minDistance, maxDistance);
+            if (currentMode == CameraFrameMode.FullBody) SetFrame(CameraFrameMode.FullBody);
         }
 
         public void SetFrame(CameraFrameMode mode)
         {
+            currentMode = mode;
             switch (mode)
             {
                 case CameraFrameMode.Head:
@@ -85,9 +124,9 @@ namespace SyntyGame.Character
 
                 case CameraFrameMode.FullBody:
                 default:
-                    targetHeight = 0.96f;
-                    targetDistance = 2.85f;
-                    targetPitch = 6f;
+                    targetHeight = fullBodyHeight;
+                    targetDistance = fullBodyDistance;
+                    targetPitch = 2f;
                     targetOffsetX = fullBodyScreenOffsetX;
                     targetYaw = 180f;
                     break;
@@ -134,8 +173,8 @@ namespace SyntyGame.Character
                 {
                     targetDistance = Mathf.Clamp(targetDistance - scroll * zoomSensitivity, minDistance, maxDistance);
                     // Smoothly lift focus toward the head as the user zooms in close.
-                    float zoomT = Mathf.InverseLerp(2.85f, 1.15f, targetDistance);
-                    targetHeight = Mathf.Lerp(0.96f, 1.56f, zoomT);
+                    float zoomT = Mathf.InverseLerp(fullBodyDistance, 1.15f, targetDistance);
+                    targetHeight = Mathf.Lerp(fullBodyHeight, 1.56f, zoomT);
                     targetOffsetX = Mathf.Lerp(fullBodyScreenOffsetX, headScreenOffsetX, zoomT);
                 }
             }

@@ -280,7 +280,18 @@ namespace SyntyGame.Character
 
         void RebuildCharacter()
         {
-            if (stageDriver != null) stageDriver.ApplyAppearance(appearance);
+            if (stageDriver == null) return;
+            stageDriver.ApplyAppearance(appearance);
+            var model = stageDriver.CurrentModel;
+            if (turntableCamera == null || model == null) return;
+            bool any = false;
+            var bounds = default(Bounds);
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                if (!any) { bounds = r.bounds; any = true; }
+                else bounds.Encapsulate(r.bounds);
+            }
+            if (any) turntableCamera.FitToBounds(bounds);
         }
 
         void RefreshColors()
