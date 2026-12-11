@@ -87,6 +87,29 @@ MonoBehaviour:
   - {fileID: 2100000, guid: cb3e8bc1d85c7f04dafa457c27f34ce2, type: 2}
   - {fileID: 2100000, guid: 1a832f41054861b428f328f5362b636f, type: 2}
   - {fileID: 2100000, guid: 7f78f6690b4971247836df99a22ede8d, type: 2}
+  interiorPaintPalettes:
+  - {fileID: 2100000, guid: 28646867ddcf90a4989276acd313ea43, type: 2}
+  - {fileID: 2100000, guid: 465b43787f0dc5a4f8692f074f54c897, type: 2}
+  - {fileID: 2100000, guid: 0f9f0db6b5e12a54f950b8713ce48093, type: 2}
+  - {fileID: 2100000, guid: cb3e8bc1d85c7f04dafa457c27f34ce2, type: 2}
+  - {fileID: 2100000, guid: 8f568d2330fd6a44b9007af8d0d0331e, type: 2}
+  - {fileID: 2100000, guid: 1edf9ce093a565b4f83317e55e5486a2, type: 2}
+  - {fileID: 2100000, guid: a4e402d0af1617e4cacc1682d13b4411, type: 2}
+  - {fileID: 2100000, guid: 7f78f6690b4971247836df99a22ede8d, type: 2}
+  interiorWallpaperPalettes:
+  - {fileID: 2100000, guid: 230d895dd326c434181a6fdbf627e27b, type: 2}
+  - {fileID: 2100000, guid: 7ca1728bfed8e2d46a8b3b5e656dea14, type: 2}
+  - {fileID: 2100000, guid: 84473fc4f6aaa584fb4bddae2e30be7d, type: 2}
+  - {fileID: 2100000, guid: 0f3c535eea2a5db44b2adaaa95f10fe4, type: 2}
+  - {fileID: 2100000, guid: c1b9e66b687c7594093200bf2fcfc830, type: 2}
+  kitchenWallTiles:
+  - {fileID: 2100000, guid: 8eae50271b00fdf488e2d5cc5010b62c, type: 2}
+  - {fileID: 2100000, guid: 8581fcaa0988b794ebf0df3d4c46e347, type: 2}
+  bathroomWallTiles:
+  - {fileID: 2100000, guid: 19e929721fe27bd468ae4badf11f998b, type: 2}
+  - {fileID: 2100000, guid: 48da34570f846e442b1abf8272c14766, type: 2}
+  garageWallMaterial: {fileID: 2100000, guid: 5ce2a2925fe76f84e82489e3afe27780, type: 2}
+  interiorTrimMaterial: {fileID: 2100000, guid: 28646867ddcf90a4989276acd313ea43, type: 2}
   bathroomFloor: {fileID: 2100000, guid: a4e402d0af1617e4cacc1682d13b4411, type: 2}
   kitchenFloor: {fileID: 2100000, guid: 87afcd97595cd02479bfcfd00d66fda9, type: 2}
   woodFloor: {fileID: 2100000, guid: 99a920f806df8754fab4e0187c9699c5, type: 2}

@@ -85,7 +85,8 @@ namespace SyntyGame.StormTools
             Directory.CreateDirectory(outFolder);
 
             int skipped = MarkSkips(root);
-            Debug.Log($"[StormIngest] Marked {skipped} interactive/moving objects to stay as normal objects.");
+            int customMat = MarkMaterialVariants(root);
+            Debug.Log($"[StormIngest] Marked {skipped} interactive/moving objects SKIP and {customMat} material-swapped pieces INGEST_AS_CUSTOM.");
 
             int before = root.GetComponentsInChildren<Renderer>().Length;
             RunSync(DoIngest(root, outFolder, regionName, featuresetName, tileSize));
@@ -144,6 +145,11 @@ namespace SyntyGame.StormTools
                 if (c is MonoBehaviour mb && !(c is StormIngestionOverride) && mb.GetType().Namespace?.StartsWith("SyntyGame") == true
                     && !(c is NeighborhoodBuilder) && !(c is ModularHouse)) // containers: their pieces are still checked one by one
                     return true; // any of our behaviours: be safe, keep it a normal object
+                // Any piece whose prefab collider was deliberately disabled and swapped for cut-out jambs/lintel/sill
+                // or a stair ramp (ExteriorWall_*Door*, ExteriorWall_*Window*, Interior_Stairs*) must stay out of STORM,
+                // otherwise STORM's runtime collider pool respawns the unmodified prefab's solid BoxCollider across
+                // doorways and windows the moment Play Mode starts!
+                if (c is Collider col && !col.enabled) return true;
             }
             return false;
         }
@@ -170,6 +176,74 @@ namespace SyntyGame.StormTools
                 var prefabRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(t.gameObject);
                 if (prefabRoot != null && prefabRoot != root && prefabRoot.transform.IsChildOf(root.transform))
                     Skip(prefabRoot);
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Any prefab instance whose Renderer material was swapped away from its source prefab (e.g. house exterior
+        /// siding palettes, roof palettes, kitchen/bath/wood floors) gets INGEST_AS_CUSTOM keyed by
+        /// "{PrefabName}__{MaterialName}". That way STORM creates/reuses one GPU-instanced feature per (mesh, palette)
+        /// instead of overwriting every house back to the prefab's default PolygonTown_01_A!
+        /// </summary>
+        static int MarkMaterialVariants(GameObject root)
+        {
+            int n = 0;
+            var visited = new HashSet<GameObject>();
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || UnderSkip(r.transform)) continue;
+                var prefabRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(r.gameObject);
+                if (prefabRoot == null || prefabRoot == root || !prefabRoot.transform.IsChildOf(root.transform)) continue;
+                if (UnderSkip(prefabRoot.transform) || !visited.Add(prefabRoot)) continue;
+
+                var src = PrefabUtility.GetCorrespondingObjectFromSource(prefabRoot);
+                if (src == null) continue;
+
+                var instRenderers = prefabRoot.GetComponentsInChildren<Renderer>(true);
+                var srcRenderers = src.GetComponentsInChildren<Renderer>(true);
+                bool anySwapped = false;
+                var matNames = new List<string>();
+                int count = Mathf.Min(instRenderers.Length, srcRenderers.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    var im = instRenderers[i].sharedMaterials;
+                    var sm = srcRenderers[i].sharedMaterials;
+                    if (im.Length != sm.Length) anySwapped = true;
+                    for (int j = 0; j < im.Length; j++)
+                    {
+                        if (im[j] != null) matNames.Add(im[j].name);
+                        if (im[j] != null && (j >= sm.Length || im[j] != sm[j])) anySwapped = true;
+                    }
+                }
+                var instMf = prefabRoot.GetComponent<MeshFilter>();
+                var srcMf = src.GetComponent<MeshFilter>();
+                bool meshSwapped = instMf != null && srcMf != null && instMf.sharedMesh != null && instMf.sharedMesh != srcMf.sharedMesh;
+                if (meshSwapped) anySwapped = true;
+
+                if (!anySwapped)
+                {
+                    // Normalize edge-suffixed names like "..._(0,0).South" to the prefab name so STORM tile layers
+                    // never collide across houses or fragment into one layer per grid cell.
+                    if (prefabRoot.name != src.name) prefabRoot.name = src.name;
+                    continue;
+                }
+
+                // Deduplicate identical consecutive slot names (e.g. [02_C, 02_C] -> "02_C", [02_C, 01_A] -> "02_C__01_A").
+                var distinct = new List<string>();
+                foreach (var mn in matNames)
+                    if (distinct.Count == 0 || distinct[distinct.Count - 1] != mn) distinct.Add(mn);
+                string baseId = meshSwapped ? instMf.sharedMesh.name : src.name;
+                string key = $"{baseId}__{string.Join("__", distinct)}";
+
+                var o = prefabRoot.GetComponent<StormIngestionOverride>();
+                if (o == null) o = prefabRoot.AddComponent<StormIngestionOverride>();
+                o.IngestionMode = StormIngestionMode.INGEST_AS_CUSTOM;
+                o.IngestionCustomID = key;
+                // STORM keys tile layers by GameObject.name; renaming to the palette-qualified key prevents different
+                // houses sharing an edge name like "_(0,0).South" from overwriting each other's wall colors in the tile!
+                prefabRoot.name = key;
+                n++;
             }
             return n;
         }

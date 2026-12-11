@@ -363,6 +363,38 @@ namespace SyntyGame.Editor.Procgen
                     changed = true;
                 }
             }
+            if (BadPalette(kit.interiorPaintPalettes))
+            {
+                var paints = Materials("PolygonTown_01_A", "PolygonTown_02_A", "PolygonTown_02_B", "PolygonTown_02_C",
+                                       "PolygonTown_03_A", "PolygonTown_04_A", "PolygonTown_04_B", "PolygonTown_04_C");
+                if (paints.Length > 0)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.interiorPaintPalettes = paints;
+                    changed = true;
+                }
+            }
+            if (kit.interiorTrimMaterial == null || AssetDatabase.GetAssetPath(kit.interiorTrimMaterial).StartsWith("Assets/Storm User Data/"))
+            {
+                var trim = FindMaterial("PolygonTown_01_A");
+                if (trim != null)
+                {
+                    if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                    kit.interiorTrimMaterial = trim;
+                    changed = true;
+                }
+            }
+            if (BadPalette(kit.interiorWallpaperPalettes) || BadPalette(kit.kitchenWallTiles) ||
+                BadPalette(kit.bathroomWallTiles) || kit.garageWallMaterial == null)
+            {
+                var bundle = InteriorWallMaterials.EnsureAll();
+                if (!changed) Undo.RecordObject(kit, "Fill new Modular House Kit pieces");
+                if (BadPalette(kit.interiorWallpaperPalettes)) kit.interiorWallpaperPalettes = bundle.wallpapers;
+                if (BadPalette(kit.kitchenWallTiles)) kit.kitchenWallTiles = bundle.kitchenTiles;
+                if (BadPalette(kit.bathroomWallTiles)) kit.bathroomWallTiles = bundle.bathroomTiles;
+                if (kit.garageWallMaterial == null) kit.garageWallMaterial = bundle.garageDrywall;
+                changed = true;
+            }
             if (!changed) return;
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
