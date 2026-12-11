@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using SyntyGame.Character;
 using SyntyGame.Player;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -35,6 +36,9 @@ namespace SyntyGame.Editor.Setup
         public const string ClipFolder = LocalRoot + "/Animations";
         const string CharacterFolder = LocalRoot + "/Character";
         const string ControllerPath = CharacterFolder + "/Survivor.controller";
+        const string MascControllerPath = LocalRoot + "/Resources/Survivor_Masc.controller";
+        const string FemnControllerPath = LocalRoot + "/Resources/Survivor_Femn.controller";
+        const string AnimProfilesPath = LocalRoot + "/Resources/" + SurvivorAnimProfileSet.ResourceName + ".asset";
         const string PrefabPath = LocalRoot + "/Resources/" + PlayerSpawner.SurvivorResource + ".prefab";
         const string SurvivorPackage = "SIDEKICK_Apocalypse_Survivors_Unity_2021_3_v1_0_4.unitypackage";
         const string SurvivorFolder = "Assets/Synty/SidekickCharacters/Characters/ApocalypseSurvivors";
@@ -174,28 +178,57 @@ namespace SyntyGame.Editor.Setup
                 return;
             }
 
-            // 2. Clips (use the Sidekick survivor's real Avatar so locomotion feet never deform from an animated rest pose)
+            // 2. Clips for BOTH Masculine & Feminine locomotion sets so Body Type A/B swaps controllers cleanly at runtime.
             var survivorAnim = survivorPrefab.GetComponentInChildren<Animator>();
             SurvivorClipImporter.SidekickAvatar = survivorAnim != null ? survivorAnim.avatar : null;
-            var clipPaths = CopyClips(o);
+            var mascClips = CopyClips(o, feminine: false);
+            var femnClips = CopyClips(o, feminine: true);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            ReimportAllClips(clipPaths);
+            ReimportAllClips(mascClips);
+            ReimportAllClips(femnClips);
 
-            // 3. Animator controller
-            var controller = BuildController(o, clipPaths, out float climbLength);
+            // 3. Dual Animator controllers (Resources/Survivor_Masc & Resources/Survivor_Femn) + legacy Survivor.controller
+            var mascController = BuildController(mascClips, MascControllerPath, out float mascClimbLen);
+            var femnController = BuildController(femnClips, FemnControllerPath, out float femnClimbLen);
+            var activeClips = o.feminine ? femnClips : mascClips;
+            var defaultController = BuildController(activeClips, ControllerPath, out float defaultClimbLen);
 
-            // 4. Prefab
-            var jumps = new[]
+            // 4. Measure jump & traversal timings for both sets and persist SurvivorAnimProfiles.asset
+            var mascJumps = new[]
             {
-                MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpIdle), true),
-                MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpRun), false),
-                MeasureJump(survivorPrefab, LoadClip(clipPaths.jumpSprint), false),
+                MeasureJump(survivorPrefab, LoadClip(mascClips.jumpIdle), true),
+                MeasureJump(survivorPrefab, LoadClip(mascClips.jumpRun), false),
+                MeasureJump(survivorPrefab, LoadClip(mascClips.jumpSprint), false),
             };
-            var trav = MeasureTraversal(survivorPrefab, clipPaths);
-            BuildPrefab(survivorPrefab, controller, climbLength, jumps, trav);
+            var femnJumps = new[]
+            {
+                MeasureJump(survivorPrefab, LoadClip(femnClips.jumpIdle), true),
+                MeasureJump(survivorPrefab, LoadClip(femnClips.jumpRun), false),
+                MeasureJump(survivorPrefab, LoadClip(femnClips.jumpSprint), false),
+            };
+            var mascTrav = MeasureTraversal(survivorPrefab, mascClips);
+            var femnTrav = MeasureTraversal(survivorPrefab, femnClips);
+            SaveAnimProfiles(mascClimbLen, mascJumps, mascTrav, femnClimbLen, femnJumps, femnTrav);
+
+            var activeJumps = o.feminine ? femnJumps : mascJumps;
+            var activeTrav = o.feminine ? femnTrav : mascTrav;
+            BuildPrefab(survivorPrefab, o.feminine ? femnController : mascController, defaultClimbLen, activeJumps, activeTrav);
 
             // 5. Pose & diagnostic checks
-            CapturePoses(clipPaths, trav);
+            CapturePoses(activeClips, activeTrav);
+        }
+
+        static void SaveAnimProfiles(
+            float mascClimb, JumpProfile[] mascJumps, TraversalTuning mascTrav,
+            float femnClimb, JumpProfile[] femnJumps, TraversalTuning femnTrav)
+        {
+            AssetDatabase.DeleteAsset(AnimProfilesPath);
+            var asset = ScriptableObject.CreateInstance<SurvivorAnimProfileSet>();
+            asset.masculine = new BodyLocomotionTiming { climbClipLength = mascClimb, jumpProfiles = mascJumps, traversal = mascTrav };
+            asset.feminine = new BodyLocomotionTiming { climbClipLength = femnClimb, jumpProfiles = femnJumps, traversal = femnTrav };
+            AssetDatabase.CreateAsset(asset, AnimProfilesPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Survivor] Saved dual locomotion profiles: {AnimProfilesPath}");
         }
 
         static void ReimportAllClips(ClipSet set)
@@ -217,12 +250,12 @@ namespace SyntyGame.Editor.Setup
             public readonly Dictionary<string, string> walk = new Dictionary<string, string>(), run = new Dictionary<string, string>(), crouch = new Dictionary<string, string>();
         }
 
-        static ClipSet CopyClips(Options o)
+        static ClipSet CopyClips(Options o, bool feminine)
         {
             string zipPath = Path.Combine(o.syntyGame, LocomotionZip);
             if (!File.Exists(zipPath)) throw new FileNotFoundException("Synty Base Locomotion source zip not found", zipPath);
-            string sx = o.Suffix;
-            string src = $"SourceFiles/Animations/Sidekick/{(o.feminine ? "Feminine" : "Masculine")}/";
+            string sx = feminine ? "Femn" : "Masc";
+            string src = $"SourceFiles/Animations/Sidekick/{(feminine ? "Feminine" : "Masculine")}/";
             string dst = $"{ClipFolder}/BaseLocomotion/{sx}";
             EnsureFolder(dst);
 
@@ -305,10 +338,10 @@ namespace SyntyGame.Editor.Setup
 
         // ------------------------------------------------------------------ 3. Controller
 
-        static AnimatorController BuildController(Options o, ClipSet set, out float climbLength)
+        static AnimatorController BuildController(ClipSet set, string outputPath, out float climbLength)
         {
-            AssetDatabase.DeleteAsset(ControllerPath);
-            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            AssetDatabase.DeleteAsset(outputPath);
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(outputPath);
             ctrl.AddParameter("MoveX", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("MoveZ", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Crouched", AnimatorControllerParameterType.Bool);
@@ -506,7 +539,7 @@ namespace SyntyGame.Editor.Setup
 
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Survivor] Controller: {ControllerPath} (climb clip {climbLength:F2}s)");
+            Debug.Log($"[Survivor] Controller: {outputPath} (climb clip {climbLength:F2}s)");
             return ctrl;
         }
 
@@ -698,6 +731,7 @@ namespace SyntyGame.Editor.Setup
                 root.AddComponent<CharacterController>();
                 root.AddComponent<CharacterMotor>().traversal = trav;
                 root.AddComponent<PlayerController>();
+                root.AddComponent<SurvivorAppearanceDriver>().fallbackController = controller;
                 var model = (GameObject)PrefabUtility.InstantiatePrefab(survivorPrefab, root.transform);
                 model.transform.localPosition = Vector3.zero;
                 model.transform.localRotation = Quaternion.identity;

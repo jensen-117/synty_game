@@ -66,6 +66,7 @@ namespace SyntyGame.Player
             senseTarget.visibility = (motor.Crouched ? 0.5f : 1f) * moving;
             if (Input.GetKeyDown(KeyCode.F1)) { SwapToDebugCamera(); return; }
             if (Input.GetKeyDown(KeyCode.F2)) { interaction.Clear(); SyntyGame.Zombies.ZombiePlay.Toggle(this); return; }
+            if (Input.GetKeyDown(KeyCode.F3) && SyntyGame.Character.CharacterCreatorController.Open()) return;
             if (Input.GetMouseButtonDown(0)) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (Input.GetKeyDown(KeyCode.Escape)) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
             bool locked = Cursor.lockState == CursorLockMode.Locked;
@@ -136,8 +137,8 @@ namespace SyntyGame.Player
         {
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            GUI.Label(new Rect(10, 10, 1000, 22), locked
-                ? "WASD move, V walk/run, Shift sprint, C crouch, Space jump/climb, RMB aim, Q shoulder, E use, F1 debug camera, F2 play as zombie, Esc release mouse"
+            GUI.Label(new Rect(10, 10, 1100, 22), locked
+                ? "WASD move, V walk/run, Shift sprint, C crouch, Space jump/climb, RMB aim, Q shoulder, E use, F1 debug cam, F2 zombie, F3 character creator, Esc release mouse"
                 : "Click to play");
             if (!locked) return;
             GUI.Label(new Rect(10, 30, 400, 22), $"Planks: {motor.planks}   {(walkByDefault ? "Walk" : "Run")} mode   {motor.Gait}{(motor.Aiming ? "  AIM" : "")}");

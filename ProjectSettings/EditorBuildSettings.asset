@@ -4,5 +4,11 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Project/Scenes/CharacterCreator.unity
+    guid: 12bbd8867c23ea74d8592359de00d41d
+  - enabled: 1
+    path: Assets/_Project/Scenes/Neighborhood_M1.unity
+    guid: 1d8f2c20ad7a0d146889f882e9db3d14
   m_configObjects: {}
