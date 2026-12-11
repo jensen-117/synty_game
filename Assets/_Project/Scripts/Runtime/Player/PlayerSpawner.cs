@@ -18,22 +18,33 @@ namespace SyntyGame.Player
         {
             if (Object.FindFirstObjectByType<DebugWalkCamera>() != null) return;
             if (Object.FindFirstObjectByType<PlayerController>() != null) return;
-            var builder = Object.FindFirstObjectByType<NeighborhoodBuilder>();
-            if (builder == null) return;
 
-            // Start on the main street near its south end, looking north.
-            var spawn = builder.transform.position + new Vector3(0, 0.5f, 0);
-            var layout = builder.layoutAsset != null ? builder.layoutAsset.layout : null;
-            if (layout != null && layout.roads != null)
+            Vector3 spawn;
+            Quaternion facing;
+            var builder = Object.FindFirstObjectByType<NeighborhoodBuilder>();
+            if (builder != null)
             {
-                foreach (var r in layout.roads)
+                // Start on the main street near its south end, looking north.
+                spawn = builder.transform.position + new Vector3(0, 0.5f, 0);
+                var layout = builder.layoutAsset != null ? builder.layoutAsset.layout : null;
+                if (layout != null && layout.roads != null)
                 {
-                    if (r.kind != RoadKind.Main) continue;
-                    spawn = builder.transform.TransformPoint(new Vector3(r.rect.Center.x, 0.5f, r.rect.zMin + 15f));
-                    break;
+                    foreach (var r in layout.roads)
+                    {
+                        if (r.kind != RoadKind.Main) continue;
+                        spawn = builder.transform.TransformPoint(new Vector3(r.rect.Center.x, 0.5f, r.rect.zMin + 15f));
+                        break;
+                    }
                 }
+                facing = Quaternion.LookRotation(builder.transform.forward);
             }
-            var facing = Quaternion.LookRotation(builder.transform.forward);
+            else
+            {
+                var zone = Object.FindFirstObjectByType<PlayableTownZone>();
+                if (zone == null) return;
+                spawn = zone.SpawnPosition;
+                facing = zone.SpawnRotation;
+            }
 
             var prefab = Resources.Load<GameObject>(SurvivorResource);
             if (prefab == null)
