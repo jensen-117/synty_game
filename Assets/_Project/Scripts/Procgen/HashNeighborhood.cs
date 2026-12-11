@@ -382,12 +382,14 @@ namespace SyntyGame.Procgen
         static void AddStripX(NeighborhoodLayout layout, HashSettings s, float x0, float x1, float z0, float z1, Facing roadSide)
         {
             float t = s.sidewalkTileSize;
+            if (t <= 0.01f) return;
             for (float x = x0; x + t <= x1 + 0.001f; x += t) AddTile(layout, new Rect2(x, z0, x + t, z1), roadSide);
         }
 
         static void AddStripZ(NeighborhoodLayout layout, HashSettings s, float x0, float x1, float z0, float z1, Facing roadSide)
         {
             float t = s.sidewalkTileSize;
+            if (t <= 0.01f) return;
             for (float z = z0; z + t <= z1 + 0.001f; z += t) AddTile(layout, new Rect2(x0, z, x1, z + t), roadSide);
         }
 
