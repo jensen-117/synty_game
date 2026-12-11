@@ -18,6 +18,7 @@ namespace SyntyGame.Zombies
     {
         public ZombieRoster roster;
         public NeighborhoodBuilder neighborhood;
+        public PlayableTownZone townZone;
         public CrowdSettings settings = new CrowdSettings { count = 120 };
         [Tooltip("Chance per square metre of a road compared with a yard.")]
         public float roadWeight = 3f, yardWeight = 1f;
@@ -42,7 +43,8 @@ namespace SyntyGame.Zombies
         {
             if (FindFirstObjectByType<ZombieCrowd>() != null) return;
             var builder = FindFirstObjectByType<NeighborhoodBuilder>();
-            if (builder == null) return;
+            var zone = builder == null ? FindFirstObjectByType<PlayableTownZone>() : null;
+            if (builder == null && zone == null) return;
             var roster = ZombieRoster.Load();
             if (roster == null || roster.variants.Count == 0)
             {
@@ -52,7 +54,14 @@ namespace SyntyGame.Zombies
             var crowd = new GameObject(RootName).AddComponent<ZombieCrowd>();
             crowd.roster = roster;
             crowd.neighborhood = builder;
-            if (builder.layoutAsset != null && builder.layoutAsset.HasLayout) crowd.settings.seed = builder.layoutAsset.layout.seed;
+            crowd.townZone = zone;
+            if (builder != null && builder.layoutAsset != null && builder.layoutAsset.HasLayout)
+                crowd.settings.seed = builder.layoutAsset.layout.seed;
+            else if (zone != null)
+            {
+                crowd.settings.seed = zone.seed;
+                crowd.settings.count = zone.zombieCount;
+            }
         }
 
         ZombieAnimSet anims;
@@ -102,9 +111,18 @@ namespace SyntyGame.Zombies
             var result = new List<Placement>();
             if (roster == null) roster = ZombieRoster.Load();
             if (neighborhood == null) neighborhood = FindFirstObjectByType<NeighborhoodBuilder>();
-            if (roster == null || roster.variants.Count == 0 || neighborhood == null || neighborhood.layoutAsset == null || !neighborhood.layoutAsset.HasLayout)
+            if (townZone == null) townZone = FindFirstObjectByType<PlayableTownZone>();
+
+            if (roster == null || roster.variants.Count == 0)
             {
-                Debug.LogWarning("[Zombies] Need a roster and a built neighbourhood to place a crowd.");
+                Debug.LogWarning("[Zombies] Need a zombie roster to place a crowd.");
+                return result;
+            }
+
+            if (neighborhood == null || neighborhood.layoutAsset == null || !neighborhood.layoutAsset.HasLayout)
+            {
+                if (townZone != null) return PlanInTownZone(townZone, out skipped);
+                Debug.LogWarning("[Zombies] Need a built neighbourhood or PlayableTownZone to place a crowd.");
                 return result;
             }
 
@@ -137,6 +155,52 @@ namespace SyntyGame.Zombies
                     variant = v,
                     position = world,
                     rotation = t.rotation * Quaternion.Euler(0f, m.yaw, 0f),
+                    scale = m.scale,
+                    animOffset = m.animOffset,
+                    cluster = m.cluster,
+                });
+            }
+            return result;
+        }
+
+        List<Placement> PlanInTownZone(PlayableTownZone zone, out int skipped)
+        {
+            skipped = 0;
+            var result = new List<Placement>();
+            var c = zone.transform.position;
+            float hx = zone.zoneSize.x * 0.5f, hz = zone.zoneSize.y * 0.5f;
+            var areas = new List<CrowdPlanner.Area> { new CrowdPlanner.Area(new Rect2(c.x - hx, c.z - hz, c.x + hx, c.z + hz), 1f) };
+            var blocked = new List<Rect2>(zone.buildingFootprints.Count);
+            foreach (var b in zone.buildingFootprints)
+                blocked.Add(new Rect2(b.min.x - 0.8f, b.min.z - 0.8f, b.max.x + 0.8f, b.max.z + 0.8f));
+
+            Physics.SyncTransforms();
+            var terrain = Terrain.activeTerrain;
+            var spawnPt = zone.SpawnPosition;
+            foreach (var m in CrowdPlanner.Plan(settings, areas, blocked, roster.Weights()))
+            {
+                var v = roster.variants[Mathf.Clamp(m.variant, 0, roster.variants.Count - 1)];
+                if (v.prefab == null) { skipped++; continue; }
+                var world = new Vector3(m.position.x, c.y, m.position.z);
+                // Keep immediate spawn bubble clear so the player doesn't start inside a bite.
+                if (new Vector2(world.x - spawnPt.x, world.z - spawnPt.z).magnitude < 12f) { skipped++; continue; }
+
+                float groundRef = terrain != null ? terrain.SampleHeight(world) + terrain.transform.position.y : c.y;
+                if (GroundBelow(new Vector3(world.x, groundRef + 30f, world.z), out var hit))
+                {
+                    if (hit.point.y - groundRef > 1.2f) { skipped++; continue; } // roof, tree, car
+                    world.y = hit.point.y;
+                }
+                else
+                {
+                    world.y = groundRef;
+                }
+
+                result.Add(new Placement
+                {
+                    variant = v,
+                    position = world,
+                    rotation = Quaternion.Euler(0f, m.yaw, 0f),
                     scale = m.scale,
                     animOffset = m.animOffset,
                     cluster = m.cluster,
