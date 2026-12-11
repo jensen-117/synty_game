@@ -1,0 +1,16 @@
+name: house_7
+# Expanded (~+36% floor area) modern wide ranch with 3x3 garage, recessed central entry, and spacious rooms.
+grid:
+  GGGUKKKKFCCEE
+  GGGUKKKKFCCEE
+  GGGUKKKKFCCEE
+  ...LLLLL.BBMM
+  ...LLLLL.BBMM
+rooms: G=Garage U=Utility K=Kitchen F=Hall C=Bedroom E=Bedroom L=Living B=Bathroom M=Bedroom
+doors: F-K F-C K-U U-G K-L C-E C-B E-M B-M
+front: F
+back: K
+porch: F
+garagedoor: G
+roof: hip 0 0 13 3
+nowindows: U

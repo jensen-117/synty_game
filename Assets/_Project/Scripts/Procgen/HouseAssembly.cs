@@ -288,15 +288,20 @@ namespace SyntyGame.Procgen
         static void SectionRoofs(FloorPlan plan, Dims dims, float X0, float Z0, float fh, float up, List<Piece> pieces, AddFn Add)
         {
             float y = fh + up;
+            bool hasFlat = false;
+            foreach (var r in plan.roofs) if (r.kind == RoofKind.Flat) { hasFlat = true; break; }
+            // When a hip roof adjoins a flat-roofed wing, lift the hip section 8 cm so its overhanging rain gutters
+            // never poke down through the adjacent room's coffered ceiling tiles.
+            float hipY = hasFlat ? y + 0.08f : y;
             foreach (var s in plan.roofs)
             {
                 if (s.kind == RoofKind.Hip)
                 {
                     // Corners: yaw from which quadrant of the vertex is roofed (same mapping as the outline corners).
-                    Add(PieceKind.RoofHip, X0 + s.x1 * Cell, y, Z0 + s.z1 * Cell, 0f);   // roofed to the SW
-                    Add(PieceKind.RoofHip, X0 + s.x1 * Cell, y, Z0 + s.z0 * Cell, 90f);  // NW
-                    Add(PieceKind.RoofHip, X0 + s.x0 * Cell, y, Z0 + s.z0 * Cell, 180f); // NE
-                    Add(PieceKind.RoofHip, X0 + s.x0 * Cell, y, Z0 + s.z1 * Cell, 270f); // SE
+                    Add(PieceKind.RoofHip, X0 + s.x1 * Cell, hipY, Z0 + s.z1 * Cell, 0f);   // roofed to the SW
+                    Add(PieceKind.RoofHip, X0 + s.x1 * Cell, hipY, Z0 + s.z0 * Cell, 90f);  // NW
+                    Add(PieceKind.RoofHip, X0 + s.x0 * Cell, hipY, Z0 + s.z0 * Cell, 180f); // NE
+                    Add(PieceKind.RoofHip, X0 + s.x0 * Cell, hipY, Z0 + s.z1 * Cell, 270f); // SE
                     for (int x = s.x0 + 1; x < s.x1 - 1; x++)
                     {
                         Gutter(new CellEdge(x, s.z1 - 1, Side.North));
@@ -307,7 +312,7 @@ namespace SyntyGame.Procgen
                         Gutter(new CellEdge(s.x1 - 1, z, Side.East));
                         Gutter(new CellEdge(s.x0, z, Side.West));
                     }
-                    float ry = y + dims.ridgeHeight;
+                    float ry = hipY + dims.ridgeHeight;
                     if (s.z1 - s.z0 == 3)
                     {
                         float rz0 = Z0 + (s.z0 + 1) * Cell, rz1 = rz0 + Cell;
@@ -366,8 +371,8 @@ namespace SyntyGame.Procgen
 
             void Gutter(CellEdge e)
             {
-                OutsideFrame(e, X0, Z0, y, out float px, out float pz, out float yaw);
-                Add(PieceKind.RoofGutter, px, y, pz, yaw);
+                OutsideFrame(e, X0, Z0, hipY, out float px, out float pz, out float yaw);
+                Add(PieceKind.RoofGutter, px, hipY, pz, yaw);
             }
         }
 

@@ -1,0 +1,19 @@
+name: house_2
+# Expanded (~+49% floor area) modern suburban ranch with 3x3 garage, spacious bedrooms, and open great room.
+grid:
+  LLLLMMM
+  LLLLMMM
+  LLLLMMM
+  KKKKHAA
+  KKKKHAA
+  GGGUHBB
+  GGGUHCC
+  GGG.HCC
+rooms: L=Living M=Bedroom K=Kitchen A=Bathroom U=Utility H=Hall B=Bathroom C=Bedroom G=Garage
+doors: H-K H-A H-B H-C H-U U-G U-K K-L L-M M-A
+front: H
+back: L
+porch: H
+garagedoor: G
+roof: hip 0 0 7 3
+nowindows: U

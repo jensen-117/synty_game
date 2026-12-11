@@ -175,6 +175,12 @@ namespace SyntyGame.World
         [Tooltip("Hit points, board slots and hold times for every window.")]
         public SyntyGame.Buildings.WindowTuningData windowTuning = new SyntyGame.Buildings.WindowTuningData();
 
+        [Header("Interior furniture & loot")]
+        [Tooltip("Furnish rooms automatically via RoomFurnisher when furnitureKit is assigned.")]
+        public bool furnishRooms = true;
+        [Tooltip("Maps FurnitureKind slots & ItemManifest world prefabs to imported POLYGON Town / Generic prefabs.")]
+        public HouseFurnitureKit furnitureKit;
+
         [Header("Measured piece offsets")]
         [Tooltip("Front door opening centre, measured from the wall pivot along -X (opening is x -1.91..-0.63).")]
         public float doorOpeningCentre = 1.27f;
@@ -191,7 +197,8 @@ namespace SyntyGame.World
                                           interiorWallpaperPalettes == null || interiorWallpaperPalettes.Length == 0 ||
                                           kitchenWallTiles == null || kitchenWallTiles.Length == 0 ||
                                           bathroomWallTiles == null || bathroomWallTiles.Length == 0 ||
-                                          garageWallMaterial == null;
+                                          garageWallMaterial == null ||
+                                          furnitureKit == null || !furnitureKit.IsPopulated;
 
         public bool HasUpperFloorPieces => stairs != null && upperCorner != null && upperWalls != null && System.Array.Exists(upperWalls, g => g != null);
 

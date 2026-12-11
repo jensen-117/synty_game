@@ -1,0 +1,18 @@
+name: house_9
+# Expanded (~+42% floor area) Southern farmhouse estate with 3x3 main rooms and 3x4 protruding garage.
+grid:
+  MMMLLLKKKUU
+  MMMLLLKKKPB
+  MMMLLLKKKPB
+  AAFFFEEEGGG
+  AAFFFEEEGGG
+  .....EEEGGG
+  ........GGG
+rooms: M=Bedroom L=Living K=Kitchen U=Utility P=Pantry B=Bathroom A=Bathroom F=Hall E=Bedroom G=Garage
+doors: F-L F-M F-E F-A L-K K-P P-U P-B E-G K-E
+front: F
+back: L
+porch: F
+garagedoor: G
+roof: hip 0 0 11 3
+nowindows: P
