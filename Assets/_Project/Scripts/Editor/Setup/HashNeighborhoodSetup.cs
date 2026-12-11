@@ -92,12 +92,12 @@ namespace SyntyGame.Editor.Setup
         [MenuItem("SyntyGame/Neighborhood/Capture #| Screenshots")]
         public static void CaptureMenu() => Capture(UnityEngine.Object.FindFirstObjectByType<NeighborhoodBuilder>());
 
-        static void Capture(NeighborhoodBuilder builder)
+        public static void Capture(NeighborhoodBuilder builder, string folder = "hash")
         {
             if (builder == null || builder.layoutAsset == null || !builder.layoutAsset.HasLayout) return;
             var l = builder.layoutAsset.layout;
-            Directory.CreateDirectory(Out);
-            string F(string s) => Path.Combine("hash", s);
+            Directory.CreateDirectory(Path.Combine(ProjectSetup.ScreenshotFolder, folder));
+            string F(string s) => Path.Combine(folder, s);
             var b = l.bounds;
             var c = new Vector3(b.Center.x, 0f, b.Center.z);
             // 1600 x 1200 frame: fit the taller of the two extents (plus margin).
@@ -145,7 +145,7 @@ namespace SyntyGame.Editor.Setup
                 string name = r.kind == RoadKind.Main ? "street_main.png" : $"street_{r.streetIndex}.png";
                 ProjectSetup.Shot(F(name), pos, Quaternion.LookRotation(dir), false, 0);
             }
-            Debug.Log($"[Hash] Screenshots in {Path.GetFullPath(Out)}");
+            Debug.Log($"[Hash] Screenshots in {Path.GetFullPath(Path.Combine(ProjectSetup.ScreenshotFolder, folder))}");
         }
 
         static void WriteSummary(NeighborhoodLayout l)

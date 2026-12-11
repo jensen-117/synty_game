@@ -38,6 +38,8 @@ namespace SyntyGame.StormTools
         const string RootName = NeighborhoodSceneBuilder.RootName;
         const int TileSize = 100;
 
+        public const string HashSourceScene = "Assets/_Project/Scenes/Neighborhood_Hash.unity";
+
         public static void BatchIngest()
         {
             try
@@ -48,31 +50,58 @@ namespace SyntyGame.StormTools
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
 
+        /// <summary>The #| neighbourhood: build (with dressing) if needed, then ingest a copy. -executeMethod entry point.</summary>
+        public static void BatchIngestHash()
+        {
+            try
+            {
+                IngestHash();
+                EditorApplication.Exit(0);
+            }
+            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
         [MenuItem("SyntyGame/Storm/Ingest Neighborhood Copy")]
-        public static void Ingest()
+        public static void Ingest() => IngestScene(SourceScene, StormScene, BaseScene, "Neighborhood_Region", "Neighborhood_Featureset");
+
+        /// <summary>
+        /// Ingests a copy of the dressed #| scene into Assets/_Local/Storm/Neighborhood_Hash_Storm.unity (plus a plain
+        /// _Base copy to compare against) and saves the same screenshots from the STORM copy to Screenshots/hash_storm.
+        /// </summary>
+        [MenuItem("SyntyGame/Storm/Ingest #| Neighborhood Copy")]
+        public static void IngestHash()
+        {
+            if (!File.Exists(HashSourceScene)) SyntyGame.Editor.Setup.HashNeighborhoodSetup.Run();
+            string storm = Folder + "/Neighborhood_Hash_Storm.unity", plain = Folder + "/Neighborhood_Hash_Base.unity";
+            IngestScene(HashSourceScene, storm, plain, "NeighborhoodHash_Region", "NeighborhoodHash_Featureset");
+            var builder = UnityEngine.Object.FindFirstObjectByType<NeighborhoodBuilder>();
+            SyntyGame.Editor.Setup.HashNeighborhoodSetup.Capture(builder, "hash_storm");
+        }
+
+        static void IngestScene(string source, string stormScene, string baseScene, string region, string featureset)
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             CheckShaders();
 
             Directory.CreateDirectory(Folder);
             AssetDatabase.Refresh();
-            foreach (var p in new[] { StormScene, BaseScene })
+            foreach (var p in new[] { stormScene, baseScene })
             {
                 AssetDatabase.DeleteAsset(p);
-                if (!AssetDatabase.CopyAsset(SourceScene, p)) throw new Exception("Could not copy " + SourceScene + " to " + p);
+                if (!AssetDatabase.CopyAsset(source, p)) throw new Exception("Could not copy " + source + " to " + p);
             }
 
-            var scene = EditorSceneManager.OpenScene(StormScene, OpenSceneMode.Single);
+            var scene = EditorSceneManager.OpenScene(stormScene, OpenSceneMode.Single);
             var root = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true))
                 .FirstOrDefault(t => t.name == RootName)?.gameObject;
-            if (root == null) throw new Exception("No " + RootName + " in " + SourceScene);
+            if (root == null) throw new Exception("No " + RootName + " in " + source);
 
-            IngestObjectToStorm(root, Folder, "Neighborhood_Region", "Neighborhood_Featureset", TileSize);
+            IngestObjectToStorm(root, Folder, region, featureset, TileSize);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("[StormIngest] Saved " + StormScene);
+            Debug.Log("[StormIngest] Saved " + stormScene);
         }
 
         /// <summary>
