@@ -19,10 +19,47 @@ namespace SyntyGame.Editor.Setup
         public const string RootName = "Atmosphere";
         const string ProfilePath = NeighborhoodEditorUtil.DataFolder + "/HashPostFX.asset";
 
-        static readonly string[] SkyboxNames = { "Skybox_Meadows_Mat_01", "Skybox_01" };
+        /// <summary>Synty skyboxes to compare against our procedural one (see <see cref="Candidates"/>).</summary>
+        static readonly string[] SkyboxNames = { "Skybox_Meadows_Mat_01", "Skybox_01", "Generic_SimpleSky" };
+        const string ProceduralPath = NeighborhoodEditorUtil.DataFolder + "/HashSky_Procedural.mat";
 
         /// <summary>Fog colour: a pale hazy blue that sits under most Synty skies.</summary>
         public static readonly Color FogColour = new Color(0.70f, 0.79f, 0.86f);
+
+        /// <summary>Our procedural sky first, then whichever Synty skyboxes are imported.</summary>
+        public static List<(string name, Material mat)> Candidates()
+        {
+            var list = new List<(string, Material)>();
+            NeighborhoodEditorUtil.EnsureFolder(NeighborhoodEditorUtil.DataFolder);
+            var proc = AssetDatabase.LoadAssetAtPath<Material>(ProceduralPath);
+            var shader = Shader.Find("Skybox/Procedural");
+            if (proc == null && shader != null)
+            {
+                proc = new Material(shader);
+                AssetDatabase.CreateAsset(proc, ProceduralPath);
+            }
+            if (proc != null)
+            {
+                proc.SetFloat("_SunDisk", 2f);          // high quality
+                proc.SetFloat("_SunSize", 0.035f);
+                proc.SetFloat("_AtmosphereThickness", 0.85f);
+                proc.SetColor("_SkyTint", new Color(0.55f, 0.62f, 0.72f));
+                proc.SetColor("_GroundColor", new Color(0.42f, 0.45f, 0.40f));
+                proc.SetFloat("_Exposure", 1.15f);
+                EditorUtility.SetDirty(proc);
+                list.Add(("procedural", proc));
+            }
+            foreach (var n in SkyboxNames)
+            {
+                var m = AssetDatabase.FindAssets(n + " t:Material")
+                    .Select(AssetDatabase.GUIDToAssetPath)
+                    .Where(p => System.IO.Path.GetFileNameWithoutExtension(p) == n)
+                    .Select(AssetDatabase.LoadAssetAtPath<Material>)
+                    .FirstOrDefault(x => x != null);
+                if (m != null) list.Add((n, m));
+            }
+            return list;
+        }
 
         public static string Apply()
         {
@@ -32,22 +69,11 @@ namespace SyntyGame.Editor.Setup
             var root = new GameObject(RootName);
 
             // --- Sky ---------------------------------------------------------------------------------
-            Material sky = null;
-            foreach (var n in SkyboxNames)
-            {
-                sky = AssetDatabase.FindAssets(n + " t:Material")
-                    .Select(AssetDatabase.GUIDToAssetPath)
-                    .Where(p => System.IO.Path.GetFileNameWithoutExtension(p) == n)
-                    .Select(AssetDatabase.LoadAssetAtPath<Material>)
-                    .FirstOrDefault(m => m != null);
-                if (sky != null) break;
-            }
-            if (sky != null)
-            {
-                RenderSettings.skybox = sky;
-                log.Add("skybox " + AssetDatabase.GetAssetPath(sky));
-            }
-            else log.Add("skybox: none of " + string.Join(", ", SkyboxNames) + " found, kept the default");
+            // Meadow Forest's skybox came out a flat saturated blue with a hard cream band at the horizon, so the
+            // default is Unity's procedural sky, softened; the Synty ones are still shot for comparison.
+            var sky = Candidates().First().mat;
+            RenderSettings.skybox = sky;
+            log.Add("skybox " + AssetDatabase.GetAssetPath(sky) + "; candidates: " + string.Join(", ", Candidates().Select(c => c.name)));
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = 1f;
             var sun = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
@@ -64,8 +90,8 @@ namespace SyntyGame.Editor.Setup
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = FogColour;
-            RenderSettings.fogStartDistance = 45f;
-            RenderSettings.fogEndDistance = 240f;
+            RenderSettings.fogStartDistance = 60f;
+            RenderSettings.fogEndDistance = 320f;
             log.Add($"fog linear {RenderSettings.fogStartDistance}-{RenderSettings.fogEndDistance} m");
 
             // --- Post-processing volume ------------------------------------------------------------

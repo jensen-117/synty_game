@@ -121,7 +121,6 @@ namespace SyntyGame.Editor.Setup
             ProjectSetup.Shot(F("oblique_se.png"), obl, Quaternion.LookRotation(c - obl), false, 0);
             var obl2 = c + new Vector3(-b.Width * 0.7f, 140f, b.Depth * 0.6f);
             ProjectSetup.Shot(F("oblique_nw.png"), obl2, Quaternion.LookRotation(c - obl2), false, 0);
-            RenderSettings.fog = fog;
 
             // The eye and its park, from above one corner.
             var eye = l.pockets.FirstOrDefault(p => p.kind == PocketKind.Park);
@@ -139,6 +138,8 @@ namespace SyntyGame.Editor.Setup
                 var pp = pc + new Vector3(25f, 22f, -25f);
                 ProjectSetup.Shot(F("pocket.png"), pp, Quaternion.LookRotation(pc - pp), false, 0);
             }
+
+            RenderSettings.fog = fog; // eye level from here on
 
             // A thicket from head height, a few metres out.
             var thicket = UnityEngine.Object.FindObjectsByType<SyntyGame.World.Thicket>(FindObjectsSortMode.None).OrderBy(t => t.transform.position.x).ThenBy(t => t.transform.position.z).FirstOrDefault();
@@ -160,6 +161,22 @@ namespace SyntyGame.Editor.Setup
                 string name = r.kind == RoadKind.Main ? "street_main.png" : $"street_{r.streetIndex}.png";
                 ProjectSetup.Shot(F(name), pos, Quaternion.LookRotation(dir), false, 0);
             }
+            // The same main-road view under each sky we could use.
+            var main = l.roads.FirstOrDefault(r => r.kind == RoadKind.Main);
+            var keep = RenderSettings.skybox;
+            if (main != null)
+                foreach (var (skyName, mat) in HashAtmosphere.Candidates())
+                {
+                    RenderSettings.skybox = mat;
+                    DynamicGI.UpdateEnvironment();
+                    var mc = main.rect.Center;
+                    bool along = main.rect.Depth > main.rect.Width;
+                    var sp = along ? new Vector3(mc.x + 1.5f, 2.2f, main.rect.zMin + 30f) : new Vector3(main.rect.xMin + 30f, 2.2f, mc.z + 1.5f);
+                    var sd = along ? new Vector3(0.25f, 0.06f, 1f) : new Vector3(1f, 0.06f, 0.25f);
+                    ProjectSetup.Shot(F("sky_" + skyName + ".png"), sp, Quaternion.LookRotation(sd), false, 0);
+                }
+            RenderSettings.skybox = keep;
+            DynamicGI.UpdateEnvironment();
             Debug.Log($"[Hash] Screenshots in {Path.GetFullPath(Path.Combine(ProjectSetup.ScreenshotFolder, folder))}");
         }
 

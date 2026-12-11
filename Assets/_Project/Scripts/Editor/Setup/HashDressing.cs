@@ -46,11 +46,12 @@ namespace SyntyGame.Editor.Setup
         {
             ("tree", @"^SM_(Env_|Generic_)?Tree_", @"Snow|Dead|Stump|Log|Branch|Giant|Burnt|Fallen|Palm|Dry|Cactus|Billboard|LOD|Trunk|Base|DirtPile|Framed|Patch"),
             ("bush", @"^SM_(Env_|Plant_)?(Bush|Shrub|Hedge)", @"Snow|Dead|Large|Tall|Burnt"),
-            ("flower", @"^SM_(Env_|Plant_|Prop_)?Flower", @"Pot|Vase|Snow"),
+            ("flower", @"^SM_(Env_|Plant_|Prop_)?Flower", @"Pot|Vase|Snow|Flat"),
             ("grass", @"^SM_(Gen_)?(Env_|Plant_)?Grass", @"Snow|Large|Plane|Blob|Patch|Dry|Field|Tall|Med|Bush"),
             // Meadow Forest / Generic tall and medium clumps: unmown edges, pockets, woods, thickets.
             ("tallgrass", @"^SM_(Gen_)?Env_Grass_(Tall|Med)", @"Plane"),
-            ("wildflower", @"^SM_Env_(Wildflowers|Flowers_Flat)", @""),
+            // The _Patch and _Flat ones are carpets several metres across: too much for a lawn.
+            ("wildflower", @"^SM_Env_Wildflowers", @"Patch|Flat"),
             ("fern", @"^SM_(Plant_Fern|Env_Ground_Cover|Env_Grass_Bush)", @""),
             ("bench", @"^SM_(Prop|Env|Gen_Prop)_(Park_?)?Bench", @"Broken|Workbench|Weight|Gym"),
             ("bin", @"^SM_(Prop|Gen_Prop)_(RubbishBin|Bin|Trash_?Can|WheelieBin)(_\d+)?$", @"Small|Lid|Kitchen|Recycl|Bread|Laundry"),
@@ -149,7 +150,7 @@ namespace SyntyGame.Editor.Setup
                 {
                     var lp = rot * new Vector3(Rnd(-half.x, half.x) * 0.92f, 0f, Rnd(-half.y, half.y) * 0.92f);
                     var pool = plants[rng.Next(plants.Length)];
-                    var go = Spawn(pool.Pick(rng), t, new Vector2(c.x + lp.x, c.y + lp.z), Yaw(), pool == pools["bush"] ? Rnd(1.3f, 1.8f) : Rnd(1.4f, 2.1f));
+                    var go = Spawn(pool.Pick(rng), t, new Vector2(c.x + lp.x, c.y + lp.z), Yaw(), pool == pools["bush"] ? Rnd(1.3f, 1.8f) : Rnd(1.0f, 1.35f));
                     go.isStatic = false; // they shake
                     foreach (var col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false; // push-through
                 }
